@@ -1,0 +1,27 @@
+package com.hiddenobject.room;
+
+import com.hiddenobject.session.SessionKeys;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+
+@RestController
+@RequestMapping("/api/rooms")
+class RoomController {
+    private final RoomRegistry rooms;
+
+    RoomController(RoomRegistry rooms) {
+        this.rooms = rooms;
+    }
+
+    record RoomCreated(String code) {}
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    RoomCreated create(@SessionAttribute(name = SessionKeys.PLAYER_ID, required = false) String playerId) {
+        if (playerId == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Choose a nickname first");
+        }
+        return new RoomCreated(rooms.create().code());
+    }
+}
