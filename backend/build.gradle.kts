@@ -60,7 +60,7 @@ tasks.register<JavaExec>("generateProtocolSchema") {
     group = "contracts"
     description = "Writes the WebSocket protocol's JSON Schemas into the frontend"
     classpath = sourceSets["test"].runtimeClasspath
-    mainClass.set("com.hiddenobject.ws.ProtocolSchemaWriter")
+    mainClass.set("com.hiddenobject.game.ws.protocol.ProtocolSchemaWriter")
     args(file("../frontend/src/game/generated").absolutePath)
 }
 
