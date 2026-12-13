@@ -1,0 +1,7 @@
+# Merged over src/main/resources/application.yaml for tests only (Spring Boot reads config/ after the root).
+# No collector runs during tests, so don't try to push metrics to one on shutdown.
+management:
+  otlp:
+    metrics:
+      export:
+        enabled: false

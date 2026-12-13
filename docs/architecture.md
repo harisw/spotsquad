@@ -49,6 +49,8 @@ session            SessionController, SessionKeys (flat: no layers)       depend
 
 Each room has its own lock, so rooms never contend with each other. Locks are per room and are never nested, so the design can't deadlock.
 
+**Observability is measured at the boundaries, never inside the domain.** Spans come from Micrometer Observation and are exported over OTLP: `game.command` in `GameSocketHandler`, which knows the message type; `game.room.click` in `GameService`, whose span includes waiting for the lock, so contention shows up as a staircase; `game.broadcast` in `RoomConnections`; and `@Observed` on `JpaLevelCatalog`. `Room` stays plain Java.
+
 ## 4. Decisions
 
 **ADR-1: Rooms live in memory.** *Context:* a room lasts minutes, and every click reads and writes it. *Decision:* a `ConcurrentHashMap` in `RoomRegistry`, swept every minute for abandoned rooms. *Trade-off:* one instance only, and a restart ends every game. To scale, route each room to one node (sticky routing by code) or move rooms to Redis with pub/sub. That second implementation is the day `RoomRegistry` gets an interface, and not before.

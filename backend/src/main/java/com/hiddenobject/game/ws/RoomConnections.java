@@ -3,6 +3,8 @@ package com.hiddenobject.game.ws;
 import com.hiddenobject.game.domain.Player;
 import com.hiddenobject.game.domain.Room;
 import com.hiddenobject.game.ws.protocol.ServerMessage;
+import io.micrometer.observation.Observation;
+import io.micrometer.observation.ObservationRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -26,11 +28,13 @@ public class RoomConnections {
     record Connection(String sessionId, WebSocketSession out, Room room, Player player) {}
 
     private final JsonMapper json;
+    private final ObservationRegistry observations;
     private final Map<String, Connection> bySession = new ConcurrentHashMap<>();
     private final Map<String, Set<Connection>> byRoom = new ConcurrentHashMap<>();
 
-    RoomConnections(JsonMapper json) {
+    RoomConnections(JsonMapper json, ObservationRegistry observations) {
         this.json = json;
+        this.observations = observations;
     }
 
     Connection register(WebSocketSession session, Room room, Player player) {
@@ -68,10 +72,16 @@ public class RoomConnections {
 
     /** Observer: every connection in the room is notified. Serialized once, sent to each. */
     void broadcast(Room room, ServerMessage message) {
-        String payload = serialize(message);
-        for (Connection connection : byRoom.getOrDefault(room.code(), Set.of())) {
-            sendRaw(connection, payload);
-        }
+        Set<Connection> targets = byRoom.getOrDefault(room.code(), Set.of());
+        String type = message.getClass().getSimpleName();
+        Observation.createNotStarted("game.broadcast", observations)
+                .contextualName("broadcast " + type)
+                .lowCardinalityKeyValue("message", type)
+                .highCardinalityKeyValue("recipients", String.valueOf(targets.size()))
+                .observe(() -> {
+                    String payload = serialize(message);
+                    targets.forEach(connection -> sendRaw(connection, payload));
+                });
     }
 
     private String serialize(ServerMessage message) {

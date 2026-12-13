@@ -7,3 +7,9 @@ services:
       - 'POSTGRES_USER=myuser'
     ports:
       - '5432'
+  lgtm:
+    image: 'grafana/otel-lgtm:latest' # Grafana + Tempo (traces) + Prometheus + Loki in one dev image
+    ports:
+      - '3001:3000' # Grafana UI on http://localhost:3001 (Next.js already uses 3000)
+      - '4317'      # OTLP over gRPC: Spring Boot finds the mapped port itself
+      - '4318'      # OTLP over HTTP

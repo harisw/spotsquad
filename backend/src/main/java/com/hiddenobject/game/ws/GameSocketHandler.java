@@ -6,6 +6,8 @@ import com.hiddenobject.game.ws.protocol.ClientMessage;
 import com.hiddenobject.game.ws.protocol.ProtocolMapper;
 import com.hiddenobject.game.ws.protocol.ServerMessage;
 import com.hiddenobject.session.SessionKeys;
+import io.micrometer.observation.Observation;
+import io.micrometer.observation.ObservationRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -29,11 +31,14 @@ class GameSocketHandler extends TextWebSocketHandler {
     private final GameService game;
     private final RoomConnections connections;
     private final JsonMapper json;
+    private final ObservationRegistry observations;
 
-    GameSocketHandler(GameService game, RoomConnections connections, JsonMapper json) {
+    GameSocketHandler(GameService game, RoomConnections connections, JsonMapper json,
+                      ObservationRegistry observations) {
         this.game = game;
         this.connections = connections;
         this.json = json;
+        this.observations = observations;
     }
 
     @Override
@@ -74,12 +79,23 @@ class GameSocketHandler extends TextWebSocketHandler {
             return;
         }
 
+        String name = switch (command) {
+            case ClientMessage.Start _ -> "start";
+            case ClientMessage.Click _ -> "click";
+        };
         try {
-            switch (command) {
-                case ClientMessage.Start() -> start(connection);
-                case ClientMessage.Click(double x, double y) -> click(connection, x, y);
-            }
-        } catch (RuntimeException e) { // e.g. the database is down: tell this player, keep the socket open
+            // Spring traces HTTP requests by itself, but not frames on a raw WebSocket: one span per command.
+            Observation.createNotStarted("game.command", observations)
+                    .contextualName("game " + name)                             // the span's name in the trace view
+                    .lowCardinalityKeyValue("command", name)                    // metric tag: two possible values
+                    .highCardinalityKeyValue("room", connection.room().code()) // trace only: unbounded values
+                    .observe(() -> {
+                        switch (command) {
+                            case ClientMessage.Start() -> start(connection);
+                            case ClientMessage.Click(double x, double y) -> click(connection, x, y);
+                        }
+                    });
+        } catch (RuntimeException e) { // observe() records the error on the span and rethrows; the database may be down
             log.error("Failed to handle {} from player {}", command, connection.player().id(), e);
             connections.send(connection, new ServerMessage.ErrorMessage("server_error"));
         }

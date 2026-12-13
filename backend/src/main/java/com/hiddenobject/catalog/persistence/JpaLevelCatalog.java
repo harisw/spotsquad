@@ -4,6 +4,7 @@ import com.hiddenobject.game.application.LevelCatalog;
 import com.hiddenobject.game.domain.HiddenObject;
 import com.hiddenobject.game.domain.Level;
 import com.hiddenobject.game.domain.Region;
+import io.micrometer.observation.annotation.Observed;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,6 +25,7 @@ class JpaLevelCatalog implements LevelCatalog {
     }
 
     @Override
+    @Observed(name = "level.load", contextualName = "load random level") // a proxy, like @Transactional
     @Transactional(readOnly = true)
     public Level randomLevel(String locale) {
         List<Long> ids = levels.findAllIds();

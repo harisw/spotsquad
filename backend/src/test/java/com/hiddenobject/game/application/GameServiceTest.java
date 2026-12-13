@@ -2,6 +2,7 @@ package com.hiddenobject.game.application;
 
 import com.hiddenobject.game.GameProperties;
 import com.hiddenobject.game.domain.*;
+import io.micrometer.observation.ObservationRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -18,7 +19,7 @@ class GameServiceTest {
 
     private final MutableClock clock = new MutableClock();
     private final FakeLevelCatalog catalog = new FakeLevelCatalog();
-    private final GameService game = new GameService(new RoomRegistry(clock), catalog, new GameProperties(List.of(), "en"));
+    private final GameService game = new GameService(new RoomRegistry(clock), catalog, new GameProperties(List.of(), "en"), ObservationRegistry.NOOP);
 
     private Room room;
 

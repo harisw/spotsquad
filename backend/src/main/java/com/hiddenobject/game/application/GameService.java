@@ -9,6 +9,8 @@ import com.hiddenobject.game.domain.Player;
 import com.hiddenobject.game.domain.Point;
 import com.hiddenobject.game.domain.Room;
 import com.hiddenobject.game.domain.StartResult;
+import io.micrometer.observation.Observation;
+import io.micrometer.observation.ObservationRegistry;
 import org.springframework.stereotype.Service;
 
 import java.util.Optional;
@@ -22,11 +24,14 @@ public class GameService {
     private final RoomRegistry rooms;
     private final LevelCatalog levels;
     private final GameProperties properties;
+    private final ObservationRegistry observations;
 
-    public GameService(RoomRegistry rooms, LevelCatalog levels, GameProperties properties) {
+    public GameService(RoomRegistry rooms, LevelCatalog levels, GameProperties properties,
+                       ObservationRegistry observations) {
         this.rooms = rooms;
         this.levels = levels;
         this.properties = properties;
+        this.observations = observations;
     }
 
     public Optional<Room> findRoom(String code) {
@@ -48,7 +53,11 @@ public class GameService {
     }
 
     public ClickOutcome click(Room room, String playerId, Point point) {
-        return room.click(playerId, point);
+        // Timed here, at the domain's boundary: the span includes waiting for the room's lock,
+        // so a queue of clicks shows up as a staircase of spans while Room stays plain Java.
+        return Observation.createNotStarted("game.room.click", observations)
+                .contextualName("room click (includes lock wait)")
+                .observe(() -> room.click(playerId, point));
     }
 
     public DisconnectResult leave(Room room, String playerId) {

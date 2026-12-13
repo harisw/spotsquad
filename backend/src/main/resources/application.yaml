@@ -11,6 +11,17 @@ spring:
   threads:
     virtual:
       enabled: true          # request threads are virtual threads; explained in Part 2
+management:
+  tracing:
+    sampling:
+      probability: 1.0      # keep every trace while developing; the default keeps 10%
+  observations:
+    annotations:
+      enabled: true         # turn on @Observed
+  endpoints:
+    web:
+      exposure:
+        include: health, metrics # public because there is no auth: fine locally, not in production
 springdoc:
   writer-with-order-by-keys: true # sorted keys: the committed file changes only when the API does
 logging:
