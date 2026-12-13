@@ -81,6 +81,13 @@
       },
       "required" : [ "height", "imageUrl", "objects", "width" ]
     },
+    "LevelDto-nullable" : {
+      "anyOf" : [ {
+        "type" : "null"
+      }, {
+        "$ref" : "#/definitions/LevelDto"
+      } ]
+    },
     "Map(String,Integer)" : {
       "type" : "object",
       "additionalProperties" : {
@@ -168,7 +175,7 @@
       "type" : "object",
       "properties" : {
         "hostId" : {
-          "type" : "string"
+          "type" : [ "string", "null" ]
         },
         "playerId" : {
           "type" : "string"
@@ -280,10 +287,10 @@
           }
         },
         "hostId" : {
-          "type" : "string"
+          "type" : [ "string", "null" ]
         },
         "level" : {
-          "$ref" : "#/definitions/LevelDto"
+          "$ref" : "#/definitions/LevelDto-nullable"
         },
         "players" : {
           "type" : "array",

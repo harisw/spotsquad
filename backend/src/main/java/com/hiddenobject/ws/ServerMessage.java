@@ -3,6 +3,7 @@ package com.hiddenobject.ws;
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.hiddenobject.game.RoomState;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Map;
@@ -19,10 +20,10 @@ import java.util.Map;
         @JsonSubTypes.Type(value = ServerMessage.ErrorMessage.class, name = "error")
 })
 public interface ServerMessage {
-    record Snapshot(String code, String youId, RoomState state, String hostId,
-                    List<PlayerDto> players, LevelDto level, List<FoundDto> found) implements ServerMessage {}
+    record Snapshot(String code, String youId, RoomState state, @Nullable String hostId,
+                    List<PlayerDto> players, @Nullable LevelDto level, List<FoundDto> found) implements ServerMessage {}
     record PlayerJoined(PlayerDto player) implements ServerMessage {}
-    record PlayerLeft(String playerId, String hostId) implements ServerMessage {}
+    record PlayerLeft(String playerId, @Nullable String hostId) implements ServerMessage {}
     record RoundStarted(LevelDto level) implements ServerMessage {}
     record Found(FoundDto found) implements ServerMessage {}
     record Miss(double x, double y, long cooldownMs) implements ServerMessage {}
