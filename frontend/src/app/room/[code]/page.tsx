@@ -1,4 +1,4 @@
-import { GameRoom } from "@/game/game-room";
+import { GameRoom } from "@/features/game/game-room";
 
 export default async function RoomPage({ params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;

@@ -1,4 +1,4 @@
-import type { FoundObject, LevelInfo, Player, ServerMessage } from "./protocol";
+import type { FoundObject, LevelInfo, Player, ServerMessage } from "./messages";
 
 export type Phase = "LOBBY" | "PLAYING" | "FINISHED";
 

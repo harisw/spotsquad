@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useReducer, useRef } from "react";
-import { isServerMessage, type ClientMessage } from "./protocol";
-import { gameReducer, initialGameState } from "./state";
+import type { ClientMessage } from "../model/messages";
+import { gameReducer, initialGameState } from "../model/state";
+import { isServerMessage } from "./validate-message";
 
 const CLOSE_REASONS: Record<number, string> = {
   4404: "This room doesn't exist.",

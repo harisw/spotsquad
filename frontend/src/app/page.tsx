@@ -1,4 +1,4 @@
-import { StartForm } from "./start-form";
+import { StartForm } from "@/features/lobby/start-form";
 
 export default async function Home({
   searchParams,

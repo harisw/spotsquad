@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useGameSocket } from "./use-game-socket";
-import { SceneView } from "./scene-view";
-import type { RoomState } from "./state";
+import { useGameSocket } from "./connection/use-game-socket";
+import { SceneView } from "./scene/scene-view";
+import type { RoomState } from "./model/state";
 
 export function GameRoom({ code }: { code: string }) {
   const { state, send } = useGameSocket(code);

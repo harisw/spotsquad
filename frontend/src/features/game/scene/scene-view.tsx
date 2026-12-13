@@ -1,7 +1,7 @@
 "use client";
 
 import type { MouseEvent } from "react";
-import type { FoundObject, LevelInfo } from "./protocol";
+import type { FoundObject, LevelInfo } from "../model/messages";
 
 export type SceneProps = {
   level: LevelInfo;

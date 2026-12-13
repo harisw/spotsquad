@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { api, unwrap } from "@/lib/api";
+import { api, unwrap } from "@/shared/api/client";
 
 export function StartForm({ joinCode }: { joinCode?: string }) {
   const router = useRouter();
