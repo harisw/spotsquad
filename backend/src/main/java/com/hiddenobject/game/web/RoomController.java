@@ -1,6 +1,6 @@
 package com.hiddenobject.game.web;
 
-import com.hiddenobject.game.application.RoomRegistry;
+import com.hiddenobject.game.application.GameService;
 import com.hiddenobject.session.SessionKeys;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -11,10 +11,10 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/rooms")
 class RoomController {
-    private final RoomRegistry rooms;
+    private final GameService game;
 
-    RoomController(RoomRegistry rooms) {
-        this.rooms = rooms;
+    RoomController(GameService game) {
+        this.game = game;
     }
 
     record RoomCreated(@Schema(requiredMode = Schema.RequiredMode.REQUIRED) String code) {}
@@ -26,6 +26,6 @@ class RoomController {
         if (playerId == null) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Choose a nickname first");
         }
-        return new RoomCreated(rooms.create().code());
+        return new RoomCreated(game.createRoom().code());
     }
 }

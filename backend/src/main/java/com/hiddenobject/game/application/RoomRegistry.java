@@ -11,7 +11,7 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 @Component
-public class RoomRegistry {
+class RoomRegistry {
     private static final String ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O or 1/I for readability
     private static final int CODE_LENGTH = 6;
 
@@ -19,18 +19,18 @@ public class RoomRegistry {
     private final SecureRandom random = new SecureRandom();
     private final Clock clock;
 
-    public RoomRegistry(Clock clock) {
+    RoomRegistry(Clock clock) {
         this.clock = clock;
     }
 
-    public Room create() {
+    Room create() {
         while(true) {
             Room room = new Room(newCode(), clock);
             if (rooms.putIfAbsent(room.code(), room) == null) return room;
         }
     }
 
-    public Optional<Room> find(String code) {
+    Optional<Room> find(String code) {
         return Optional.ofNullable(rooms.get(code));
     }
 
