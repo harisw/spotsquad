@@ -1,0 +1,653 @@
+/* ---------- Page frame ---------- */
+
+.room {
+  flex: 1;
+  width: 100%;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 18px clamp(14px, 3vw, 36px) 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.topBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  animation: rise 500ms var(--ease-enter) both;
+}
+
+.brand {
+  font: 800 1.35rem/1 var(--font-display);
+  font-stretch: 120%;
+  letter-spacing: -0.02em;
+  text-decoration: none;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
+}
+.brand span {
+  padding: 0.05em 0.25em 0.1em;
+  border-radius: 0.2em;
+  background: var(--navy);
+  color: var(--cream);
+}
+
+.invite {
+  padding-left: 8px;
+}
+.code {
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: var(--peach);
+  color: var(--navy);
+  font: 800 0.95rem/1 var(--font-display);
+  letter-spacing: 0.12em;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 18px;
+  align-items: start;
+}
+
+/* ---------- The board: the picture on a navy tray ---------- */
+
+.board {
+  position: relative;
+  padding: clamp(8px, 1.2vw, 14px);
+  border: 2px solid var(--navy);
+  border-radius: var(--radius-l);
+  background: var(--navy);
+  box-shadow: 8px 8px 0 var(--tan);
+  animation: settle 700ms var(--ease-enter) 80ms both;
+}
+
+.scene {
+  position: relative;
+  border-radius: var(--radius-m);
+  overflow: hidden;
+  background: var(--navy-soft);
+  transition: filter 200ms var(--ease);
+}
+.scene[data-cooling] {
+  filter: saturate(0.4) brightness(0.85);
+}
+
+.burst {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.burst i {
+  position: absolute;
+  left: -6px;
+  top: -6px;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--navy);
+  border-radius: 50%;
+  background: var(--peach);
+  animation: spark 700ms var(--ease-enter) forwards;
+}
+.burst i:nth-child(even) {
+  background: var(--sand);
+  border-radius: 3px;
+}
+
+.miss {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: conic-gradient(var(--tan) var(--left, 100%), rgba(14, 33, 63, 0.75) 0);
+  border: 3px solid var(--cream);
+  color: var(--cream);
+  font: 800 1.2rem/1 var(--font-text);
+  pointer-events: none;
+  animation:
+    shake 320ms var(--ease),
+    drain var(--cooldown) linear forwards;
+}
+@property --left {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 100%;
+}
+
+.toast {
+  position: absolute;
+  left: 50%;
+  top: 14px;
+  translate: -50% 0;
+  padding: 8px 16px;
+  border: 2px solid var(--navy);
+  border-radius: 999px;
+  background: var(--sand);
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 0 4px 0 var(--navy);
+  pointer-events: none;
+  animation: toast 2600ms var(--ease-enter) forwards;
+}
+
+.cooldown {
+  position: absolute;
+  left: 50%;
+  bottom: -18px;
+  translate: -50% 0;
+  padding: 6px 14px;
+  border: 2px solid var(--navy);
+  border-radius: 999px;
+  background: var(--peach);
+  font-weight: 700;
+  font-size: 0.9rem;
+  white-space: nowrap;
+  animation: pop 300ms var(--ease-enter);
+}
+
+/* ---------- Waiting room (before the first round) ---------- */
+
+.waitingRoom {
+  min-height: clamp(320px, 52vw, 620px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 32px;
+  border-radius: var(--radius-m);
+  text-align: center;
+  color: var(--cream);
+  background:
+    radial-gradient(circle at 50% 120%, rgba(188, 135, 100, 0.45), transparent 60%),
+    radial-gradient(rgba(250, 228, 194, 0.12) 1.2px, transparent 1.4px) 0 0 / 22px 22px,
+    var(--navy-soft);
+}
+.waitingTitle {
+  font-size: clamp(2.2rem, 5vw, 4rem);
+  max-width: 14ch;
+}
+.waitingLead {
+  max-width: 30rem;
+  color: var(--sand);
+}
+
+/* ---------- Side panels ---------- */
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  animation: settle 700ms var(--ease-enter) 180ms both;
+}
+
+.panel {
+  padding: 16px;
+  border: 2px solid var(--navy);
+  border-radius: var(--radius-l);
+  background: var(--sand);
+  box-shadow: 5px 5px 0 var(--navy);
+}
+
+.panelHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.panelTitle {
+  font-size: 1.35rem;
+}
+.tally {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--navy);
+  color: var(--cream);
+  font: 800 0.95rem/1.5 var(--font-display);
+}
+
+.seats,
+.objects,
+.ranking {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.seat {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 4px 10px 4px 4px;
+  border-radius: 999px;
+  background: var(--cream);
+  border: 2px solid var(--navy);
+  animation: pop 360ms var(--ease-enter);
+}
+.seat[data-offline] {
+  opacity: 0.55;
+}
+.openSeat {
+  border-style: dashed;
+  background: transparent;
+  color: var(--muted);
+  animation: none;
+}
+.openSeat .avatar {
+  background: transparent;
+  border-style: dashed;
+  color: var(--muted);
+}
+
+.avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 2px solid var(--navy);
+  border-radius: 50%;
+  background: var(--seat, var(--tan));
+  color: var(--navy);
+  font: 800 1rem/1 var(--font-display);
+}
+.avatar[data-size="s"] {
+  width: 26px;
+  height: 26px;
+  font-size: 0.8rem;
+}
+
+.seatName {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.you {
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--peach);
+  font-size: 0.75rem;
+  font-weight: 700;
+  vertical-align: 2px;
+}
+.crown {
+  font-size: 1.1rem;
+}
+.offline {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.score {
+  min-width: 30px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--navy);
+  color: var(--cream);
+  text-align: center;
+  font: 800 0.9rem/1.5 var(--font-display);
+  animation: pop 360ms var(--ease-enter);
+}
+
+.progress {
+  height: 10px;
+  margin-bottom: 12px;
+  border: 2px solid var(--navy);
+  border-radius: 999px;
+  background: var(--cream);
+  overflow: hidden;
+}
+.progress span {
+  display: block;
+  height: 100%;
+  background: var(--tan);
+  transform-origin: left;
+  transition: transform 500ms var(--ease-enter);
+}
+
+.objectRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 4px 8px 4px 4px;
+  border-radius: var(--radius-s);
+  transition: background-color 200ms var(--ease);
+}
+.objectRow[data-found] {
+  background: var(--cream);
+}
+.check {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--navy);
+  border-radius: 8px;
+  background: var(--cream);
+  font-weight: 800;
+}
+.objectRow[data-found] .check {
+  background: var(--tan);
+  animation: stamp 420ms var(--ease-enter);
+}
+.objectName {
+  flex: 1;
+  font-weight: 600;
+}
+.objectRow[data-found] .objectName {
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+  text-decoration-color: var(--tan-deep);
+  color: var(--muted);
+}
+.finder {
+  animation: pop 360ms var(--ease-enter);
+}
+
+/* ---------- Round result ---------- */
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(14, 33, 63, 0.55);
+  backdrop-filter: blur(3px);
+  overflow: hidden;
+  animation: fade 300ms var(--ease) both;
+}
+
+.resultCard {
+  position: relative;
+  width: min(460px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 24px;
+  border: 2px solid var(--navy);
+  border-radius: var(--radius-l);
+  background: var(--cream);
+  box-shadow: 8px 8px 0 var(--tan);
+  animation: settle 600ms var(--ease-enter) 120ms both;
+}
+.resultCard :global(.btn) {
+  align-self: stretch;
+}
+
+.resultKicker {
+  align-self: center;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--peach);
+  color: var(--navy);
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+.resultCard .resultKicker {
+  align-self: flex-start;
+}
+.resultTitle {
+  font-size: clamp(1.7rem, 3vw, 2.3rem);
+}
+
+.rank {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 80px auto;
+  align-items: center;
+  gap: 10px;
+}
+.rankName {
+  font-weight: 600;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.badge {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--navy);
+  color: var(--sand);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+.rankBar {
+  height: 12px;
+  border: 2px solid var(--navy);
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--sand);
+}
+.rankBar span {
+  display: block;
+  height: 100%;
+  background: var(--seat);
+  border-right: 2px solid var(--navy);
+  transform-origin: left;
+  transform: scaleX(var(--share));
+  animation: grow 900ms var(--ease-enter) 400ms both;
+}
+.rankCount {
+  font: 800 1.2rem/1 var(--font-display);
+}
+
+.waiting {
+  font-weight: 600;
+  color: inherit;
+  opacity: 0.85;
+}
+
+.confetti {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.confetti span {
+  position: absolute;
+  top: -20px;
+  width: 10px;
+  height: 14px;
+  border: 1.5px solid var(--navy);
+  border-radius: 2px;
+  animation-name: fall;
+  animation-timing-function: cubic-bezier(0.3, 0.6, 0.6, 1);
+  animation-fill-mode: forwards;
+}
+
+/* ---------- Connecting / closed ---------- */
+
+.centre {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+.message {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  max-width: 32rem;
+  padding: 36px 28px;
+  border: 2px solid var(--navy);
+  border-radius: var(--radius-l);
+  background: var(--sand);
+  box-shadow: 8px 8px 0 var(--navy);
+  text-align: center;
+  animation: settle 600ms var(--ease-enter) both;
+}
+.messageTitle {
+  font-size: clamp(1.8rem, 4vw, 2.6rem);
+}
+.searching {
+  font-size: 3.4rem;
+  line-height: 1;
+  animation: sweep 1.6s ease-in-out infinite;
+}
+.searching[data-still] {
+  animation: none;
+}
+
+.notice {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  translate: -50% 0;
+  z-index: 10;
+  max-width: calc(100% - 32px);
+  padding: 12px 20px;
+  border: 2px solid var(--navy);
+  border-radius: var(--radius-m);
+  background: var(--navy);
+  color: var(--cream);
+  font-weight: 600;
+  box-shadow: 0 6px 0 var(--tan);
+  animation: toast 3600ms var(--ease-enter) forwards;
+}
+
+/* ---------- Keyframes ---------- */
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@keyframes settle {
+  from {
+    opacity: 0;
+    transform: translateY(20px) scale(0.98);
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes pop {
+  0% {
+    transform: scale(0.6);
+  }
+  60% {
+    transform: scale(1.12);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes stamp {
+  0% {
+    transform: scale(1.8) rotate(-20deg);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1) rotate(0);
+    opacity: 1;
+  }
+}
+@keyframes spark {
+  0% {
+    transform: rotate(var(--a)) translateY(0) scale(0.4);
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(var(--a)) translateY(-46px) scale(1);
+    opacity: 0;
+  }
+}
+@keyframes shake {
+  25% {
+    transform: translateX(-6px);
+  }
+  50% {
+    transform: translateX(5px);
+  }
+  75% {
+    transform: translateX(-3px);
+  }
+}
+@keyframes drain {
+  to {
+    --left: 0%;
+  }
+}
+@keyframes toast {
+  0% {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.9);
+  }
+  12%,
+  80% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+@keyframes grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes fall {
+  to {
+    transform: translate(var(--drift), 110vh) rotate(var(--spin));
+  }
+}
+@keyframes sweep {
+  0%,
+  100% {
+    transform: translate(-14px, 0) rotate(-12deg);
+  }
+  50% {
+    transform: translate(14px, -6px) rotate(12deg);
+  }
+}
+
+/* ---------- Narrow screens: the picture first, the lists under it ---------- */
+
+@media (max-width: 960px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+  .side {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  }
+}
+@media (max-width: 520px) {
+  .invite {
+    width: 100%;
+  }
+  .toast {
+    font-size: 0.85rem;
+  }
+}
+
+/* On a phone the picture is too short to hold the result card, so the result takes the screen. */
+@media (max-width: 720px) {
+  .overlay {
+    position: fixed;
+    z-index: 20;
+  }
+}

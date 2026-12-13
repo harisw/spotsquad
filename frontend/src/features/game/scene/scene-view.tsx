@@ -59,13 +59,21 @@ export function SceneView({ level, found, disabled, onPick }: SceneProps) {
       style={{
         display: "block",
         width: "100%",
-        maxWidth: 960,
         aspectRatio: `${level.width} / ${level.height}`, // canvas shape = image shape, so UV maps 1:1
-        cursor: disabled ? "not-allowed" : "crosshair",
+        cursor: disabled ? "not-allowed" : MAGNIFIER_CURSOR,
       }}
     />
   );
 }
+
+// A magnifying glass whose lens centre is the hotspot, so the click lands where the glass looks.
+const MAGNIFIER_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">
+<line x1="23" y1="23" x2="36" y2="36" stroke="#0e213f" stroke-width="7" stroke-linecap="round"/>
+<line x1="23" y1="23" x2="36" y2="36" stroke="#bc8764" stroke-width="4" stroke-linecap="round"/>
+<circle cx="14" cy="14" r="10" fill="rgba(250,228,194,0.25)" stroke="#0e213f" stroke-width="5"/>
+<circle cx="14" cy="14" r="10" fill="none" stroke="#fae4c2" stroke-width="2.5"/>
+<circle cx="14" cy="14" r="1.6" fill="#0e213f"/></svg>`;
+const MAGNIFIER_CURSOR = `url("data:image/svg+xml,${encodeURIComponent(MAGNIFIER_SVG)}") 14 14, crosshair`;
 
 function clamp01(value: number) {
   return Math.min(1, Math.max(0, value));

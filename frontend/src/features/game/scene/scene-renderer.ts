@@ -26,8 +26,11 @@ void main() {
     vec2 radius = box.zw * 0.5 + 0.01;                // a little padding around the object
     float d = length((v_uv - center) / radius);       // exactly 1.0 on the ellipse's edge
     float aa = fwidth(d);                             // about one screen pixel, for smooth edges
-    float ring = smoothstep(0.90 - aa, 0.90, d) - smoothstep(1.0, 1.0 + aa, d);
-    color.rgb = mix(color.rgb, vec3(1.0, 0.85, 0.1), ring);
+    // A peach band with a navy edge each side, so the ring reads on light and dark parts of the picture.
+    float edge = smoothstep(0.84 - aa, 0.84, d) - smoothstep(1.06, 1.06 + aa, d);
+    float ring = smoothstep(0.88 - aa, 0.88, d) - smoothstep(1.02, 1.02 + aa, d);
+    color.rgb = mix(color.rgb, vec3(0.055, 0.129, 0.247), edge);   // navy #0E213F
+    color.rgb = mix(color.rgb, vec3(0.957, 0.749, 0.596), ring);   // peach #F4BF98
   }
   outColor = color;
 }`;

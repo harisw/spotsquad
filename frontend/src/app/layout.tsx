@@ -1,25 +1,31 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Anybody, Onest } from "next/font/google";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+// Anybody is wide and bouncy for headings; Onest is a calm text face beside it.
+const anybody = Anybody({
+  variable: "--font-anybody",
   subsets: ["latin"],
+  axes: ["wdth"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const onest = Onest({
+  variable: "--font-onest",
   subsets: ["latin"],
 });
 
 export const metadata: Metadata = {
   title: "Hidden Object Co-op",
-  description: "Find the hidden objects together, with up to three friends.",
+  description: "A co-op hidden-object game: find every object in one shared picture with up to three friends.",
+};
+
+export const viewport: Viewport = {
+  themeColor: "#0e213f",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable}`}>
+    <html lang="en" className={`${anybody.variable} ${onest.variable}`}>
       <body>{children}</body>
     </html>
   );

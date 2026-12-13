@@ -1,0 +1,297 @@
+/* ---------- The start card ---------- */
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 30rem;
+  padding: 22px;
+  border: 2px solid var(--navy);
+  border-radius: var(--radius-l);
+  background: var(--sand);
+  box-shadow: 6px 6px 0 var(--navy);
+  animation: rise 700ms var(--ease-enter) 360ms both;
+}
+
+.ticket {
+  align-self: flex-start;
+  padding: 6px 14px;
+  border: 2px dashed var(--navy);
+  border-radius: var(--radius-s);
+  background: var(--peach);
+  font-weight: 600;
+}
+.ticket strong {
+  font-family: var(--font-display);
+  letter-spacing: 0.08em;
+}
+
+.label {
+  font-weight: 700;
+}
+
+.row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border: 2px solid var(--navy);
+  border-radius: 50%;
+  background: var(--tan);
+  font: 800 1.5rem/1 var(--font-display);
+  animation: pop 320ms var(--ease-enter);
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  min-height: 52px;
+  padding: 0 16px;
+  border: 2px solid var(--navy);
+  border-radius: var(--radius-m);
+  background: var(--cream);
+  color: var(--navy);
+  font: 500 1.1rem var(--font-text);
+  transition: box-shadow 150ms var(--ease);
+}
+.input::placeholder {
+  color: #7d8597;
+}
+.input:focus {
+  outline: none;
+  box-shadow: 0 0 0 4px var(--peach);
+}
+
+.card :global(.btn) {
+  margin-top: 6px;
+}
+
+.arrow {
+  transition: transform 150ms var(--ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  .card :global(.btn):hover .arrow {
+    transform: translateX(3px);
+  }
+}
+
+.error {
+  padding: 10px 14px;
+  border-radius: var(--radius-s);
+  background: var(--navy);
+  color: var(--cream);
+  font-weight: 600;
+  animation: shake 360ms var(--ease);
+}
+
+/* ---------- The seek field ---------- */
+
+@property --mx {
+  syntax: "<length-percentage>";
+  inherits: true;
+  initial-value: 50%;
+}
+@property --my {
+  syntax: "<length-percentage>";
+  inherits: true;
+  initial-value: 50%;
+}
+
+.field {
+  --lens: clamp(64px, 9vw, 96px);
+  position: relative;
+  aspect-ratio: 5 / 4;
+  border: 2px solid var(--navy);
+  border-radius: var(--radius-l);
+  background:
+    radial-gradient(120% 90% at 20% 10%, var(--navy-soft), transparent 60%),
+    var(--navy);
+  box-shadow: 10px 10px 0 var(--tan);
+  overflow: hidden;
+  cursor: none;
+  animation:
+    settle 900ms var(--ease-enter) 200ms both,
+    wander 14s ease-in-out 1.2s infinite;
+}
+/* While the pointer is inside, the lens follows it instead of wandering. */
+.field[data-tracking] {
+  animation: settle 900ms var(--ease-enter) 200ms both;
+}
+
+.counter {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  z-index: 3;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--cream);
+  font-weight: 700;
+  font-size: 0.9rem;
+  pointer-events: none;
+}
+.field[data-done] .counter {
+  background: var(--peach);
+  animation: pop 400ms var(--ease-enter);
+}
+
+.objects {
+  list-style: none;
+  position: absolute;
+  inset: 0;
+}
+.objects li {
+  position: absolute;
+  transform: translate(-50%, -50%) rotate(var(--turn));
+}
+
+.object {
+  display: grid;
+  place-items: center;
+  width: 1.7em;
+  height: 1.7em;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  font: inherit;
+  line-height: 1;
+  cursor: none;
+  /* In the dark: a silhouette you can just about make out. */
+  filter: grayscale(1) brightness(0.55);
+  opacity: 0.32;
+  transition:
+    filter 300ms var(--ease),
+    opacity 300ms var(--ease),
+    transform 300ms var(--ease-enter),
+    box-shadow 300ms var(--ease);
+}
+.object[data-spotted] {
+  filter: none;
+  opacity: 1;
+  box-shadow: 0 0 0 4px var(--peach);
+  background: rgba(250, 228, 194, 0.18);
+  animation: pop 420ms var(--ease-enter);
+}
+
+/* The lit copy, cut down to the circle under the glass. */
+.lit {
+  pointer-events: none;
+  -webkit-mask-image: radial-gradient(circle calc(var(--lens) / 2) at var(--mx) var(--my), #000 96%, transparent 100%);
+  mask-image: radial-gradient(circle calc(var(--lens) / 2) at var(--mx) var(--my), #000 96%, transparent 100%);
+}
+.lit .object {
+  filter: none;
+  opacity: 1;
+  transform: scale(1.18);
+}
+
+.lens {
+  position: absolute;
+  left: var(--mx);
+  top: var(--my);
+  width: var(--lens);
+  height: var(--lens);
+  translate: -50% -50%;
+  border: 5px solid var(--sand);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 2px var(--navy),
+    inset 0 0 0 2px var(--navy),
+    0 14px 30px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  z-index: 2;
+}
+.handle {
+  position: absolute;
+  left: 82%;
+  top: 82%;
+  width: 14px;
+  height: 46px;
+  border: 2px solid var(--navy);
+  border-radius: 8px;
+  background: var(--tan);
+  transform-origin: top center;
+  rotate: -45deg;
+}
+
+@keyframes wander {
+  0%,
+  100% {
+    --mx: 30%;
+    --my: 35%;
+  }
+  25% {
+    --mx: 70%;
+    --my: 25%;
+  }
+  50% {
+    --mx: 62%;
+    --my: 70%;
+  }
+  75% {
+    --mx: 24%;
+    --my: 68%;
+  }
+}
+
+@keyframes settle {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.97);
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+
+@keyframes pop {
+  0% {
+    transform: scale(0.6);
+  }
+  60% {
+    transform: scale(1.12);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes shake {
+  25% {
+    transform: translateX(-6px);
+  }
+  50% {
+    transform: translateX(5px);
+  }
+  75% {
+    transform: translateX(-3px);
+  }
+}
+
+/* Touch screens: there's no hover, so show the lens where the finger is and keep a normal cursor. */
+@media (hover: none) {
+  .field,
+  .object {
+    cursor: pointer;
+  }
+}
+
+@media (max-width: 860px) {
+  .card {
+    max-width: none;
+  }
+  .field {
+    aspect-ratio: 16 / 10;
+  }
+}

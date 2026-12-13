@@ -11,7 +11,7 @@ export type RoomState = {
   level: LevelInfo | null;
   found: FoundObject[];
   cooldownUntil: number; // epoch ms on this browser's clock
-  lastMiss: { x: number; y: number } | null;
+  lastMiss: { x: number; y: number; cooldownMs: number } | null;
   result: { elapsedMs: number; foundBy: Record<string, number> } | null;
   notice: ErrorCode | null;
 };
@@ -62,7 +62,7 @@ function applyServerMessage(state: GameState, msg: ServerMessage, now: number): 
     case "found":
       return live({ ...room, found: [...room.found, msg.found], notice: null });
     case "miss":
-      return live({ ...room, lastMiss: { x: msg.x, y: msg.y }, cooldownUntil: now + msg.cooldownMs });
+      return live({ ...room, lastMiss: { x: msg.x, y: msg.y, cooldownMs: msg.cooldownMs }, cooldownUntil: now + msg.cooldownMs });
     case "round_over":
       return live({ ...room, phase: "FINISHED", result: { elapsedMs: msg.elapsedMs, foundBy: msg.foundBy } });
     case "error":

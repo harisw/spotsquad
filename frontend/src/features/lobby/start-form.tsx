@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { api, unwrap } from "@/shared/api/client";
+import styles from "./lobby.module.css";
 
 export function StartForm({ joinCode }: { joinCode?: string }) {
   const router = useRouter();
@@ -24,15 +25,45 @@ export function StartForm({ joinCode }: { joinCode?: string }) {
     }
   }
 
+  const initial = nickname.trim().charAt(0).toUpperCase() || "?";
+
   return (
-    <form onSubmit={handleSubmit}>
-      <label>
-        Nickname <input value={nickname} onChange={(e) => setNickname(e.target.value)} maxLength={20} required />
+    <form className={styles.card} onSubmit={handleSubmit}>
+      {joinCode && (
+        <p className={styles.ticket}>
+          You&apos;re invited to room <strong>{joinCode}</strong>
+        </p>
+      )}
+      <label className={styles.label} htmlFor="nickname">
+        Your nickname
       </label>
-      <button type="submit" disabled={pending}>
-        {joinCode ? `Join room ${joinCode}` : "Create a room"}
+      <div className={styles.row}>
+        {/* The avatar answers every keystroke: the first sign that this is a game, not a form. */}
+        <span className={styles.avatar} aria-hidden="true" key={initial}>
+          {initial}
+        </span>
+        <input
+          id="nickname"
+          className={styles.input}
+          value={nickname}
+          onChange={(e) => setNickname(e.target.value)}
+          maxLength={20}
+          placeholder="e.g. Sharp Eyes"
+          autoComplete="nickname"
+          required
+        />
+      </div>
+      <button className="btn btn--xl" type="submit" disabled={pending}>
+        {pending ? "Opening the room…" : joinCode ? `Join room ${joinCode}` : "Create a room"}
+        <svg className={styles.arrow} width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M5 12h13m-5-6 6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
       </button>
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p className={styles.error} role="alert">
+          {error}
+        </p>
+      )}
     </form>
   );
 }
