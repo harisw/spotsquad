@@ -1,0 +1,91 @@
+# Architecture
+
+A co-op hidden-object game for 1–4 players: a Spring Boot backend that owns every rule, and a Next.js client that draws what the server says. Clean Architecture and DDD, used pragmatically: the dependency rule is strict, and anything more is added only when it pays for itself.
+
+## 1. Context map
+
+```
+ ┌──────────────┐   playerId, nickname   ┌──────────────────────────────┐   LevelCatalog (port)   ┌────────────────┐
+ │   Session    │ ─────────────────────▶ │            Game              │ ◀────────────────────── │    Catalog     │
+ │  (generic)   │  HTTP session attrs,   │           (core)             │   implemented by         │  (supporting)  │
+ │ who you are  │  read via SessionKeys  │  rooms, rounds, clicks       │   JpaLevelCatalog        │ levels in PG   │
+ └──────────────┘                        └──────────────────────────────┘                         └────────────────┘
+```
+
+- **Game** is the core domain: rooms, the host, rounds, finds, misses and cooldowns. It defines the language and owns the `LevelCatalog` port.
+- **Catalog** stores levels, hidden objects, regions and localized names in Postgres. It conforms to Game: it implements Game's port and translates rows into Game's `Level`, so Game never sees a table.
+- **Session** answers "who is this player?": a UUID and a nickname kept in the HTTP session. Game's adapters read two keys from it (`SessionKeys`). That's the whole contract.
+
+## 2. Layers and dependency rules
+
+```
+game.domain        pure Java: Room, value objects, sealed results         depends on: JDK only
+game.application   GameService (use cases), RoomRegistry, LevelCatalog    depends on: domain
+game.web, game.ws  REST and WebSocket adapters, the wire protocol         depend on: application, domain, SessionKeys
+catalog.persistence  JPA entities, repositories, JpaLevelCatalog          depends on: the port + domain types
+session            SessionController, SessionKeys (flat: no layers)       depends on: nothing of ours
+```
+
+| Rule | Why |
+| --- | --- |
+| The domain imports only the JDK | The rules can be read and tested with `new`. No framework upgrade can change how a click is judged. |
+| The application layer has no web, JPA, transaction or JSON types | A use case says *what* happens. How the request arrived and where data lives are details. |
+| Adapters depend inward, never on each other | Any adapter (REST, socket, Postgres) can be replaced without touching the core or a sibling. |
+| Catalog sees Game only through the port and domain types | The port is the entire contract between the two contexts. |
+| No package cycles | A cycle turns two packages into one unit in disguise. |
+
+`ArchitectureTest` (ArchUnit) fails the build on any violation, one test per rule. The frontend mirrors this in `eslint.config.mjs`: `app/` → `features/` → `shared/`, features don't import each other, and `features/*/model/` is pure TypeScript with no React and no network.
+
+**Visibility is the module boundary.** A class is `public` only when another package needs it. `RoomRegistry` is package-private, so only `GameService` can reach the rooms.
+
+## 3. The aggregate and its lock
+
+`Room` is the aggregate root, and its `synchronized` methods are the consistency boundary. Every state change (join, leave, start, click, close) is one method call holding the room's monitor. That is what guarantees:
+
+- **one credit per object**: when four players click the same object at the same instant, exactly one `Found` is returned (`RoomConcurrencyTest`, repeated 200 times),
+- the cooldown after a miss, the host being the earliest-joined player still online, and legal `LOBBY → PLAYING → FINISHED` transitions.
+
+**Decide under the lock, do I/O outside it.** `GameService.start` checks the host cheaply first, so non-hosts cause no database work. It then loads a level with **no lock held**, and `Room.start` re-checks the host under the lock, because the host may have left during the query. Broadcasting also happens after the method returns, so a slow socket never holds up a room. Because of that, two events decided in order A then B can be sent as B then A. That's acceptable for this game; per-room sequence numbers are the fix if it ever matters.
+
+Each room has its own lock, so rooms never contend with each other. Locks are per room and are never nested, so the design can't deadlock.
+
+## 4. Decisions
+
+**ADR-1: Rooms live in memory.** *Context:* a room lasts minutes, and every click reads and writes it. *Decision:* a `ConcurrentHashMap` in `RoomRegistry`, swept every minute for abandoned rooms. *Trade-off:* one instance only, and a restart ends every game. To scale, route each room to one node (sticky routing by code) or move rooms to Redis with pub/sub. That second implementation is the day `RoomRegistry` gets an interface, and not before.
+
+**ADR-2: Levels come through a `LevelCatalog` port.** *Context:* the core needs levels; Postgres is a detail. *Decision:* the one interface in the core, implemented by `JpaLevelCatalog`. *Trade-off:* one extra type. In return, `GameServiceTest` runs with a fake in milliseconds, with no Spring and no Docker. `GameService` and `RoomRegistry` stay concrete because each has exactly one implementation.
+
+**ADR-3: The backend is the single source of contracts.** *Context:* hand-written TypeScript drifts from Java silently. *Decision:* springdoc writes OpenAPI and victools writes JSON Schema into `frontend/src/contracts/`; the `.json` is committed and the `.d.ts` is generated. `OpenApiContractTest` and `ProtocolSchemaTest` fail when the committed contract is stale, and the browser validates every frame with ajv against the same schema. *Trade-off:* a generation step, and the generator's annotations (`@Nullable`, `@Schema`) become part of the API.
+
+**ADR-4: WebSocket, not SSE.** *Context:* players send clicks continuously, and the server pushes events to every player in a room. *Decision:* one WebSocket per player. *Trade-off:* SSE plus POST would be simpler to proxy, but it splits one conversation into two channels with no ordering between them. A socket also needs explicit back-pressure (`ConcurrentWebSocketSessionDecorator`) and an origin check (`setAllowedOrigins`).
+
+**ADR-5: Sessions without authentication.** *Context:* a casual game; a nickname is enough. *Decision:* `POST /api/session` puts a random UUID and the nickname in the HTTP session (rotating the session id), and the handshake interceptor copies them to the socket. *Trade-off:* no accounts and no persistence across browsers. The server still never trusts a player id sent by the client.
+
+**ADR-6: Open Session in View is off.** *Context:* OSIV keeps the persistence context open while the response is written, which hides lazy loading in controllers. *Decision:* `spring.jpa.open-in-view: false`. `JpaLevelCatalog` loads everything inside one read-only transaction with an entity graph, and returns domain records. *Trade-off:* each query has to be planned, and you get `LazyInitializationException` instead of silent N+1 queries, which is the point.
+
+**ADR-7: Virtual threads.** *Context:* request handling is I/O-bound (Postgres, sockets). *Decision:* `spring.threads.virtual.enabled: true`. *Trade-off:* no gain for CPU-bound work. Since Java 24, `synchronized` no longer pins the carrier thread, so `Room`'s monitor stays the simple choice.
+
+## 5. Patterns, and where they live
+
+Paths are relative to `backend/src/main/java/com/hiddenobject/` and `frontend/src/`.
+
+| Pattern | Where | Why it's there |
+| --- | --- | --- |
+| Dependency injection / IoC | Every bean's constructor; `Clock` in `game/domain/Room` | Swap real for fake in tests without changing code |
+| Port and adapter | `game/application/LevelCatalog` ← `catalog/persistence/JpaLevelCatalog` | The core names what it needs; infrastructure supplies it |
+| Application service | `game/application/GameService` | Use cases in one place; adapters only translate |
+| Static factory method | `Region.of(shape, …)` in `game/domain/Region` | One named place to build the right subtype |
+| Result type (sealed) | `game/domain/ClickOutcome`, `JoinResult`, `StartResult` | Expected outcomes are values; the compiler checks every case is handled |
+| Monitor | `game/domain/Room`'s `synchronized` methods | One lock protects one invariant |
+| Repository | `catalog/persistence/LevelRepository` | Collection-like access; Spring Data writes the queries |
+| Data Mapper | `catalog/persistence/JpaLevelCatalog.toDomain` | The domain never sees Hibernate |
+| DTO | `game/web/RoomController.RoomCreated`, `game/ws/protocol/ServerMessage` | The wire format can change separately from the domain |
+| Proxy | `@Transactional` on `JpaLevelCatalog` | Behaviour added around calls, which is why self-invocation fails |
+| Template Method | `game/ws/GameSocketHandler` extends `TextWebSocketHandler` | The framework owns the loop; you fill in steps |
+| Decorator | `ConcurrentWebSocketSessionDecorator` in `game/ws/RoomConnections` | Same interface, plus safe concurrent sending |
+| Observer | `RoomConnections.broadcast` | Every connection in the room is notified |
+| Command | `game/ws/protocol/ClientMessage` | Small immutable requests, dispatched by one `switch` |
+| State machine | `game/domain/RoomState`, transitions in `Room` | Illegal transitions are refused in one place |
+| Snapshot + events | `ServerMessage.Snapshot` + deltas; `features/game/model/state.ts` reducer | Reconnecting is just "apply the snapshot" |
+
+Not used on purpose: Strategy, Builder, abstract factories, CQRS, an event bus, mappers for their own sake. Nothing needed them.
