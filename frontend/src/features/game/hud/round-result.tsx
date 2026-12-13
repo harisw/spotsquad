@@ -28,7 +28,7 @@ export function RoundResult({
       <div className={styles.resultCard}>
         <p className={styles.resultKicker}>Round cleared</p>
         <h2 id="round-over" className={styles.resultTitle}>
-          All {total} found in {(result.elapsedMs / 1000).toFixed(1)} s
+          All {total} found in {(result.elapsedMs / 1000).toFixed(1)}{"\u00a0"}s
         </h2>
         <ol className={styles.ranking}>
           {ranking.map(({ player, count }) => (

@@ -10,7 +10,7 @@
   border-radius: var(--radius-l);
   background: var(--sand);
   box-shadow: 6px 6px 0 var(--navy);
-  animation: rise 700ms var(--ease-enter) 360ms both;
+  animation: rise 700ms var(--ease-enter) 360ms backwards;
 }
 
 .ticket {
@@ -117,12 +117,12 @@
   overflow: hidden;
   cursor: none;
   animation:
-    settle 900ms var(--ease-enter) 200ms both,
+    settle 900ms var(--ease-enter) 200ms backwards,
     wander 14s ease-in-out 1.2s infinite;
 }
 /* While the pointer is inside, the lens follows it instead of wandering. */
 .field[data-tracking] {
-  animation: settle 900ms var(--ease-enter) 200ms both;
+  animation: settle 900ms var(--ease-enter) 200ms backwards;
 }
 
 .counter {
