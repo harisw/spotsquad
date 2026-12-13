@@ -1,0 +1,326 @@
+{
+  "$schema" : "http://json-schema.org/draft-07/schema#",
+  "definitions" : {
+    "ErrorMessage-1" : {
+      "type" : "object",
+      "properties" : {
+        "code" : {
+          "type" : "string"
+        }
+      },
+      "required" : [ "code" ]
+    },
+    "ErrorMessage-2" : {
+      "allOf" : [ {
+        "$ref" : "#/definitions/ErrorMessage-1"
+      }, {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "const" : "error"
+          }
+        },
+        "required" : [ "type" ]
+      } ]
+    },
+    "Found-1" : {
+      "type" : "object",
+      "properties" : {
+        "found" : {
+          "$ref" : "#/definitions/FoundDto"
+        }
+      },
+      "required" : [ "found" ]
+    },
+    "Found-2" : {
+      "allOf" : [ {
+        "$ref" : "#/definitions/Found-1"
+      }, {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "const" : "found"
+          }
+        },
+        "required" : [ "type" ]
+      } ]
+    },
+    "FoundDto" : {
+      "type" : "object",
+      "properties" : {
+        "by" : {
+          "type" : "string"
+        },
+        "region" : {
+          "$ref" : "#/definitions/RegionDto"
+        },
+        "slug" : {
+          "type" : "string"
+        }
+      },
+      "required" : [ "by", "region", "slug" ]
+    },
+    "LevelDto" : {
+      "type" : "object",
+      "properties" : {
+        "height" : {
+          "type" : "integer"
+        },
+        "imageUrl" : {
+          "type" : "string"
+        },
+        "objects" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/definitions/ObjectDto"
+          }
+        },
+        "width" : {
+          "type" : "integer"
+        }
+      },
+      "required" : [ "height", "imageUrl", "objects", "width" ]
+    },
+    "Map(String,Integer)" : {
+      "type" : "object"
+    },
+    "Miss-1" : {
+      "type" : "object",
+      "properties" : {
+        "cooldownMs" : {
+          "type" : "integer"
+        },
+        "x" : {
+          "type" : "number"
+        },
+        "y" : {
+          "type" : "number"
+        }
+      },
+      "required" : [ "cooldownMs", "x", "y" ]
+    },
+    "Miss-2" : {
+      "allOf" : [ {
+        "$ref" : "#/definitions/Miss-1"
+      }, {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "const" : "miss"
+          }
+        },
+        "required" : [ "type" ]
+      } ]
+    },
+    "ObjectDto" : {
+      "type" : "object",
+      "properties" : {
+        "name" : {
+          "type" : "string"
+        },
+        "slug" : {
+          "type" : "string"
+        }
+      },
+      "required" : [ "name", "slug" ]
+    },
+    "PlayerDto" : {
+      "type" : "object",
+      "properties" : {
+        "id" : {
+          "type" : "string"
+        },
+        "nickname" : {
+          "type" : "string"
+        },
+        "online" : {
+          "type" : "boolean"
+        }
+      },
+      "required" : [ "id", "nickname", "online" ]
+    },
+    "PlayerJoined-1" : {
+      "type" : "object",
+      "properties" : {
+        "player" : {
+          "$ref" : "#/definitions/PlayerDto"
+        }
+      },
+      "required" : [ "player" ]
+    },
+    "PlayerJoined-2" : {
+      "allOf" : [ {
+        "$ref" : "#/definitions/PlayerJoined-1"
+      }, {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "const" : "player_joined"
+          }
+        },
+        "required" : [ "type" ]
+      } ]
+    },
+    "PlayerLeft-1" : {
+      "type" : "object",
+      "properties" : {
+        "hostId" : {
+          "type" : "string"
+        },
+        "playerId" : {
+          "type" : "string"
+        }
+      },
+      "required" : [ "hostId", "playerId" ]
+    },
+    "PlayerLeft-2" : {
+      "allOf" : [ {
+        "$ref" : "#/definitions/PlayerLeft-1"
+      }, {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "const" : "player_left"
+          }
+        },
+        "required" : [ "type" ]
+      } ]
+    },
+    "RegionDto" : {
+      "type" : "object",
+      "properties" : {
+        "h" : {
+          "type" : "number"
+        },
+        "shape" : {
+          "type" : "string"
+        },
+        "w" : {
+          "type" : "number"
+        },
+        "x" : {
+          "type" : "number"
+        },
+        "y" : {
+          "type" : "number"
+        }
+      },
+      "required" : [ "h", "shape", "w", "x", "y" ]
+    },
+    "RoomState" : {
+      "type" : "string",
+      "enum" : [ "LOBBY", "PLAYING", "FINISHED" ]
+    },
+    "RoundOver-1" : {
+      "type" : "object",
+      "properties" : {
+        "elapsedMs" : {
+          "type" : "integer"
+        },
+        "foundBy" : {
+          "$ref" : "#/definitions/Map(String,Integer)"
+        }
+      },
+      "required" : [ "elapsedMs", "foundBy" ]
+    },
+    "RoundOver-2" : {
+      "allOf" : [ {
+        "$ref" : "#/definitions/RoundOver-1"
+      }, {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "const" : "round_over"
+          }
+        },
+        "required" : [ "type" ]
+      } ]
+    },
+    "RoundStarted-1" : {
+      "type" : "object",
+      "properties" : {
+        "level" : {
+          "$ref" : "#/definitions/LevelDto"
+        }
+      },
+      "required" : [ "level" ]
+    },
+    "RoundStarted-2" : {
+      "allOf" : [ {
+        "$ref" : "#/definitions/RoundStarted-1"
+      }, {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "const" : "round_started"
+          }
+        },
+        "required" : [ "type" ]
+      } ]
+    },
+    "Snapshot-1" : {
+      "type" : "object",
+      "properties" : {
+        "code" : {
+          "type" : "string"
+        },
+        "found" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/definitions/FoundDto"
+          }
+        },
+        "hostId" : {
+          "type" : "string"
+        },
+        "level" : {
+          "$ref" : "#/definitions/LevelDto"
+        },
+        "players" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/definitions/PlayerDto"
+          }
+        },
+        "state" : {
+          "$ref" : "#/definitions/RoomState"
+        },
+        "youId" : {
+          "type" : "string"
+        }
+      },
+      "required" : [ "code", "found", "hostId", "level", "players", "state", "youId" ]
+    },
+    "Snapshot-2" : {
+      "allOf" : [ {
+        "$ref" : "#/definitions/Snapshot-1"
+      }, {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "const" : "snapshot"
+          }
+        },
+        "required" : [ "type" ]
+      } ]
+    }
+  },
+  "anyOf" : [ {
+    "$ref" : "#/definitions/Snapshot-2"
+  }, {
+    "$ref" : "#/definitions/PlayerJoined-2"
+  }, {
+    "$ref" : "#/definitions/PlayerLeft-2"
+  }, {
+    "$ref" : "#/definitions/RoundStarted-2"
+  }, {
+    "$ref" : "#/definitions/Found-2"
+  }, {
+    "$ref" : "#/definitions/Miss-2"
+  }, {
+    "$ref" : "#/definitions/RoundOver-2"
+  }, {
+    "$ref" : "#/definitions/ErrorMessage-2"
+  } ],
+  "title" : "ServerMessage"
+}

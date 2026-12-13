@@ -48,15 +48,15 @@ public final class Room {
         return new JoinResult.Joined(before == 0, view());
     }
 
-    public synchronized boolean disconnect(String playerId) {
+    public synchronized DisconnectResult disconnect(String playerId) {
         int left = connections.getOrDefault(playerId, 0) - 1;
         if (left > 0) {
             connections.put(playerId, left);
-            return false;
+            return new DisconnectResult(false, hostId());
         }
         connections.remove(playerId);
         if (connections.isEmpty()) lastSeenOnline = clock.instant();
-        return true;
+        return new DisconnectResult(true, hostId());
     }
 
     public synchronized StartResult start(String playerId, Level nextLevel) {
@@ -116,6 +116,10 @@ public final class Room {
             if (connections.containsKey(id)) return id;
         }
         return null;
+    }
+
+    public synchronized boolean isHost(String playerId) {
+        return playerId.equals(hostId());
     }
 
     private Map<String, Integer> countByPlayer() {

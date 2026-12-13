@@ -11,9 +11,12 @@ spring:
   threads:
     virtual:
       enabled: true          # request threads are virtual threads; explained in Part 2
+springdoc:
+  writer-with-order-by-keys: true # sorted keys: the committed file changes only when the API does
 logging:
   level:
     org.hibernate.SQL: debug # print every SQL statement; you'll use this to spot N+1 queries
 game:
   allowed-origins:
     - http://localhost:3000
+  default-locale: en

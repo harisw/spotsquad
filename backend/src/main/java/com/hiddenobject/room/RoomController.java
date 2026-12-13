@@ -1,6 +1,7 @@
 package com.hiddenobject.room;
 
 import com.hiddenobject.session.SessionKeys;
+import io.swagger.v3.oas.annotations.media.Schema;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -14,7 +15,7 @@ class RoomController {
         this.rooms = rooms;
     }
 
-    record RoomCreated(String code) {}
+    record RoomCreated(@Schema(requiredMode = Schema.RequiredMode.REQUIRED) String code) {}
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)

@@ -1,0 +1,6 @@
+# IDE settings are personal; each module has its own ignore file for build output
+.idea/
+*.iml
+
+# handoff archive, duplicates docs/
+hidden-object-claude-handoff.zip

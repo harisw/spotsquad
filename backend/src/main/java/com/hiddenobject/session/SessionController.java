@@ -1,5 +1,6 @@
 package com.hiddenobject.session;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
@@ -17,7 +18,8 @@ import java.util.UUID;
 class SessionController {
 
     record CreateSessionRequest(@NotBlank @Size(max = 20) String nickname) {}
-    record SessionResponse(String playerId, String nickname) {}
+    record SessionResponse(@Schema(requiredMode = Schema.RequiredMode.REQUIRED) String playerId,
+                           @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String nickname) {}
 
     @PostMapping
     SessionResponse create(@Valid @RequestBody CreateSessionRequest request, HttpServletRequest http) {

@@ -1,0 +1,52 @@
+{
+  "$schema" : "http://json-schema.org/draft-07/schema#",
+  "definitions" : {
+    "Click-1" : {
+      "type" : "object",
+      "properties" : {
+        "x" : {
+          "type" : "number"
+        },
+        "y" : {
+          "type" : "number"
+        }
+      },
+      "required" : [ "x", "y" ]
+    },
+    "Click-2" : {
+      "allOf" : [ {
+        "$ref" : "#/definitions/Click-1"
+      }, {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "const" : "click"
+          }
+        },
+        "required" : [ "type" ]
+      } ]
+    },
+    "Start-1" : {
+      "type" : "object"
+    },
+    "Start-2" : {
+      "allOf" : [ {
+        "$ref" : "#/definitions/Start-1"
+      }, {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "const" : "start"
+          }
+        },
+        "required" : [ "type" ]
+      } ]
+    }
+  },
+  "anyOf" : [ {
+    "$ref" : "#/definitions/Start-2"
+  }, {
+    "$ref" : "#/definitions/Click-2"
+  } ],
+  "title" : "ClientMessage"
+}

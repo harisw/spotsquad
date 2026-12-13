@@ -25,6 +25,7 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-websocket")
     implementation("org.flywaydb:flyway-database-postgresql")
+    implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.0")
     developmentOnly("org.springframework.boot:spring-boot-docker-compose")
     runtimeOnly("org.postgresql:postgresql")
     testImplementation("org.springframework.boot:spring-boot-starter-data-jpa-test")
@@ -35,9 +36,36 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-testcontainers")
     testImplementation("org.testcontainers:testcontainers-junit-jupiter")
     testImplementation("org.testcontainers:testcontainers-postgresql")
+    testImplementation("com.github.victools:jsonschema-generator:5.0.0")
+    testImplementation("com.github.victools:jsonschema-module-jackson:5.0.0")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
 tasks.withType<Test> {
     useJUnitPlatform()
+}
+
+tasks.register<Test>("generateOpenApi") {
+    group = "contracts"
+    description = "Writes the REST API's OpenAPI document into the frontend"
+    testClassesDirs = sourceSets["test"].output.classesDirs
+    classpath = sourceSets["test"].runtimeClasspath
+    useJUnitPlatform()
+    filter { includeTestsMatching("com.hiddenobject.OpenApiContractTest") }
+    systemProperty("contracts.write", "true")
+    outputs.upToDateWhen { false } // its output lives outside build/, so always run it
+}
+
+tasks.register<JavaExec>("generateProtocolSchema") {
+    group = "contracts"
+    description = "Writes the WebSocket protocol's JSON Schemas into the frontend"
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("com.hiddenobject.ws.ProtocolSchemaWriter")
+    args(file("../frontend/src/game/generated").absolutePath)
+}
+
+tasks.register("generateContracts") {
+    group = "contracts"
+    description = "Regenerates every frontend contract: REST (OpenAPI) and WebSocket (JSON Schema)"
+    dependsOn("generateOpenApi", "generateProtocolSchema")
 }
