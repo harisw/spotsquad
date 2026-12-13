@@ -31,6 +31,7 @@ final class ProtocolSchemas {
         var config = new SchemaGeneratorConfigBuilder(SchemaVersion.DRAFT_7, OptionPreset.PLAIN_JSON)
                 .with(new JacksonSchemaModule())                     // reads @JsonTypeInfo and @JsonSubTypes
                 .with(Option.DEFINITIONS_FOR_ALL_OBJECTS)      // every record becomes a named definition, so a named TS type
+                .with(Option.MAP_VALUES_AS_ADDITIONAL_PROPERTIES) // Map<String, Integer> becomes Record<string, number>, not {}
                 .without(Option.EXTRA_OPEN_API_FORMAT_VALUES); // no "int32"/"int64" formats a validator won't know
         config.forFields()
                 // Jackson writes every record component, nulls included, so every property is required…

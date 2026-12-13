@@ -8,14 +8,6 @@
     "/api/rooms" : {
       "post" : {
         "operationId" : "create_1",
-        "parameters" : [ {
-          "in" : "query",
-          "name" : "playerId",
-          "required" : true,
-          "schema" : {
-            "type" : "string"
-          }
-        } ],
         "responses" : {
           "201" : {
             "content" : {

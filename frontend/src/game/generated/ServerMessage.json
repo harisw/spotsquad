@@ -82,7 +82,10 @@
       "required" : [ "height", "imageUrl", "objects", "width" ]
     },
     "Map(String,Integer)" : {
-      "type" : "object"
+      "type" : "object",
+      "additionalProperties" : {
+        "type" : "integer"
+      }
     },
     "Miss-1" : {
       "type" : "object",
@@ -218,7 +221,13 @@
           "type" : "integer"
         },
         "foundBy" : {
-          "$ref" : "#/definitions/Map(String,Integer)"
+          "allOf" : [ {
+            "$ref" : "#/definitions/Map(String,Integer)"
+          }, {
+            "additionalProperties" : {
+              "type" : "integer"
+            }
+          } ]
         }
       },
       "required" : [ "elapsedMs", "foundBy" ]

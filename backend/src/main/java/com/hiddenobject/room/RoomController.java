@@ -1,6 +1,7 @@
 package com.hiddenobject.room;
 
 import com.hiddenobject.session.SessionKeys;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -19,7 +20,8 @@ class RoomController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    RoomCreated create(@SessionAttribute(name = SessionKeys.PLAYER_ID, required = false) String playerId) {
+    // hidden: springdoc would otherwise publish the session attribute as a required query parameter
+    RoomCreated create(@Parameter(hidden = true) @SessionAttribute(name = SessionKeys.PLAYER_ID, required = false) String playerId) {
         if (playerId == null) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Choose a nickname first");
         }
