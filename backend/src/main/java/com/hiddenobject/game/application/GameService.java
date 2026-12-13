@@ -26,8 +26,8 @@ public class GameService {
     private final GameProperties properties;
     private final ObservationRegistry observations;
 
-    public GameService(RoomRegistry rooms, LevelCatalog levels, GameProperties properties,
-                       ObservationRegistry observations) {
+    GameService(RoomRegistry rooms, LevelCatalog levels, GameProperties properties,
+                ObservationRegistry observations) {
         this.rooms = rooms;
         this.levels = levels;
         this.properties = properties;
