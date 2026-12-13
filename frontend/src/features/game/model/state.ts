@@ -1,4 +1,4 @@
-import type { FoundObject, LevelInfo, Player, ServerMessage } from "./messages";
+import type { ErrorCode, FoundObject, LevelInfo, Player, ServerMessage } from "./messages";
 
 export type Phase = "LOBBY" | "PLAYING" | "FINISHED";
 
@@ -13,7 +13,7 @@ export type RoomState = {
   cooldownUntil: number; // epoch ms on this browser's clock
   lastMiss: { x: number; y: number } | null;
   result: { elapsedMs: number; foundBy: Record<string, number> } | null;
-  notice: string | null;
+  notice: ErrorCode | null;
 };
 
 // There is no room data until the first snapshot arrives, so the type says so.
@@ -82,6 +82,6 @@ function upsertPlayer(players: Player[], player: Player): Player[] {
     : [...players, player];
 }
 
-export function assertNever(x: never): never {
+function assertNever(x: never): never {
   throw new Error(`Unhandled message: ${JSON.stringify(x)}`);
 }

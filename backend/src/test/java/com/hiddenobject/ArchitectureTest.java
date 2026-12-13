@@ -56,7 +56,7 @@ class ArchitectureTest {
                 .whereLayer("Web").mayNotBeAccessedByAnyLayer()
                 .whereLayer("WebSocket").mayNotBeAccessedByAnyLayer()
                 .whereLayer("Catalog").mayNotBeAccessedByAnyLayer()
-                .whereLayer("Session").mayOnlyBeAccessedByLayers("Web", "WebSocket") // they read SessionKeys
+                .whereLayer("Session").mayOnlyBeAccessedByLayers("Web", "WebSocket") // they read who the player is
                 .because("an adapter is a replaceable detail: removing the REST API, the socket "
                         + "or Postgres must not break the core or another adapter")
                 .check(CLASSES);

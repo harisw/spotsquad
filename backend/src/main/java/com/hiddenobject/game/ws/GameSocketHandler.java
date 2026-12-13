@@ -5,7 +5,8 @@ import com.hiddenobject.game.domain.*;
 import com.hiddenobject.game.ws.protocol.ClientMessage;
 import com.hiddenobject.game.ws.protocol.ProtocolMapper;
 import com.hiddenobject.game.ws.protocol.ServerMessage;
-import com.hiddenobject.session.SessionKeys;
+import com.hiddenobject.game.ws.protocol.ServerMessage.ErrorCode;
+import com.hiddenobject.session.SessionPlayer;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationRegistry;
 import org.slf4j.Logger;
@@ -44,7 +45,8 @@ class GameSocketHandler extends TextWebSocketHandler {
     @Override
     public void afterConnectionEstablished(WebSocketSession session) throws IOException {
         Map<String, Object> attrs = session.getAttributes();
-        Player player = new Player((String) attrs.get(SessionKeys.PLAYER_ID), (String) attrs.get(SessionKeys.NICKNAME));
+        SessionPlayer me = SessionPlayer.from(attrs).orElseThrow(); // a bug if missing: the handshake checked it
+        Player player = new Player(me.id(), me.nickname());
         Optional<Room> maybeRoom = game.findRoom((String) attrs.get(GameHandshakeInterceptor.ROOM_CODE));
         if (maybeRoom.isEmpty()) {
             session.close(new CloseStatus(4404, "Room not found"));
@@ -75,7 +77,7 @@ class GameSocketHandler extends TextWebSocketHandler {
         try {
             command = json.readValue(message.getPayload(), ClientMessage.class);
         } catch (JacksonException e) { // unchecked in Jackson 3
-            connections.send(connection, new ServerMessage.ErrorMessage("bad_message"));
+            sendError(connection, ErrorCode.BAD_MESSAGE);
             return;
         }
 
@@ -97,7 +99,7 @@ class GameSocketHandler extends TextWebSocketHandler {
                     });
         } catch (RuntimeException e) { // observe() records the error on the span and rethrows; the database may be down
             log.error("Failed to handle {} from player {}", command, connection.player().id(), e);
-            connections.send(connection, new ServerMessage.ErrorMessage("server_error"));
+            sendError(connection, ErrorCode.SERVER_ERROR);
         }
     }
 
@@ -116,8 +118,8 @@ class GameSocketHandler extends TextWebSocketHandler {
         switch (game.start(c.room(), c.player().id())) {
             case StartResult.Started(Level started) ->
                     connections.broadcast(c.room(), new ServerMessage.RoundStarted(ProtocolMapper.level(started)));
-            case StartResult.NotHost() -> connections.send(c, new ServerMessage.ErrorMessage("not_host"));
-            case StartResult.AlreadyPlaying() -> connections.send(c, new ServerMessage.ErrorMessage("already_playing"));
+            case StartResult.NotHost() -> sendError(c, ErrorCode.NOT_HOST);
+            case StartResult.AlreadyPlaying() -> sendError(c, ErrorCode.ALREADY_PLAYING);
         }
     }
 
@@ -126,7 +128,7 @@ class GameSocketHandler extends TextWebSocketHandler {
         try {
             point = new Point(x, y);
         } catch (IllegalArgumentException e) {
-            connections.send(c, new ServerMessage.ErrorMessage("bad_click"));
+            sendError(c, ErrorCode.BAD_CLICK);
             return;
         }
 
@@ -139,9 +141,13 @@ class GameSocketHandler extends TextWebSocketHandler {
             }
             case ClickOutcome.Miss(Point p, Duration cooldown) ->
                     connections.send(c, new ServerMessage.Miss(p.x(), p.y(), cooldown.toMillis()));
-            case ClickOutcome.CoolingDown _ -> connections.send(c, new ServerMessage.ErrorMessage("cooling_down"));
+            case ClickOutcome.CoolingDown _ -> sendError(c, ErrorCode.COOLING_DOWN);
             case ClickOutcome.AlreadyFound _, ClickOutcome.NotPlaying _ -> { } // nothing to tell anyone
         }
+    }
+
+    private void sendError(RoomConnections.Connection c, ErrorCode code) {
+        connections.send(c, new ServerMessage.ErrorMessage(code));
     }
 
     private void reject(WebSocketSession session, CloseStatus status) throws IOException {

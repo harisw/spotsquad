@@ -1,6 +1,6 @@
 package com.hiddenobject.game.ws;
 
-import com.hiddenobject.session.SessionKeys;
+import com.hiddenobject.session.SessionPlayer;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.server.ServerHttpRequest;
 import org.springframework.http.server.ServerHttpResponse;
@@ -11,7 +11,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 import java.util.Locale;
 import java.util.Map;
 
-public class GameHandshakeInterceptor extends HttpSessionHandshakeInterceptor {
+class GameHandshakeInterceptor extends HttpSessionHandshakeInterceptor {
     static final String ROOM_CODE = "roomCode";
 
     @Override
@@ -21,7 +21,7 @@ public class GameHandshakeInterceptor extends HttpSessionHandshakeInterceptor {
 
         String room = UriComponentsBuilder.fromUri(request.getURI()).build().getQueryParams().getFirst("room");
 
-        if (!ok || room == null || !attributes.containsKey(SessionKeys.PLAYER_ID)) {
+        if (!ok || room == null || SessionPlayer.from(attributes).isEmpty()) {
             response.setStatusCode(HttpStatus.FORBIDDEN);
             return false;
         }

@@ -7,7 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import java.util.List;
 import java.util.Optional;
 
-public interface LevelRepository extends JpaRepository<LevelEntity, Long> {
+interface LevelRepository extends JpaRepository<LevelEntity, Long> {
 
     @Query("select l.id from LevelEntity l")
     List<Long> findAllIds();

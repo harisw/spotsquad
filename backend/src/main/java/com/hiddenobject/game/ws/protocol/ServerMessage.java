@@ -1,5 +1,6 @@
 package com.hiddenobject.game.ws.protocol;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.hiddenobject.game.domain.RoomState;
@@ -28,11 +29,21 @@ public interface ServerMessage {
     record Found(FoundDto found) implements ServerMessage {}
     record Miss(double x, double y, long cooldownMs) implements ServerMessage {}
     record RoundOver(long elapsedMs, Map<String, Integer> foundBy) implements ServerMessage {}
-    record ErrorMessage(String code) implements ServerMessage {}
+    record ErrorMessage(ErrorCode code) implements ServerMessage {}
 
     record PlayerDto(String id, String nickname, boolean online) {}
     record LevelDto(String imageUrl, int width, int height, List<ObjectDto> objects) {}
     record ObjectDto(String slug, String name) {}            // no region: the answer key stays on the server
     record FoundDto(String slug, String by, RegionDto region) {}
     record RegionDto(String shape, double x, double y, double w, double h) {}
+
+    /** Every error the server sends. An enum, so the generated TypeScript is a union the client can switch on. */
+    enum ErrorCode {
+        @JsonProperty("bad_message") BAD_MESSAGE,
+        @JsonProperty("server_error") SERVER_ERROR,
+        @JsonProperty("not_host") NOT_HOST,
+        @JsonProperty("already_playing") ALREADY_PLAYING,
+        @JsonProperty("bad_click") BAD_CLICK,
+        @JsonProperty("cooling_down") COOLING_DOWN,
+    }
 }

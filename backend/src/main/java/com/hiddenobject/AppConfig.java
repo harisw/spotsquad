@@ -8,7 +8,7 @@ import java.time.Clock;
 
 @Configuration
 @EnableScheduling
-public class AppConfig {
+class AppConfig {
     @Bean
     Clock clock() {
         return Clock.systemUTC();

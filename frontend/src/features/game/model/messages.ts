@@ -12,3 +12,4 @@ export type Player = Snapshot["players"][number];
 export type LevelInfo = ServerMessageOf<"round_started">["level"];
 export type FoundObject = ServerMessageOf<"found">["found"];
 export type Region = FoundObject["region"];
+export type ErrorCode = ServerMessageOf<"error">["code"];

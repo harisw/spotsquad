@@ -20,7 +20,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 @Component
-public class RoomConnections {
+class RoomConnections {
     private static final Logger log = LoggerFactory.getLogger(RoomConnections.class);
     private static final int SEND_TIME_LIMIT_MS = 5_000;
     private static final int BUFFER_LIMIT_BYTES = 64 * 1024;

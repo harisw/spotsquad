@@ -1,11 +1,15 @@
 {
   "$schema" : "http://json-schema.org/draft-07/schema#",
   "definitions" : {
+    "ErrorCode" : {
+      "type" : "string",
+      "enum" : [ "bad_message", "server_error", "not_host", "already_playing", "bad_click", "cooling_down" ]
+    },
     "ErrorMessage-1" : {
       "type" : "object",
       "properties" : {
         "code" : {
-          "type" : "string"
+          "$ref" : "#/definitions/ErrorCode"
         }
       },
       "required" : [ "code" ]

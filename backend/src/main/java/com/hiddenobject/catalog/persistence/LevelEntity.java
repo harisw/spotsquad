@@ -14,7 +14,7 @@ import java.util.List;
 
 @Entity
 @Table(name = "levels")
-public class LevelEntity {
+class LevelEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

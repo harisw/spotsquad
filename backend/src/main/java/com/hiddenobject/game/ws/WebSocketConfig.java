@@ -8,11 +8,11 @@ import org.springframework.web.socket.config.annotation.WebSocketHandlerRegistry
 
 @Configuration
 @EnableWebSocket
-public class WebSocketConfig implements WebSocketConfigurer {
+class WebSocketConfig implements WebSocketConfigurer {
     private final GameSocketHandler handler;
     private final GameProperties properties;
 
-    public WebSocketConfig(GameSocketHandler handler, GameProperties properties) {
+    WebSocketConfig(GameSocketHandler handler, GameProperties properties) {
         this.handler = handler;
         this.properties = properties;
     }

@@ -8,22 +8,22 @@ A co-op hidden-object game for 1–4 players: a Spring Boot backend that owns ev
  ┌──────────────┐   playerId, nickname   ┌──────────────────────────────┐   LevelCatalog (port)   ┌────────────────┐
  │   Session    │ ─────────────────────▶ │            Game              │ ◀────────────────────── │    Catalog     │
  │  (generic)   │  HTTP session attrs,   │           (core)             │   implemented by         │  (supporting)  │
- │ who you are  │  read via SessionKeys  │  rooms, rounds, clicks       │   JpaLevelCatalog        │ levels in PG   │
+ │ who you are  │ read via SessionPlayer │  rooms, rounds, clicks       │   JpaLevelCatalog        │ levels in PG   │
  └──────────────┘                        └──────────────────────────────┘                         └────────────────┘
 ```
 
 - **Game** is the core domain: rooms, the host, rounds, finds, misses and cooldowns. It defines the language and owns the `LevelCatalog` port.
 - **Catalog** stores levels, hidden objects, regions and localized names in Postgres. It conforms to Game: it implements Game's port and translates rows into Game's `Level`, so Game never sees a table.
-- **Session** answers "who is this player?": a UUID and a nickname kept in the HTTP session. Game's adapters read two keys from it (`SessionKeys`). That's the whole contract.
+- **Session** answers "who is this player?": a UUID and a nickname kept in the HTTP session. Game's adapters read it with `SessionPlayer.from(attributes)`. That's the whole contract.
 
 ## 2. Layers and dependency rules
 
 ```
 game.domain        pure Java: Room, value objects, sealed results         depends on: JDK only
 game.application   GameService (use cases), RoomRegistry, LevelCatalog    depends on: domain
-game.web, game.ws  REST and WebSocket adapters, the wire protocol         depend on: application, domain, SessionKeys
+game.web, game.ws  REST and WebSocket adapters, the wire protocol         depend on: application, domain, session
 catalog.persistence  JPA entities, repositories, JpaLevelCatalog          depends on: the port + domain types
-session            SessionController, SessionKeys (flat: no layers)       depends on: nothing of ours
+session            SessionController, SessionKeys, SessionPlayer (flat)   depends on: nothing of ours
 ```
 
 | Rule | Why |
