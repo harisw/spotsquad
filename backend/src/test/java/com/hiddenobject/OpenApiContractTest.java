@@ -19,7 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import(TestcontainersConfiguration.class)
 class OpenApiContractTest {
-    private static final Path CONTRACT = Path.of("../frontend/src/lib/generated/openapi.json"); // tests run from backend/
+    private static final Path CONTRACT = Path.of("../frontend/src/contracts/openapi.json"); // tests run from backend/
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     @Value("${local.server.port}")

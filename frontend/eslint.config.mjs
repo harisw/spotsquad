@@ -13,7 +13,7 @@ const eslintConfig = defineConfig([
     "build/**",
     "next-env.d.ts",
     // Generated from the backend contracts: fix the generator, not the output.
-    "src/**/generated/**",
+    "src/contracts/**",
   ]),
 ]);
 

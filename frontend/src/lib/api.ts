@@ -1,5 +1,5 @@
 import createClient from "openapi-fetch";
-import type { paths } from "./generated/openapi";
+import type { paths } from "@/contracts/openapi";
 
 /** Every path, request body and response type comes from the backend's OpenAPI document. */
 export const api = createClient<paths>({ baseUrl: "" }); // same origin: Next.js rewrites /api to Spring

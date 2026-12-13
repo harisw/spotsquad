@@ -9,7 +9,7 @@ import java.nio.file.Path;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class ProtocolSchemaTest {
-    private static final Path GENERATED = Path.of("../frontend/src/game/generated"); // tests run from backend/
+    private static final Path GENERATED = Path.of("../frontend/src/contracts"); // tests run from backend/
 
     @Test
     void committedSchemasMatchTheJavaProtocol() throws IOException {

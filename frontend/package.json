@@ -7,13 +7,13 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "gen:protocol": "json2ts -i src/game/generated/ServerMessage.json -o src/game/generated/ServerMessage.d.ts --no-additionalProperties && json2ts -i src/game/generated/ClientMessage.json -o src/game/generated/ClientMessage.d.ts --no-additionalProperties",
-"gen:api": "openapi-typescript src/lib/generated/openapi.json -o src/lib/generated/openapi.d.ts",
-"gen:contracts": "npm run gen:protocol && npm run gen:api",
-"predev": "npm run gen:contracts",
-"prebuild": "npm run gen:contracts",
-"postinstall": "npm run gen:contracts",
-"typecheck": "tsc --noEmit"
+    "gen:protocol": "json2ts -i src/contracts/ServerMessage.json -o src/contracts/ServerMessage.d.ts --no-additionalProperties && json2ts -i src/contracts/ClientMessage.json -o src/contracts/ClientMessage.d.ts --no-additionalProperties",
+    "gen:api": "openapi-typescript src/contracts/openapi.json -o src/contracts/openapi.d.ts",
+    "gen:contracts": "npm run gen:protocol && npm run gen:api",
+    "predev": "npm run gen:contracts",
+    "prebuild": "npm run gen:contracts",
+    "postinstall": "npm run gen:contracts",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "ajv": "^8.20.0",

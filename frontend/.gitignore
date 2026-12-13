@@ -40,6 +40,5 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-#ignore generated protocol in typescript, only commit the json
-src/game/generated/*.d.ts
-src/lib/generated/*.d.ts
+# contracts generated from the backend: commit the JSON (the contract), not the derived .d.ts
+src/contracts/*.d.ts

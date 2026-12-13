@@ -1,7 +1,7 @@
 import Ajv from "ajv";
-import serverMessageSchema from './generated/ServerMessage.json';
-import type { ServerMessage } from "./generated/ServerMessage";
-import type { ClientMessage } from "./generated/ClientMessage";
+import serverMessageSchema from "@/contracts/ServerMessage.json";
+import type { ServerMessage } from "@/contracts/ServerMessage";
+import type { ClientMessage } from "@/contracts/ClientMessage";
 
 export type { ServerMessage, ClientMessage };
 
