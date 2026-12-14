@@ -1,0 +1,44 @@
+[project]
+name = "levelgen"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "harisw", email = "harrysw6@gmail.com" }
+]
+requires-python = ">=3.14"
+dependencies = [
+    "httpx>=0.29.0",
+    "pillow>=13.0.0",
+    "pydantic>=2.14.4",
+    "pyyaml>=6.0.4",
+    "structlog>=26.1.0",
+    "typer>=0.29.3",
+]
+
+[project.scripts]
+levelgen = "levelgen.cli:app"
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+
+[tool.ruff.lint]
+# pycodestyle, pyflakes, imports, bugbear, pyupgrade, simplify, Ruff's own, pathlib, naming
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "RUF", "PTH", "N"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+
+[build-system]
+requires = ["uv_build>=0.13.15,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.7",
+    "ty>=1.4.0",
+    "types-pyyaml>=6.0.12.20261206",
+]
