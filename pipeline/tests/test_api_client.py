@@ -1,0 +1,80 @@
+"""The shared client against a fake server: httpx.MockTransport answers in-process, no network."""
+
+from collections.abc import Callable
+
+import httpx
+import pytest
+
+from levelgen.api_client import ApiClient, ProviderError, Throttle
+from levelgen.ports import QuotaExhaustedError
+
+Handler = Callable[[httpx.Request], httpx.Response]
+
+
+def client(handler: Handler, sleeps: list[float] | None = None) -> ApiClient:
+    recorded = sleeps if sleeps is not None else []
+    return ApiClient(
+        "https://api.test/v1/",
+        "test-key",
+        sleep=recorded.append,
+        transport=httpx.MockTransport(handler),
+    )
+
+
+def test_sends_the_token_to_the_right_path() -> None:
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, json={"ok": True})
+
+    with client(handler) as api:
+        assert api.post("images", {"prompt": "x"}) == {"ok": True}
+    assert seen[0].url == "https://api.test/v1/images"
+    assert seen[0].headers["authorization"] == "Bearer test-key"
+
+
+def test_429_is_retried_with_its_retry_after_then_stops_the_run() -> None:
+    sleeps: list[float] = []
+    api = client(lambda _: httpx.Response(429, headers={"retry-after": "7"}), sleeps)
+    with pytest.raises(QuotaExhaustedError):
+        api.post("images", {})
+    assert sleeps == [7.0, 7.0]  # two retries, then give up: each try spends quota
+
+
+def test_a_server_error_that_clears_is_retried() -> None:
+    answers = iter([httpx.Response(503), httpx.Response(200, json={"ok": True})])
+    assert client(lambda _: next(answers)).post("images", {}) == {"ok": True}
+
+
+def test_a_dropped_connection_is_retried() -> None:
+    calls = iter([None, httpx.Response(200, json={"ok": True})])
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if (response := next(calls)) is None:
+            raise httpx.ConnectError("connection reset", request=request)
+        return response
+
+    assert client(handler).post("images", {}) == {"ok": True}
+
+
+def test_an_error_inside_a_200_is_still_an_error() -> None:
+    api = client(lambda _: httpx.Response(200, json={"error": {"message": "overloaded"}}))
+    with pytest.raises(ProviderError, match="overloaded"):
+        api.post("images", {})
+
+
+def test_the_throttle_spaces_requests() -> None:
+    now = [0.0]
+    sleeps: list[float] = []
+
+    def sleep(seconds: float) -> None:
+        sleeps.append(seconds)
+        now[0] += seconds
+
+    throttle = Throttle(interval=3.0, clock=lambda: now[0], sleep=sleep)
+    throttle.wait()
+    now[0] += 1.0
+    throttle.wait()
+    throttle.wait()
+    assert sleeps == [2.0, 3.0]
