@@ -1,0 +1,247 @@
+{
+  "$defs": {
+    "HiddenObject": {
+      "additionalProperties": false,
+      "properties": {
+        "names": {
+          "patternProperties": {
+            "^[a-z]{2}(?:-[A-Z]{2})?$": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "title": "Names",
+          "type": "object"
+        },
+        "promptLabel": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Promptlabel",
+          "type": "string"
+        },
+        "slug": {
+          "maxLength": 100,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "title": "Slug",
+          "type": "string"
+        }
+      },
+      "required": [
+        "slug",
+        "promptLabel",
+        "names"
+      ],
+      "title": "HiddenObject",
+      "type": "object"
+    },
+    "Provenance": {
+      "additionalProperties": false,
+      "properties": {
+        "createdAt": {
+          "format": "date-time",
+          "title": "Createdat",
+          "type": "string"
+        },
+        "generator": {
+          "title": "Generator",
+          "type": "string"
+        },
+        "gitSha": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Gitsha"
+        },
+        "runId": {
+          "title": "Runid",
+          "type": "string"
+        },
+        "seed": {
+          "title": "Seed",
+          "type": "integer"
+        },
+        "steps": {
+          "items": {
+            "$ref": "#/$defs/Step"
+          },
+          "title": "Steps",
+          "type": "array"
+        },
+        "totalCostMicros": {
+          "description": "US dollars x 1,000,000",
+          "minimum": 0,
+          "title": "Totalcostmicros",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "runId",
+        "generator",
+        "gitSha",
+        "createdAt",
+        "seed",
+        "totalCostMicros",
+        "steps"
+      ],
+      "title": "Provenance",
+      "type": "object"
+    },
+    "SceneImage": {
+      "additionalProperties": false,
+      "properties": {
+        "file": {
+          "const": "scene.png",
+          "default": "scene.png",
+          "title": "File",
+          "type": "string"
+        },
+        "height": {
+          "exclusiveMinimum": 0,
+          "title": "Height",
+          "type": "integer"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "width": {
+          "exclusiveMinimum": 0,
+          "title": "Width",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "width",
+        "height",
+        "sha256"
+      ],
+      "title": "SceneImage",
+      "type": "object"
+    },
+    "Step": {
+      "additionalProperties": false,
+      "description": "How one artifact was made. Generative calls can't be replayed: this record is the history.",
+      "properties": {
+        "attempt": {
+          "minimum": 1,
+          "title": "Attempt",
+          "type": "integer"
+        },
+        "costMicros": {
+          "description": "US dollars x 1,000,000",
+          "minimum": 0,
+          "title": "Costmicros",
+          "type": "integer"
+        },
+        "durationMs": {
+          "minimum": 0,
+          "title": "Durationms",
+          "type": "integer"
+        },
+        "fingerprint": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Fingerprint",
+          "type": "string"
+        },
+        "model": {
+          "title": "Model",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "prompt": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Prompt"
+        },
+        "provider": {
+          "title": "Provider",
+          "type": "string"
+        },
+        "requestId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Requestid"
+        }
+      },
+      "required": [
+        "name",
+        "provider",
+        "model",
+        "prompt",
+        "attempt",
+        "fingerprint",
+        "costMicros",
+        "durationMs",
+        "requestId"
+      ],
+      "title": "Step",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "image": {
+      "$ref": "#/$defs/SceneImage"
+    },
+    "level": {
+      "maxLength": 100,
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+      "title": "Level",
+      "type": "string"
+    },
+    "objects": {
+      "items": {
+        "$ref": "#/$defs/HiddenObject"
+      },
+      "minItems": 1,
+      "title": "Objects",
+      "type": "array"
+    },
+    "provenance": {
+      "$ref": "#/$defs/Provenance"
+    },
+    "schemaVersion": {
+      "const": 1,
+      "default": 1,
+      "title": "Schemaversion",
+      "type": "integer"
+    },
+    "theme": {
+      "maxLength": 100,
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+      "title": "Theme",
+      "type": "string"
+    }
+  },
+  "required": [
+    "level",
+    "theme",
+    "image",
+    "objects",
+    "provenance"
+  ],
+  "title": "Manifest",
+  "type": "object"
+}

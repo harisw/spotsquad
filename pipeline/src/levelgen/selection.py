@@ -1,0 +1,90 @@
+"""Choosing the answers: which detected objects are fair to ask players to find.
+
+A model proposes, this code decides. Every rule here can be measured, so it is a plain function
+that gives a reason for every object it turns down: the tests are deterministic, and a reviewer
+can read why a level came out the way it did.
+"""
+
+import random
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+
+from levelgen.theme import ObjectSpec, Rules, label_key
+from levelgen.vision import Box, Detection
+
+
+@dataclass(frozen=True, slots=True)
+class Pick:
+    spec: ObjectSpec
+    box: Box
+
+
+@dataclass(frozen=True, slots=True)
+class Selection:
+    picks: tuple[Pick, ...]
+    rejected: Mapping[str, str] = field(default_factory=dict)  # slug -> why
+
+
+def select_answers(
+    requested: list[ObjectSpec],
+    passes: list[list[Detection]],
+    *,
+    rules: Rules,
+    wanted: int,
+    width: int,
+    height: int,
+    seed: int,
+) -> Selection:
+    """Keep objects every pass saw exactly once, in the same place, that fit the rules."""
+    short = min(width, height)
+    rejected: dict[str, str] = {}
+    fair: list[Pick] = []
+    for spec in requested:
+        seen = [[d.box for d in found if d.label == label_key(spec.label)] for found in passes]
+        reason = _unconfirmed(seen, rules.min_iou) or _unfit(seen[0][0], rules, width, height)
+        if reason:
+            rejected[spec.slug] = reason
+        else:
+            fair.append(Pick(spec, seen[0][0]))
+
+    # Shuffle with the level's seed, so which fair objects win is random but repeatable.
+    random.Random(seed).shuffle(fair)
+    gap_x, gap_y = rules.gap * short / width, rules.gap * short / height
+    picks: list[Pick] = []
+    for candidate in fair:
+        crowded = next((p for p in picks if candidate.box.near(p.box, gap_x, gap_y)), None)
+        if crowded:
+            rejected[candidate.spec.slug] = f"too close to {crowded.spec.slug}"
+        elif len(picks) == wanted:
+            rejected[candidate.spec.slug] = "not needed: the level is full"
+        else:
+            picks.append(candidate)
+    return Selection(tuple(picks), rejected)
+
+
+def _unconfirmed(seen: list[list[Box]], min_iou: float) -> str | None:
+    """Two players can't both be right: an answer must exist once, and its place must be clear."""
+    counts = [len(boxes) for boxes in seen]
+    if max(counts) == 0:
+        return "not found"
+    if max(counts) > 1:
+        return f"seen {max(counts)} times: the answer would be ambiguous"
+    if min(counts) == 0:
+        return f"seen by {counts.count(1)} of {len(seen)} passes"
+    first = seen[0][0]
+    worst = min(first.iou(boxes[0]) for boxes in seen[1:]) if len(seen) > 1 else 1.0
+    if worst < min_iou:
+        return f"the passes disagree on where it is (IoU {worst:.2f})"
+    return None
+
+
+def _unfit(box: Box, rules: Rules, width: int, height: int) -> str | None:
+    if not box.inside(rules.area):
+        return "outside the play area"
+    short = min(width, height)
+    sides = sorted((box.width * width / short, box.height * height / short))
+    if sides[0] < rules.min_side:
+        return f"too small ({sides[0]:.3f} < {rules.min_side})"
+    if sides[1] > rules.max_side:
+        return f"too big ({sides[1]:.3f} > {rules.max_side})"
+    return None

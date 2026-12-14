@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "level": "city-market",
+  "placements": [
+    {
+      "slug": "golden-key",
+      "region": {
+        "shape": "RECT",
+        "x": 0.2988,
+        "y": 0.5907,
+        "w": 0.0344,
+        "h": 0.0374
+      }
+    },
+    {
+      "slug": "broom",
+      "region": {
+        "shape": "RECT",
+        "x": 0.125,
+        "y": 0.6533,
+        "w": 0.0563,
+        "h": 0.1037
+      }
+    },
+    {
+      "slug": "glasses",
+      "region": {
+        "shape": "ELLIPSE",
+        "x": 0.8906,
+        "y": 0.7458,
+        "w": 0.0338,
+        "h": 0.0308
+      }
+    },
+    {
+      "slug": "gramophone",
+      "region": {
+        "shape": "RECT",
+        "x": 0.1306,
+        "y": 0.7617,
+        "w": 0.0419,
+        "h": 0.0729
+      }
+    },
+    {
+      "slug": "ladder",
+      "region": {
+        "shape": "RECT",
+        "x": 0.6875,
+        "y": 0.7897,
+        "w": 0.0631,
+        "h": 0.1551
+      }
+    },
+    {
+      "slug": "guitar",
+      "region": {
+        "shape": "RECT",
+        "x": 0.0838,
+        "y": 0.8458,
+        "w": 0.0488,
+        "h": 0.1075
+      }
+    },
+    {
+      "slug": "watering-can",
+      "region": {
+        "shape": "RECT",
+        "x": 0.7869,
+        "y": 0.8963,
+        "w": 0.0444,
+        "h": 0.057
+      }
+    },
+    {
+      "slug": "paper-plane",
+      "region": {
+        "shape": "RECT",
+        "x": 0.5687,
+        "y": 0.9579,
+        "w": 0.0288,
+        "h": 0.0355
+      }
+    }
+  ]
+}

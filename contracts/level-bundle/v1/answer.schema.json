@@ -1,0 +1,103 @@
+{
+  "$defs": {
+    "Placement": {
+      "additionalProperties": false,
+      "properties": {
+        "region": {
+          "$ref": "#/$defs/Region"
+        },
+        "slug": {
+          "maxLength": 100,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "title": "Slug",
+          "type": "string"
+        }
+      },
+      "required": [
+        "slug",
+        "region"
+      ],
+      "title": "Placement",
+      "type": "object"
+    },
+    "Region": {
+      "additionalProperties": false,
+      "description": "A shape in normalized coordinates: (0, 0) is the top-left corner, 1 the full width.",
+      "properties": {
+        "h": {
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "title": "H",
+          "type": "number"
+        },
+        "shape": {
+          "$ref": "#/$defs/Shape"
+        },
+        "w": {
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "title": "W",
+          "type": "number"
+        },
+        "x": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "X",
+          "type": "number"
+        },
+        "y": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Y",
+          "type": "number"
+        }
+      },
+      "required": [
+        "shape",
+        "x",
+        "y",
+        "w",
+        "h"
+      ],
+      "title": "Region",
+      "type": "object"
+    },
+    "Shape": {
+      "enum": [
+        "RECT",
+        "ELLIPSE"
+      ],
+      "title": "Shape",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "level": {
+      "maxLength": 100,
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+      "title": "Level",
+      "type": "string"
+    },
+    "placements": {
+      "items": {
+        "$ref": "#/$defs/Placement"
+      },
+      "minItems": 1,
+      "title": "Placements",
+      "type": "array"
+    },
+    "schemaVersion": {
+      "const": 1,
+      "default": 1,
+      "title": "Schemaversion",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "level",
+    "placements"
+  ],
+  "title": "Answer",
+  "type": "object"
+}

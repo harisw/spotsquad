@@ -1,0 +1,44 @@
+slug: market
+style: >-
+  Flat 2D cartoon illustration, thick dark outlines, flat colours with soft shading,
+  warm muted palette, no text, no logos, no people.
+scene_prompt: >-
+  A busy outdoor market square in a small town, seen from slightly above. Colourful buildings
+  with striped awnings along the top; below them a paved square crowded with market stalls,
+  crates, baskets, sacks and everyday clutter. Hidden among the clutter on the ground, each one
+  exactly once, fully visible, small but recognisable:
+
+  {objects}
+
+  Style: {style}
+aspect_ratio: "3:2"
+objects_per_level: 8
+objects_to_request: 12
+rules:
+  area: { left: 0.02, top: 0.30, right: 0.98, bottom: 0.98 } # the square, not the sky
+  min_side: 0.03
+  max_side: 0.15
+  gap: 0.01
+  min_iou: 0.5
+objects:
+  - { slug: guitar, label: acoustic guitar, name: Guitar }
+  - { slug: gramophone, label: gramophone, name: Gramophone }
+  - { slug: broom, label: broom, name: Broom }
+  - { slug: golden-key, label: golden key, name: Golden key }
+  - { slug: paper-plane, label: white paper plane, name: Paper plane }
+  - { slug: ladder, label: wooden ladder, name: Ladder }
+  - { slug: watering-can, label: watering can, name: Watering can }
+  - {
+      slug: glasses,
+      label: pair of round glasses,
+      name: Glasses,
+      shape: ELLIPSE,
+    }
+  - { slug: umbrella, label: closed red umbrella, name: Umbrella }
+  - { slug: teddy-bear, label: teddy bear, name: Teddy bear }
+  - { slug: anchor, label: iron anchor, name: Anchor }
+  - { slug: violin, label: violin, name: Violin }
+  - { slug: hourglass, label: hourglass, name: Hourglass }
+  - { slug: kite, label: diamond-shaped kite, name: Kite }
+  - { slug: rubber-duck, label: yellow rubber duck, name: Rubber duck }
+  - { slug: compass, label: brass compass, name: Compass, shape: ELLIPSE }

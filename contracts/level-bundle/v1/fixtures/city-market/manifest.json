@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "level": "city-market",
+  "theme": "market",
+  "image": {
+    "file": "scene.png",
+    "width": 1600,
+    "height": 1070,
+    "sha256": "f74791d349388dff5f844435e469471e8cdc55006ac7439e66f02efb5021d0fd"
+  },
+  "objects": [
+    {
+      "slug": "golden-key",
+      "promptLabel": "golden key",
+      "names": {
+        "en": "Golden key"
+      }
+    },
+    {
+      "slug": "broom",
+      "promptLabel": "broom",
+      "names": {
+        "en": "Broom"
+      }
+    },
+    {
+      "slug": "glasses",
+      "promptLabel": "pair of glasses",
+      "names": {
+        "en": "Glasses"
+      }
+    },
+    {
+      "slug": "gramophone",
+      "promptLabel": "gramophone",
+      "names": {
+        "en": "Gramophone"
+      }
+    },
+    {
+      "slug": "ladder",
+      "promptLabel": "wooden ladder",
+      "names": {
+        "en": "Ladder"
+      }
+    },
+    {
+      "slug": "guitar",
+      "promptLabel": "acoustic guitar",
+      "names": {
+        "en": "Guitar"
+      }
+    },
+    {
+      "slug": "watering-can",
+      "promptLabel": "watering can",
+      "names": {
+        "en": "Watering can"
+      }
+    },
+    {
+      "slug": "paper-plane",
+      "promptLabel": "paper plane",
+      "names": {
+        "en": "Paper plane"
+      }
+    }
+  ],
+  "provenance": {
+    "runId": "manual",
+    "generator": "hand-measured (Flyway V3)",
+    "gitSha": null,
+    "createdAt": "2026-12-13T00:00:00Z",
+    "seed": 0,
+    "totalCostMicros": 0,
+    "steps": []
+  }
+}
