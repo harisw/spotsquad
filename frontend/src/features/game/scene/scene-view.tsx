@@ -2,16 +2,17 @@
 
 import { useEffect, useRef, type MouseEvent } from "react";
 import { createSceneRenderer, type SceneRenderer } from "./scene-renderer";
-import type { FoundObject, LevelInfo } from "../model/messages";
+import type { Answer, FoundObject, LevelInfo } from "../model/messages";
 
 export type SceneProps = {
   level: LevelInfo;
   found: FoundObject[];
+  unfound: readonly Answer[]; // empty until the round is over
   disabled: boolean;
   onPick: (x: number, y: number) => void;
 };
 
-export function SceneView({ level, found, disabled, onPick }: SceneProps) {
+export function SceneView({ level, found, unfound, disabled, onPick }: SceneProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const rendererRef = useRef<SceneRenderer | null>(null);
 
@@ -40,10 +41,13 @@ export function SceneView({ level, found, disabled, onPick }: SceneProps) {
     };
   }, [level.imageUrl]);
 
-  // Effect 2: push the found regions to the GPU whenever they change.
+  // Effect 2: push the rings to the GPU whenever they change.
   useEffect(() => {
-    rendererRef.current?.setRings(found.map((f) => f.region));
-  }, [found]);
+    rendererRef.current?.setRings(
+      found.map((f) => f.region),
+      unfound.map((a) => a.region),
+    );
+  }, [found, unfound]);
 
   function handleClick(event: MouseEvent<HTMLCanvasElement>) {
     const rect = event.currentTarget.getBoundingClientRect();

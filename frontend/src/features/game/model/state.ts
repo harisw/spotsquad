@@ -1,4 +1,4 @@
-import type { ErrorCode, FoundObject, LevelInfo, Player, ServerMessage } from "./messages";
+import type { ErrorCode, FoundObject, GameMode, LevelInfo, Player, Round, RoundResult, ServerMessage } from "./messages";
 
 export type Phase = "LOBBY" | "PLAYING" | "FINISHED";
 
@@ -9,10 +9,12 @@ export type RoomState = {
   hostId: string | null;
   players: Player[];
   level: LevelInfo | null;
+  mode: GameMode | null;
+  endsAt: number | null; // epoch ms on this browser's clock; null without a time limit
   found: FoundObject[];
   cooldownUntil: number; // epoch ms on this browser's clock
   lastMiss: { x: number; y: number; cooldownMs: number } | null;
-  result: { elapsedMs: number; foundBy: Record<string, number> } | null;
+  result: RoundResult | null;
   notice: ErrorCode | null;
 };
 
@@ -41,8 +43,8 @@ function applyServerMessage(state: GameState, msg: ServerMessage, now: number): 
   if (msg.type === "snapshot") {
     return live({
       code: msg.code, youId: msg.youId, phase: msg.state, hostId: msg.hostId,
-      players: msg.players, level: msg.level, found: msg.found,
-      cooldownUntil: 0, lastMiss: null, result: null, notice: null,
+      players: msg.players, ...roundFields(msg.round, now), found: msg.found,
+      cooldownUntil: 0, lastMiss: null, result: msg.result, notice: null,
     });
   }
   if (state.status !== "live") return state; // a delta without a snapshot has nothing to apply to
@@ -58,18 +60,27 @@ function applyServerMessage(state: GameState, msg: ServerMessage, now: number): 
         players: room.players.map((p) => (p.id === msg.playerId ? { ...p, online: false } : p)),
       });
     case "round_started":
-      return live({ ...room, phase: "PLAYING", level: msg.level, found: [], result: null, cooldownUntil: 0, lastMiss: null, notice: null });
+      return live({ ...room, phase: "PLAYING", ...roundFields(msg.round, now), found: [], result: null, cooldownUntil: 0, lastMiss: null, notice: null });
     case "found":
       return live({ ...room, found: [...room.found, msg.found], notice: null });
     case "miss":
       return live({ ...room, lastMiss: { x: msg.x, y: msg.y, cooldownMs: msg.cooldownMs }, cooldownUntil: now + msg.cooldownMs });
     case "round_over":
-      return live({ ...room, phase: "FINISHED", result: { elapsedMs: msg.elapsedMs, foundBy: msg.foundBy } });
+      return live({ ...room, phase: "FINISHED", endsAt: null, result: msg.result });
     case "error":
       return live({ ...room, notice: msg.code });
     default:
       return assertNever(msg); // a new message type is a compile error here until handled
   }
+}
+
+function roundFields(round: Round | null, now: number): Pick<RoomState, "level" | "mode" | "endsAt"> {
+  if (!round) return { level: null, mode: null, endsAt: null };
+  return {
+    level: round.level,
+    mode: round.mode,
+    endsAt: round.timeLeftMs === null ? null : now + round.timeLeftMs,
+  };
 }
 
 function live(room: RoomState): GameState {
