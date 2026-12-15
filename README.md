@@ -56,7 +56,7 @@ To generate levels, see the [pipeline README](pipeline/README.md). To create the
 
 I designed the architecture, the domain model and the level-generation approach, and
 reviewed every change. Much of the implementation was written with Claude Code under
-my direction; the commits it co-wrote carry a `Co-Authored-By` trailer. The earliest
-commits have no trailer, but much of their code follows implementation guides that
-Claude wrote from my design. The design decisions and their trade-offs are in
-[docs/architecture.md](docs/architecture.md).
+my direction; the commits it co-wrote carry a `Co-Authored-By` trailer. The commits that
+first added the game rules, the level catalog and the pipeline have no trailer, but most
+of their code comes from implementation guides that Claude wrote from my design. The
+design decisions and their trade-offs are in [docs/architecture.md](docs/architecture.md).
