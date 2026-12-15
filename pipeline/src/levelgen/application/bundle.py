@@ -23,8 +23,8 @@ from levelgen.contract import (
     read_bundle,
     sha256_of,
 )
-from levelgen.selection import Pick
-from levelgen.vision import Box
+from levelgen.domain.geometry import Box
+from levelgen.domain.selection import Pick
 
 BUNDLE_FILES = ("scene.png", "manifest.json", "answer.json")
 UNITS = 10_000  # regions are stored to 4 decimals, like the hand-measured seed

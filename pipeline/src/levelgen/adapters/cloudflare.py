@@ -10,8 +10,8 @@ import io
 import httpx
 from PIL import Image
 
-from levelgen.api_client import ApiClient, ProviderError
-from levelgen.ports import Reply
+from levelgen.adapters.http import ApiClient, ProviderError
+from levelgen.application.ports import Reply
 
 FLUX_SCHNELL = "@cf/black-forest-labs/flux-1-schnell"
 MAX_PROMPT = 2048  # the model's documented limit

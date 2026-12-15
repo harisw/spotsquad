@@ -4,15 +4,15 @@ import json
 import httpx
 import pytest
 
-from levelgen.api_client import ApiClient
-from levelgen.openrouter import (
+from levelgen.adapters.http import ApiClient
+from levelgen.adapters.openrouter import (
     BASE_URL,
     OpenRouterImages,
     OpenRouterVision,
     PaidModelError,
     free_models,
 )
-from levelgen.vision import BoxFormat
+from levelgen.domain.detection import BoxFormat
 
 
 def api(handler: httpx.MockTransport) -> ApiClient:

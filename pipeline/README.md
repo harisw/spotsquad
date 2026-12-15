@@ -1,0 +1,52 @@
+# levelgen
+
+A Python CLI that turns a theme (`themes/market.yaml`) into hidden-object level bundles
+(`scene.png`, `manifest.json`, `answer.json`) for the Spring backend to import.
+
+## Layout
+
+```
+src/levelgen/
+├── cli.py            composition root: the only module that knows the vendors
+├── log.py            structlog setup; any layer may import `log`
+├── contract.py       bundle schema v1. Imports nothing of ours
+├── domain/           pure: no network, no disk, no clock
+│   ├── theme.py      Theme, ObjectSpec, Rules, Area, label_key, load_theme
+│   ├── geometry.py   Box (iou, near, inside)
+│   ├── detection.py  Detection, BoxFormat, detection_prompt, parse_detections
+│   └── selection.py  select_answers, Pick, Selection
+├── application/      use cases and the ports they need
+│   ├── ports.py      ImageGenerator, Detector, Reply, QuotaExhaustedError
+│   ├── steps.py      StepStore, fingerprint
+│   ├── bundle.py     write_bundle, preview, to_region
+│   ├── level.py      build_level
+│   └── runner.py     run_levels
+└── adapters/         the outside world
+    ├── http.py       ApiClient, Throttle, ProviderError
+    ├── cloudflare.py
+    └── openrouter.py
+tests/                mirrors src: tests/domain/, tests/application/, tests/adapters/
+```
+
+## The dependency rule
+
+`contract` ← `domain` ← `application` ← `adapters` ← `cli`: a module may import from the layers
+to its left, never from the right. Nothing imports `cli`, and adapters don't import each other
+except the shared `http.py`.
+
+Why: the selection rules are the valuable part, and they must not change because a vendor did.
+Keeping `domain/` pure makes it fast to test and easy to read. `application/` talks to the outside
+only through the Protocols in `ports.py`, so the tests swap in fakes. Only `cli.py` knows which
+vendors are real. `uv run lint-imports` enforces this (see `[tool.importlinter]` in
+`pyproject.toml`), like the backend's ArchUnit test.
+
+## Commands
+
+```bash
+uv sync                      # creates .venv and installs everything from uv.lock
+uv run pytest
+uv run ruff check .
+uv run ruff format --check .
+uv run ty check
+uv run lint-imports          # the dependency rule
+```

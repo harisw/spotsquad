@@ -86,5 +86,6 @@ def label_key(label: str) -> str:
     return " ".join(label.lower().split())
 
 
+# The only disk read in domain/: a one-line loader isn't worth a module of its own in application/.
 def load_theme(path: Path) -> Theme:
     return Theme.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))

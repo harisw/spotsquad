@@ -14,12 +14,12 @@ from pathlib import Path
 from pydantic import BaseModel, ConfigDict
 from structlog.contextvars import bound_contextvars
 
-from levelgen.bundle import LevelInfo, RunInfo
-from levelgen.level import Built, Rejected, build_level
+from levelgen.application.bundle import LevelInfo, RunInfo
+from levelgen.application.level import Built, Rejected, build_level
+from levelgen.application.ports import Detector, ImageGenerator, QuotaExhaustedError
+from levelgen.domain.detection import BoxFormat
+from levelgen.domain.theme import Theme
 from levelgen.log import log
-from levelgen.ports import Detector, ImageGenerator, QuotaExhaustedError
-from levelgen.theme import Theme
-from levelgen.vision import BoxFormat
 
 
 class RunSettings(BaseModel):

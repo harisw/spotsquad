@@ -10,9 +10,9 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
+from levelgen.application.ports import Reply
 from levelgen.contract import Step
 from levelgen.log import log
-from levelgen.ports import Reply
 
 
 def fingerprint(**inputs: str | int) -> str:

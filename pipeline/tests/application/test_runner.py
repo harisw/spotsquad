@@ -1,12 +1,11 @@
 from datetime import UTC, datetime
 from pathlib import Path
 
-from levelgen.ports import QuotaExhaustedError, Reply
-from levelgen.runner import RunSettings, level_seed, run_levels
-from levelgen.theme import Theme
-from levelgen.vision import BoxFormat
-
-from .conftest import FakeDetector, FakeGenerator, spread_out
+from levelgen.application.ports import QuotaExhaustedError, Reply
+from levelgen.application.runner import RunSettings, level_seed, run_levels
+from levelgen.domain.detection import BoxFormat
+from levelgen.domain.theme import Theme
+from tests.conftest import FakeDetector, FakeGenerator, spread_out
 
 
 def settings(levels: int) -> RunSettings:

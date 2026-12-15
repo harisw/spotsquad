@@ -5,9 +5,9 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from levelgen.ports import Reply
-from levelgen.theme import ObjectSpec, Theme, load_theme
-from levelgen.vision import BoxFormat
+from levelgen.application.ports import Reply
+from levelgen.domain.detection import BoxFormat
+from levelgen.domain.theme import ObjectSpec, Theme, load_theme
 
 PIPELINE = Path(__file__).resolve().parents[1]
 CONTRACTS = PIPELINE.parent / "contracts" / "level-bundle" / "v1"

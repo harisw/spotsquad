@@ -9,8 +9,9 @@ import random
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
-from levelgen.theme import ObjectSpec, Rules, label_key
-from levelgen.vision import Box, Detection
+from levelgen.domain.detection import Detection
+from levelgen.domain.geometry import Box
+from levelgen.domain.theme import ObjectSpec, Rules, label_key
 
 
 @dataclass(frozen=True, slots=True)

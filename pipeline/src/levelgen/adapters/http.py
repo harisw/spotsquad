@@ -11,7 +11,7 @@ from typing import Any, Self
 
 import httpx
 
-from levelgen.ports import QuotaExhaustedError
+from levelgen.application.ports import QuotaExhaustedError
 
 
 class ProviderError(RuntimeError):

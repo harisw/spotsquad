@@ -6,9 +6,9 @@ a minute and 50 a day on an account that never bought credits.
 
 import base64
 
-from levelgen.api_client import ApiClient, ProviderError
-from levelgen.ports import Reply
-from levelgen.vision import BoxFormat
+from levelgen.adapters.http import ApiClient, ProviderError
+from levelgen.application.ports import Reply
+from levelgen.domain.detection import BoxFormat
 
 BASE_URL = "https://openrouter.ai/api/v1/"
 

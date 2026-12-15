@@ -1,13 +1,12 @@
 import json
 from pathlib import Path
 
-from levelgen.bundle import LevelInfo, RunInfo
+from levelgen.application.bundle import LevelInfo, RunInfo
+from levelgen.application.level import Built, LevelOutcome, Rejected, build_level
+from levelgen.application.ports import Reply
 from levelgen.contract import read_bundle
-from levelgen.level import Built, LevelOutcome, Rejected, build_level
-from levelgen.ports import Reply
-from levelgen.theme import Theme
-
-from .conftest import FakeDetector, FakeGenerator, spread_out
+from levelgen.domain.theme import Theme
+from tests.conftest import FakeDetector, FakeGenerator, spread_out
 
 INFO = LevelInfo(level="market-001", theme="market", seed=42)
 RUN = RunInfo(run_id="test-run", generator="levelgen test", git_sha=None)

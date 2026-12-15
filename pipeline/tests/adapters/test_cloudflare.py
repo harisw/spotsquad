@@ -6,8 +6,8 @@ import httpx
 import pytest
 from PIL import Image
 
-from levelgen.api_client import ProviderError
-from levelgen.cloudflare import FLUX_SCHNELL, CloudflareImages, cloudflare_client
+from levelgen.adapters.cloudflare import FLUX_SCHNELL, CloudflareImages, cloudflare_client
+from levelgen.adapters.http import ProviderError
 
 
 def jpeg(size: tuple[int, int] = (64, 64)) -> bytes:

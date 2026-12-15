@@ -5,8 +5,8 @@ from collections.abc import Callable
 import httpx
 import pytest
 
-from levelgen.api_client import ApiClient, ProviderError, Throttle
-from levelgen.ports import QuotaExhaustedError
+from levelgen.adapters.http import ApiClient, ProviderError, Throttle
+from levelgen.application.ports import QuotaExhaustedError
 
 Handler = Callable[[httpx.Request], httpx.Response]
 

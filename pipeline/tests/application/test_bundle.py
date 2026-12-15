@@ -1,6 +1,6 @@
-from levelgen.bundle import UNITS, to_region
+from levelgen.application.bundle import UNITS, to_region
 from levelgen.contract import Shape
-from levelgen.vision import Box
+from levelgen.domain.geometry import Box
 
 
 def test_regions_round_outwards_so_they_cover_the_whole_object() -> None:

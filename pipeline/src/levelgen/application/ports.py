@@ -7,7 +7,7 @@ have the same methods, like a Go interface.
 from dataclasses import dataclass
 from typing import Protocol
 
-from levelgen.vision import BoxFormat
+from levelgen.domain.detection import BoxFormat
 
 
 @dataclass(frozen=True, slots=True)

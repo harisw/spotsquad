@@ -14,8 +14,7 @@ from levelgen.contract import (
     json_schemas,
     read_bundle,
 )
-
-from .conftest import CONTRACTS
+from tests.conftest import CONTRACTS
 
 
 def test_region_must_stay_inside_the_image() -> None:

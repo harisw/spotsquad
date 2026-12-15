@@ -27,6 +27,29 @@ target-version = "py314"
 # pycodestyle, pyflakes, imports, bugbear, pyupgrade, simplify, Ruff's own, pathlib, naming
 select = ["E", "W", "F", "I", "B", "UP", "SIM", "RUF", "PTH", "N"]
 
+[tool.importlinter]
+root_package = "levelgen"
+
+# The dependency rule, highest layer first: a layer may import any layer below it, never above.
+# Same rule the backend's ArchitectureTest enforces with ArchUnit. log.py is in no layer: anyone may use it.
+[[tool.importlinter.contracts]]
+name = "contract <- domain <- application <- adapters <- cli"
+type = "layers"
+layers = [
+    "levelgen.cli",
+    "levelgen.adapters.cloudflare | levelgen.adapters.openrouter",
+    "levelgen.adapters.http",
+    "levelgen.application",
+    "levelgen.domain",
+    "levelgen.contract",
+]
+
+[[tool.importlinter.contracts]]
+name = "the bundle contract imports nothing of ours"
+type = "forbidden"
+source_modules = ["levelgen.contract"]
+forbidden_modules = ["levelgen.log"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers"
@@ -37,6 +60,7 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
+    "import-linter>=2.17",
     "pytest>=9.2.0",
     "ruff>=0.17.7",
     "ty>=1.4.0",

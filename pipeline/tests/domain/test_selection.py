@@ -1,6 +1,7 @@
-from levelgen.selection import Selection, select_answers
-from levelgen.theme import ObjectSpec, Theme
-from levelgen.vision import Box, Detection
+from levelgen.domain.detection import Detection
+from levelgen.domain.geometry import Box
+from levelgen.domain.selection import Selection, select_answers
+from levelgen.domain.theme import ObjectSpec, Theme
 
 GOOD = Box(0.10, 0.50, 0.15, 0.58)  # inside the play area, a fair size on 600 x 400
 

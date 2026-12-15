@@ -9,14 +9,19 @@ from pathlib import Path
 
 from PIL import Image
 
-from levelgen.bundle import LevelInfo, RunInfo, write_bundle
+from levelgen.application.bundle import LevelInfo, RunInfo, write_bundle
+from levelgen.application.ports import Detector, ImageGenerator
+from levelgen.application.steps import StepStore, fingerprint
 from levelgen.contract import Step, sha256_of
+from levelgen.domain.detection import (
+    Detection,
+    DetectionParseError,
+    detection_prompt,
+    parse_detections,
+)
+from levelgen.domain.selection import Selection, select_answers
+from levelgen.domain.theme import Theme
 from levelgen.log import log
-from levelgen.ports import Detector, ImageGenerator
-from levelgen.selection import Selection, select_answers
-from levelgen.steps import StepStore, fingerprint
-from levelgen.theme import Theme
-from levelgen.vision import Detection, DetectionParseError, detection_prompt, parse_detections
 
 STEP_VERSION = 1  # bump when a step's code changes what it makes: old cache entries go stale
 DETECTION_PASSES = 2
