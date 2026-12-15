@@ -1,3 +1,6 @@
 # Copy to terraform.tfvars (git-ignored) and fill in.
 account_id           = ""
 cloudflare_api_token = ""
+
+# Once the game has a public address, add it, or the browser refuses to draw the scenes:
+# game_origins = ["http://localhost:3000", "https://<domain>"]
