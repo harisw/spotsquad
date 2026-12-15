@@ -6,10 +6,11 @@
 | `pipeline` | The level generator as a gRPC service, for the backend only (a NetworkPolicy sees to it). |
 | `postgres` | A StatefulSet with a 5 GB volume on the server's disk. |
 | Ingress | k3s's Traefik. `/api`, `/ws` and the admin pages go to the backend, everything else to the frontend. |
-| `import-levels` | A Job started by hand: copies approved levels from R2 into Postgres. |
+| `import-levels` | A Job started by hand: copies every approved level from R2 into a new Postgres. |
 
-**There are no Postgres backups, on purpose.** Every row can be rebuilt by running the importer again, and
-rooms aren't stored there at all.
+**There are no Postgres backups, on purpose.** Every level can be rebuilt by running the importer again, and rooms
+aren't stored there at all. Only two things would be lost: which day each level was the puzzle of, and the admin's
+passkeys, which are quick to enrol again.
 
 **A backend deploy ends every live game.** Rooms are in memory ([ADR-1](../docs/architecture.md#4-decisions)), so
 there is exactly one backend, and it stops before the new one starts.
@@ -24,8 +25,8 @@ You need a domain, a server with at least 4 GB of RAM, `kubectl` (1.27 or newer)
    DOMAIN=play.your-domain.com
    SCENES_URL="$(terraform -chdir=infra output -raw scenes_public_base_url)"
    sed -i "s/spotsquad\.example\.com/$DOMAIN/" deploy/k8s/ingress.yaml deploy/k8s/backend.yaml
-   sed -i "s#https://set-me\.r2\.dev#$SCENES_URL#" deploy/k8s/jobs/import-levels.yaml
-   git diff deploy/k8s    # the domain in three places, the scenes URL in one
+   sed -i "s#https://set-me\.r2\.dev#$SCENES_URL#" deploy/k8s/backend.yaml
+   git diff deploy/k8s    # the domain in three places, the scenes URL in one; CURATION_ADMIN_RP_ID and _ORIGIN follow the domain
    ```
 2. **Let the new origin load scenes.** Without this, the browser refuses to draw them. In
    `infra/terraform.tfvars`, set `game_origins = ["http://localhost:3000", "https://<domain>"]`, then:
@@ -131,7 +132,8 @@ security fixes from its base image. A change under `.github/` rebuilds everythin
 
 ## Import levels
 
-Run it after the first deploy, and whenever new levels are approved. Running it again is safe.
+Run it after the first deploy, and after approving levels on the command line. Levels approved on `/admin` are already
+in the game. Running it again is safe, but it doesn't know which day a level was the puzzle of: that is only in Postgres.
 
 ```bash
 kubectl -n spotsquad delete job import-levels --ignore-not-found    # a Job can't be changed, only replaced
@@ -199,6 +201,8 @@ what players do, and every curation run. Without these values it sends nothing.
    ```
 3. Play a round, then look in Grafana under **Explore > Tempo** for the service `backend`. With 10% sampling it can
    take a few clicks.
+4. For the "Open trace" link on a run's page, copy the address of any trace in Explore into `CURATION_TRACE_URL` in
+   [`backend.yaml`](k8s/backend.yaml), with `{traceId}` in place of the trace's id.
 
 ## Call the pipeline by hand
 

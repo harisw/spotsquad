@@ -23,7 +23,8 @@ class TracingConfig {
     }
 
     /**
-     * Goes by the span's name, because Micrometer adds the attributes only when a span ends. It ignores the
+     * Goes by the span's name, because Micrometer adds the attributes only when a span ends. An
+     * Observation's name comes just as late, so start such a span with a Tracer. It ignores the
      * parent on purpose: a run started from a page request that isn't kept is still kept, pipeline included.
      */
     record KeepCuration(Sampler others) implements Sampler {

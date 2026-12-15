@@ -8,6 +8,11 @@ spring:
   mvc:
     problemdetails:
       enabled: true          # errors come back as RFC 9457 JSON
+  grpc:
+    client:
+      channels:
+        pipeline:
+          address: static://localhost:9090
   threads:
     virtual:
       enabled: true          # requests mostly wait on I/O, so give each one a cheap virtual thread (ADR-7)
@@ -48,6 +53,9 @@ curation:
     password-hash: ${ADMIN_PASSWORD_HASH:}   # bcrypt
     rp-id: localhost         # the domain the passkeys belong to
     origin: http://localhost:8080
+  drafts-bucket: hidden-object-drafts      # Terraform's drafts_bucket output
+  bundles-bucket: hidden-object-bundles    # Terraform's bundles_bucket output
+  trace-url: ""              # the "Open trace" link, with {traceId} in it
 catalog:
   # import-from: unset, the server runs as usual. Set (on the command line), it imports and exits:
   #   a folder of bundles (../pipeline/approved), or r2://hidden-object-bundles

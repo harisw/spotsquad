@@ -1,0 +1,24 @@
+<!-- Also rendered on its own, for each live update (RunEvents). Links are server-relative (~), because then there's no request. -->
+<p xmlns:th="http://www.thymeleaf.org">
+    <strong th:text="${review.run().status()}"></strong>
+    <span th:unless="${review.run().error().isEmpty()}" th:text="${review.run().error()}"></span>
+</p>
+<table xmlns:th="http://www.thymeleaf.org">
+    <thead><tr><th>Level</th><th>Status</th><th>Who answered</th></tr></thead>
+    <tbody>
+    <tr th:each="entry : ${review.levels()}" th:with="level=${entry.level()}, state=${entry.state().name()}">
+        <td th:text="${level.name()}"></td>
+        <td th:switch="${state}">
+            <a th:case="'WAITING'" th:href="@{~/admin/runs/{run}/levels/{level}(run=${review.run().id()},level=${level.name()})}">Review</a>
+            <span th:case="'APPROVED'">Approved</span>
+            <a th:case="'APPROVED_DRAFT_LEFT'" th:href="@{~/admin/runs/{run}/levels/{level}(run=${review.run().id()},level=${level.name()})}">Approved (draft cleanup pending)</a>
+            <span th:case="'REJECTED'">Rejected by you</span>
+            <span th:case="*" th:text="${level.status()}"></span>
+            <br th:unless="${level.error().isEmpty()}"><small th:text="${level.error()}"></small>
+        </td>
+        <td><small th:each="call : ${level.calls()}">
+            <span th:text="${call.capability()} + ': ' + ${call.model()} + ' (' + ${call.provider()} + ', ' + ${call.duration().toSeconds()} + ' s)'"></span><br>
+        </small></td>
+    </tr>
+    </tbody>
+</table>

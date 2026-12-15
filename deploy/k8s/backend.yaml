@@ -10,6 +10,12 @@ data:
   GAME_ALLOWED_ORIGINS_0: https://spotsquad.harisw.com
   CURATION_ADMIN_RP_ID: spotsquad.harisw.com
   CURATION_ADMIN_ORIGIN: https://spotsquad.harisw.com
+  # Approving a level publishes its scene, like the import job does.
+  CATALOG_SCENES_STORE: r2
+  CATALOG_SCENES_BASE_URL: https://pub-dd354fad2f2049af9933ef8ad99bf903.r2.dev # `terraform output -raw scenes_public_base_url`, from infra/
+  SPRING_GRPC_CLIENT_CHANNELS_PIPELINE_ADDRESS: static://pipeline:9090
+  # The "Open trace" link of a run, with {traceId} in it: see "Traces in Grafana Cloud" in ../README.md.
+  CURATION_TRACE_URL: ""
   JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75
 ---
 apiVersion: v1

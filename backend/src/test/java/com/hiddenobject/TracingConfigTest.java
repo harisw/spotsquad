@@ -1,26 +1,30 @@
 package com.hiddenobject;
 
-import io.opentelemetry.api.trace.Span;
-import io.opentelemetry.api.trace.Tracer;
-import io.opentelemetry.context.Context;
+import io.micrometer.tracing.Span;
+import io.micrometer.tracing.Tracer;
+import io.micrometer.tracing.otel.bridge.OtelCurrentTraceContext;
+import io.micrometer.tracing.otel.bridge.OtelTracer;
 import io.opentelemetry.sdk.trace.SdkTracerProvider;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+/** Through Micrometer, as the application does it: the sampler only sees what Micrometer passes on at the start. */
 class TracingConfigTest {
-    private final Tracer tracer = SdkTracerProvider.builder()
-            .setSampler(new TracingConfig().sampler(0.0)) // keeps nothing by chance
-            .build().get("test");
+    private final Tracer tracer = new OtelTracer(
+            SdkTracerProvider.builder()
+                    .setSampler(new TracingConfig().sampler(0.0)) // keeps nothing by chance
+                    .build().get("test"),
+            new OtelCurrentTraceContext(), event -> { });
 
     @Test
     void aCurationSpanIsKeptEvenInsideARequestThatIsNot() {
-        Span request = tracer.spanBuilder("http post").startSpan();
-        Span run = tracer.spanBuilder("curation start run").setParent(Context.root().with(request)).startSpan();
-        Span call = tracer.spanBuilder("grpc call").setParent(Context.root().with(run)).startSpan();
+        Span request = tracer.nextSpan().start();
+        Span run = tracer.spanBuilder().name("curation start run").setParent(request.context()).start();
+        Span call = tracer.nextSpan(run).start();
 
-        assertThat(request.getSpanContext().isSampled()).isFalse();
-        assertThat(run.getSpanContext().isSampled()).isTrue();
-        assertThat(call.getSpanContext().isSampled()).isTrue(); // so the pipeline keeps its part too
+        assertThat(request.context().sampled()).isFalse();
+        assertThat(run.context().sampled()).isTrue();
+        assertThat(call.context().sampled()).isTrue(); // so the pipeline keeps its part too
     }
 }

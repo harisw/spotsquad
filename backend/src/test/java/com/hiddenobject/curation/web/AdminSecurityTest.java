@@ -2,6 +2,7 @@ package com.hiddenobject.curation.web;
 
 import com.hiddenobject.TestcontainersConfiguration;
 import com.hiddenobject.curation.CurationProperties;
+import com.hiddenobject.curation.application.Drafts;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,6 +24,7 @@ import org.springframework.security.web.webauthn.api.PublicKeyCredentialType;
 import org.springframework.security.web.webauthn.management.UserCredentialRepository;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
@@ -54,6 +56,9 @@ class AdminSecurityTest {
     static void password(DynamicPropertyRegistry properties) {
         properties.add("curation.admin.password-hash", () -> new BCryptPasswordEncoder(4).encode("correct horse"));
     }
+
+    @MockitoBean
+    Drafts drafts; // the pages read it, and there is no bucket here
 
     @Autowired
     MockMvc mvc;
@@ -134,7 +139,7 @@ class AdminSecurityTest {
     @Test
     void withoutASecretNobodyIsTheAdmin() {
         var nobody = new AdminSecurityConfig().admin(
-                new CurationProperties(new CurationProperties.Admin("", "", "localhost", "http://localhost:8080")));
+                new CurationProperties(new CurationProperties.Admin("", "", "localhost", "http://localhost:8080"), "", "", ""));
         assertThatThrownBy(() -> nobody.loadUserByUsername("")).isInstanceOf(UsernameNotFoundException.class);
     }
 

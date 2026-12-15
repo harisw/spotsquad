@@ -1,13 +1,33 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Runs · SpotSquad admin</title>
-</head>
+<head th:replace="~{admin/layout :: head('Runs')}"></head>
 <body>
-<h1>Runs</h1>
-<p><a th:href="@{/webauthn/register}">Passkeys</a></p>
-<form th:action="@{/logout}" method="post"><button>Log out</button></form>
+<th:block th:replace="~{admin/layout :: top}"></th:block>
+<main>
+    <h1>Runs</h1>
+    <p class="notice" th:if="${themes.isEmpty()}">The pipeline doesn't answer, so no run can start right now.</p>
+    <form class="fields" th:unless="${themes.isEmpty()}" th:action="@{/admin/runs}" method="post">
+        <label>Theme <select name="theme"><option th:each="theme : ${themes}" th:value="${theme}" th:text="${theme}"></option></select></label>
+        <label>Levels <input type="number" name="levels" value="3" min="1" max="10" required></label>
+        <label>Difficulty <input type="number" name="difficulty" value="2" min="1" th:max="${hardest}" required></label>
+        <label>Seed <input type="number" name="seed" th:value="${seed}" required></label>
+        <button>Start run</button>
+    </form>
+
+    <p th:if="${runs.isEmpty()}">No runs in the last two weeks.</p>
+    <table th:unless="${runs.isEmpty()}">
+        <thead><tr><th>Run</th><th>Daily for</th><th>Theme</th><th>Status</th><th>To review</th></tr></thead>
+        <tbody>
+        <tr th:each="review : ${runs}" th:with="run=${review.run()}">
+            <td><a th:href="@{/admin/runs/{run}(run=${run.id()})}" th:text="${run.id()}"></a><br>
+                <small th:text="${#temporals.format(run.createdAt(), 'yyyy-MM-dd HH:mm', 'UTC')} + ' UTC'"></small></td>
+            <td th:text="${run.dailyDate().orElse(null)} ?: '–'"></td>
+            <td th:text="${run.theme()} + ', difficulty ' + ${run.difficulty()}"></td>
+            <td th:text="${run.status()}"></td>
+            <td th:text="${review.waiting()}"></td>
+        </tr>
+        </tbody>
+    </table>
+</main>
 </body>
 </html>

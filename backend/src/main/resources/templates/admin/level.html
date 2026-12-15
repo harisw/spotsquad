@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{admin/layout :: head(${level})}"></head>
+<body>
+<th:block th:replace="~{admin/layout :: top}"></th:block>
+<main>
+    <p><a th:href="@{/admin/runs/{run}(run=${run.id()})}">Back to the run</a></p>
+    <h1 th:text="${level}"></h1>
+    <p th:if="${date}" class="notice"
+       th:text="${dateTaken} ? ${date} + ' already has its puzzle: approved, this level joins the random pool.' : 'Approved, it is the daily puzzle of ' + ${date} + '.'"></p>
+    <img th:src="@{/admin/runs/{run}/levels/{level}/preview.png(run=${run.id()},level=${level})}"
+         alt="The scene, with every hidden object outlined">
+    <div class="actions">
+        <form th:action="@{/admin/runs/{run}/levels/{level}/approve(run=${run.id()},level=${level})}" method="post"><button>Approve</button></form>
+        <form th:action="@{/admin/runs/{run}/levels/{level}/reject(run=${run.id()},level=${level})}" method="post"><button class="quiet">Reject</button></form>
+    </div>
+
+    <h2>Hidden objects</h2>
+    <ul><li th:each="object : ${manifest.objects()}" th:text="${object.names().get('en')} + ' (' + ${object.promptLabel()} + ')'"></li></ul>
+
+    <h2>How it was made</h2>
+    <p th:with="made=${manifest.provenance()}"
+       th:text="'Theme ' + ${manifest.theme()} + ', difficulty ' + ${run.difficulty()} + ', seed ' + ${made.seed()} + ', ' + ${made.generator()} + ', commit ' + (${made.gitSha()} ?: 'unknown')"></p>
+    <details th:each="step : ${manifest.provenance().steps()}">
+        <summary th:text="${step.name()} + ': ' + ${step.model()} + ' (' + ${step.provider()} + ', ' + ${step.durationMs()} + ' ms)'"></summary>
+        <pre th:text="${step.prompt()}"></pre>
+    </details>
+</main>
+</body>
+</html>

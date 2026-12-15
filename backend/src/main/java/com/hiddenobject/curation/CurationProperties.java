@@ -2,8 +2,13 @@ package com.hiddenobject.curation;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
+/**
+ * @param draftsBucket  where the pipeline leaves its levels
+ * @param bundlesBucket where approved bundles are kept: the import job reads them
+ * @param traceUrl      a link to a trace, with {@code {traceId}} in it. Empty: no link
+ */
 @ConfigurationProperties(prefix = "curation")
-public record CurationProperties(Admin admin) {
+public record CurationProperties(Admin admin, String draftsBucket, String bundlesBucket, String traceUrl) {
 
     /**
      * @param username     empty, like {@code passwordHash}: then nobody can log in

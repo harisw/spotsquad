@@ -1,0 +1,109 @@
+package com.hiddenobject.curation.application;
+
+import com.hiddenobject.catalog.importer.BundleFiles;
+import com.hiddenobject.catalog.importer.InvalidBundleException;
+import com.hiddenobject.catalog.importer.LevelImporter;
+import com.hiddenobject.catalog.importer.PublishedLevels;
+import com.hiddenobject.curation.application.Drafts.SavedRun;
+import com.hiddenobject.curation.application.RunReview.LevelReview;
+import com.hiddenobject.curation.application.RunReview.State;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
+/** Reviewing what the pipeline made: the only way a level gets into the game without a command line. */
+@Service
+public class CurationService {
+    private static final Logger log = LoggerFactory.getLogger(CurationService.class);
+
+    private final Drafts drafts;
+    private final LevelImporter importer;
+    private final PublishedLevels published;
+
+    CurationService(Drafts drafts, LevelImporter importer, PublishedLevels published) {
+        this.drafts = drafts;
+        this.importer = importer;
+        this.published = published;
+    }
+
+    public List<RunReview> runs() {
+        return drafts.runs().stream().map(this::review).toList();
+    }
+
+    public Optional<RunReview> run(String runId) {
+        return drafts.run(runId).map(this::review);
+    }
+
+    /** The same for a run as the pipeline reports it right now, which can be newer than what it saved. */
+    public RunReview review(Run live) {
+        return review(new SavedRun(live, drafts.run(live.id()).map(SavedRun::waiting).orElse(Set.of())));
+    }
+
+    private RunReview review(SavedRun saved) {
+        Set<String> inCatalog = published.among(saved.run().levels().stream().map(Run.Level::name).toList());
+        List<LevelReview> levels = saved.run().levels().stream()
+                .map(level -> new LevelReview(level, state(level, saved.waiting(), inCatalog)))
+                .toList();
+        return new RunReview(saved.run(), levels);
+    }
+
+    private static State state(Run.Level level, Set<String> waiting, Set<String> inCatalog) {
+        boolean draftThere = waiting.contains(level.name());
+        if (inCatalog.contains(level.name())) return draftThere ? State.APPROVED_DRAFT_LEFT : State.APPROVED;
+        if (draftThere) return State.WAITING;
+        return level.status() == Run.LevelStatus.BUILT ? State.REJECTED : State.NOT_BUILT;
+    }
+
+    /**
+     * Puts a draft into the game. The draft is deleted last, so after a failure everything is still there, and every
+     * step can be repeated: approving twice is harmless.
+     */
+    public ApproveResult approve(String runId, String level) {
+        Optional<LocalDate> day = drafts.run(runId).flatMap(saved -> saved.run().dailyDate());
+        Optional<BundleFiles> bundle = drafts.bundle(runId, level);
+        if (bundle.isEmpty()) {
+            if (published.among(List.of(level)).isEmpty()) return new ApproveResult.NotFound();
+            return new ApproveResult.Approved(published.featuredOn(level), true); // a second click
+        }
+        try {
+            importer.check(level, bundle.get());
+            drafts.copyToApproved(runId, level);
+            importer.importBundle(bundle.get());
+        } catch (InvalidBundleException invalid) {
+            return new ApproveResult.Invalid(String.valueOf(invalid.getMessage()));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        // Only one level of the run can have the day. The others join the random pool.
+        day.ifPresent(date -> published.feature(level, date));
+        log.info("Approved level {} of run {}", level, runId);
+        return new ApproveResult.Approved(published.featuredOn(level), deleteDraft(runId, level));
+    }
+
+    private boolean deleteDraft(String runId, String level) {
+        try {
+            drafts.delete(runId, level);
+            return true;
+        } catch (RuntimeException e) {
+            log.warn("Level {} is approved, but its draft is still there", level, e);
+            return false;
+        }
+    }
+
+    public void reject(String runId, String level) {
+        drafts.delete(runId, level);
+        log.info("Rejected level {} of run {}", level, runId);
+    }
+
+    /** Whether the day already has its puzzle. */
+    public boolean hasDaily(LocalDate date) {
+        return published.dailyTheme(date).isPresent();
+    }
+}
