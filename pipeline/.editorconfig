@@ -1,0 +1,3 @@
+# IntelliJ reads this: without it, files lose their final newline and ruff (W292) fails.
+[*]
+insert_final_newline = true
