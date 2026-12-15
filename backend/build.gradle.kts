@@ -14,6 +14,11 @@ java {
     }
 }
 
+// Only the AWS SDK uses these. These are the versions it asks for: Spring Boot manages older ones, which have
+// known vulnerabilities (CVE-2026-54399, CVE-2026-54428). Remove both once Spring Boot catches up.
+extra["httpclient5.version"] = "5.6.4"
+extra["httpcore5.version"] = "5.4.3"
+
 repositories {
     mavenCentral()
 }
