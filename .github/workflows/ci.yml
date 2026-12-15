@@ -15,7 +15,45 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Decides what the other jobs have to do: an unchanged module is neither tested nor built again.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # to look up the last green run
+    outputs:
+      base: ${{ steps.base.outputs.sha }}
+      modules: ${{ steps.modules.outputs.modules }}
+      unchanged_modules: ${{ steps.modules.outputs.unchanged_modules }}
+      manifests: ${{ steps.modules.outputs.manifests }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      # On main, compare with the last green run, not the last push: what a failed or cancelled run
+      # didn't publish then still counts as changed.
+      - name: Find the commit to compare with
+        id: base
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUNS: repos/${{ github.repository }}/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            sha="$(git rev-parse HEAD^1)" # HEAD is the pull request merged into its target
+          else
+            sha="$(gh api "$RUNS" --jq '.workflow_runs[0].head_sha // empty')"
+          fi
+          echo "sha=$sha" | tee -a "$GITHUB_OUTPUT"
+      - name: List the changed modules
+        id: modules
+        env:
+          BASE: ${{ steps.base.outputs.sha }}
+        run: .github/changed-modules.sh "$BASE" | tee -a "$GITHUB_OUTPUT"
+
   backend:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.modules), 'backend')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -37,6 +75,8 @@ jobs:
         run: git diff --exit-code -- frontend/src/contracts
 
   frontend:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.modules), 'frontend')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -59,6 +99,8 @@ jobs:
       - run: npm run build
 
   pipeline:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.modules), 'pipeline')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -77,6 +119,8 @@ jobs:
       - run: uv run pytest
 
   manifests:
+    needs: changes
+    if: needs.changes.outputs.manifests == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -91,7 +135,13 @@ jobs:
           exit-code: "1"
 
   images:
-    needs: [backend, frontend, pipeline]
+    needs: [changes, backend, frontend, pipeline]
+    # By default a skipped job would skip this one too. Here it only means that the module didn't change.
+    if: >-
+      !cancelled()
+      && !contains(needs.*.result, 'failure')
+      && !contains(needs.*.result, 'cancelled')
+      && needs.changes.outputs.modules != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -99,7 +149,7 @@ jobs:
       packages: write
     strategy:
       matrix:
-        module: [backend, frontend, pipeline]
+        module: ${{ fromJSON(needs.changes.outputs.modules) }}
     env:
       IMAGE: ghcr.io/harisw/spotsquad-${{ matrix.module }}
     steps:
@@ -140,3 +190,28 @@ jobs:
       - name: Push
         if: github.ref == 'refs/heads/main'
         run: docker push --all-tags "$IMAGE"
+
+  # Every green commit on main has all three images, so a deploy never has to search for the right tag.
+  tag-unchanged-images:
+    needs: changes
+    if: github.ref == 'refs/heads/main' && needs.changes.outputs.unchanged_modules != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      packages: write
+    steps:
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Give the last green run's images this commit's tag
+        env:
+          BASE: ${{ needs.changes.outputs.base }}
+          MODULES: ${{ needs.changes.outputs.unchanged_modules }}
+        run: |
+          for module in $MODULES; do
+            image="ghcr.io/harisw/spotsquad-$module"
+            docker buildx imagetools create --prefer-index=false --tag "$image:$GITHUB_SHA" "$image:$BASE"
+          done
