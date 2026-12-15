@@ -26,3 +26,9 @@ variable "game_origins" {
   type        = list(string)
   default     = ["http://localhost:3000"]
 }
+
+variable "scenes_public_access" {
+  description = "Serve the scenes bucket on r2.dev. Set false and apply to close it: removing the resource won't."
+  type        = bool
+  default     = true
+}

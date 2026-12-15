@@ -12,10 +12,13 @@ resource "cloudflare_r2_bucket" "scenes" {
 
 # Public read access for the scenes only, on a Cloudflare-managed r2.dev domain. r2.dev is
 # rate-limited and meant for development; a custom domain is the production follow-up.
+# Terraform can't destroy this resource: deleting the block (or `terraform destroy`) only drops it
+# from state and leaves the bucket public. To close access, set scenes_public_access = false and
+# apply; that's an update, which works. See README.md, "Turning public access off".
 resource "cloudflare_r2_managed_domain" "scenes" {
   account_id  = var.account_id
   bucket_name = cloudflare_r2_bucket.scenes.name
-  enabled     = true
+  enabled     = var.scenes_public_access
 }
 
 # The game draws scenes with WebGL, which only accepts a picture from another origin if the

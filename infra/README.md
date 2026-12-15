@@ -47,6 +47,17 @@ Terraform: `>= 1.9`, Cloudflare provider `~> 5.29` (pinned by `.terraform.lock.h
    ```
    Without the two `CATALOG_SCENES_*` variables, scenes go to `frontend/public/levels` as in development.
 
+## Turning public access off
+
+`plan` warns that `cloudflare_r2_managed_domain.scenes` "cannot be destroyed from Terraform". That's
+expected: the provider can switch r2.dev access on and off, but can't delete the setting. So:
+
+- **To close public access**, set `scenes_public_access = false` in `terraform.tfvars` and apply. Don't
+  delete the resource block: Terraform would forget it, and the bucket would stay public.
+- **Before `terraform destroy`**, do the same first, then destroy. Check the result in the dashboard
+  (the bucket's Settings > Public Development URL): this resource never reads its state back, so a change
+  made by hand in the dashboard won't show up in `plan`.
+
 ## State
 
 State is local (`terraform.tfstate`, git-ignored) because only Hari applies this. It holds no R2
