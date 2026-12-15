@@ -5,7 +5,7 @@
 | `frontend`, `backend` | One Deployment each, from the images CI pushes to GHCR. |
 | `pipeline` | The level generator as a gRPC service, for the backend only (a NetworkPolicy sees to it). |
 | `postgres` | A StatefulSet with a 5 GB volume on the server's disk. |
-| Ingress | k3s's Traefik. `/api` and `/ws` go to the backend, everything else to the frontend. |
+| Ingress | k3s's Traefik. `/api`, `/ws` and the admin pages go to the backend, everything else to the frontend. |
 | `import-levels` | A Job started by hand: copies approved levels from R2 into Postgres. |
 
 **There are no Postgres backups, on purpose.** Every row can be rebuilt by running the importer again, and
@@ -78,6 +78,8 @@ You need a domain, a server with at least 4 GB of RAM, `kubectl` (1.27 or newer)
      --from-literal=R2_ACCESS_KEY_ID="$R2_ACCESS_KEY_ID" \
      --from-literal=R2_SECRET_ACCESS_KEY="$R2_SECRET_ACCESS_KEY"
    ```
+   For the admin pages, add the two values from [The admin login](#the-admin-login). Without them, nobody can log in.
+
    The pipeline has its own keys ([what they are](../pipeline/.env.example)):
    ```bash
    read -rsp "OpenRouter API key: " OPENROUTER_API_KEY; echo
@@ -139,6 +141,35 @@ kubectl -n spotsquad logs job/import-levels -f                      # expect "Im
 
 If `logs` says the container is still being created, run it again.
 
+## The admin login
+
+`https://<domain>/admin` asks for a password and a passkey. There is one admin.
+
+1. Choose a long password and put its bcrypt hash in the `backend` Secret. Restarting the backend ends live
+   games.
+   ```bash
+   read -rp "Admin username: " ADMIN_USERNAME
+   read -rsp "Password: " ADMIN_PASSWORD; echo
+   ADMIN_PASSWORD_HASH="$(printf '%s' "$ADMIN_PASSWORD" | docker run --rm -i httpd:2.4-alpine htpasswd -niBC 12 "" | tr -d ':\r\n')"
+   kubectl -n spotsquad patch secret backend --type=merge --patch-file=/dev/stdin <<EOF
+   {"stringData": {"ADMIN_USERNAME": "$ADMIN_USERNAME", "ADMIN_PASSWORD_HASH": "$ADMIN_PASSWORD_HASH"}}
+   EOF
+   kubectl -n spotsquad rollout restart deployment/backend
+   ```
+2. **Enrol a passkey at once.** Log in with the password: you land on the passkey page. Until the first passkey exists,
+   the password alone is enough to enrol one.
+3. Open `/admin`, sign in with the passkey, and follow "Passkeys" to **enrol a second one on another device** (a phone
+   and a laptop). From now on that takes both factors.
+
+**Lost every passkey?** Delete them, then start again at step 2, straight away:
+
+```bash
+kubectl -n spotsquad exec -it postgres-0 -- sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "delete from user_credentials"'
+```
+
+Passkeys belong to the domain (`CURATION_ADMIN_RP_ID` in [`backend.yaml`](k8s/backend.yaml)): after moving to another
+one, enrol again. `/login` allows about 20 requests a minute.
+
 ## Traces in Grafana Cloud
 
 The backend and the pipeline send their traces to [Grafana Cloud](https://grafana.com/products/cloud/) (the free plan is enough): 10% of
@@ -196,6 +227,8 @@ nobody plays. Without the label, the same call has to time out. If it doesn't, t
 - [ ] `curl -i https://<domain>/actuator/health` gets the frontend's 404, not Spring's answer.
 - [ ] `kubectl -n spotsquad delete pod -l app=backend` brings back a healthy pod. The game in progress ends: that's
       the known limit from ADR-1.
+
+- [ ] `https://<domain>/admin` redirects to the login, and asks for the passkey after the password.
 
 ## When something is wrong
 

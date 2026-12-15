@@ -8,6 +8,8 @@ data:
   SPRING_PROFILES_ACTIVE: prod
   SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/spotsquad
   GAME_ALLOWED_ORIGINS_0: https://spotsquad.harisw.com
+  CURATION_ADMIN_RP_ID: spotsquad.harisw.com
+  CURATION_ADMIN_ORIGIN: https://spotsquad.harisw.com
   JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75
 ---
 apiVersion: v1
