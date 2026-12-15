@@ -18,10 +18,10 @@ metadata:
 spec:
   ingressClassName: traefik
   tls:
-    - hosts: [spotsquad.example.com]
+    - hosts: [spotsquad.harisw.com]
       secretName: spotsquad-tls # cert-manager creates and renews it
   rules:
-    - host: spotsquad.example.com
+    - host: spotsquad.harisw.com
       http:
         # Only /api and /ws reach the backend. /actuator, /swagger-ui and /v3/api-docs stay inside the
         # cluster: from outside they fall through to the frontend's 404.
