@@ -43,6 +43,7 @@ The reasons and trade-offs are in [docs/architecture.md](docs/architecture.md).
 | [`frontend/`](frontend/README.md) | The game in the browser | Next.js 16, TypeScript, WebGL2 |
 | [`pipeline/`](pipeline/README.md) | Level generator CLI | Python 3.14, uv, Pydantic, Typer |
 | [`infra/`](infra/README.md) | Storage for levels and scenes | Terraform, Cloudflare R2 |
+| [`deploy/`](deploy/README.md) | Running the game online | Kubernetes (k3s), Kustomize |
 
 ## Run it locally
 
@@ -61,6 +62,10 @@ cd frontend
 echo "NEXT_PUBLIC_WS_URL=ws://localhost:8080/ws" > .env.local
 npm ci && npm run dev
 ```
+
+## Deploy
+
+The game runs on a single-node Kubernetes cluster (k3s). CI builds and scans an image per module, and the manifests are plain YAML. The steps, from an empty server to a working game, are in [deploy/README.md](deploy/README.md).
 
 ---
 

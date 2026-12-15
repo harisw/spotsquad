@@ -71,6 +71,8 @@ Each room has its own lock, so rooms never contend with each other. Locks are pe
 
 **ADR-9: Answers leave the server only with a result.** *Context:* after giving up or running out of time, players want to see what was left. *Decision:* `RoundResult` holds the unfound objects and is created only when a round ends, and the snapshot carries it, so a reload still shows them. *Trade-off:* none during play: `LevelDto` still has no regions.
 
+**ADR-10: Deployment on single-node k3s, with plain manifests.** *Context:* the game needs a public home, and the project should show real container and Kubernetes work, cheaply. *Decision:* one server with k3s. Three Deployments with one container each (the backend, the frontend and, later, the pipeline), and Postgres as a StatefulSet. Kustomize, not Helm. CI scans every image with Trivy and fails on a fixable high or critical vulnerability, and third-party actions are pinned to a commit. *Trade-off:* one node is a single point of failure, which is accepted. The backend runs one replica with the `Recreate` strategy, so a deploy ends live games until rooms move to Redis, which will supersede ADR-1.
+
 ## 5. Patterns, and where they live
 
 Paths are relative to `backend/src/main/java/com/hiddenobject/` and `frontend/src/`.

@@ -6,6 +6,7 @@ A co-op hidden-object game for 1–4 players. Keep it simple, readable and easy 
 - **frontend/**: Next.js 16 (App Router), TypeScript (strict), WebGL2. No UI library.
 - **pipeline/**: Python 3.14 CLI that generates levels. It has its own `pipeline/CLAUDE.md`.
 - **infra/**: Terraform for the Cloudflare R2 buckets.
+- **deploy/**: plain Kubernetes manifests (Kustomize) and the runbook. Never `kubectl apply` to a real cluster.
 - **contracts/**: the level bundle format, shared by the pipeline and the backend's importer.
 - **docs/architecture.md**: the design, the dependency rules and the decision records. Read it before changing structure.
 
@@ -29,6 +30,9 @@ npm run build
 # infra (from infra/): never `apply`, and never `plan` against a real account
 terraform fmt -check
 terraform init -backend=false && terraform validate
+
+# deploy (from the repo root)
+kubectl kustomize deploy/k8s
 ```
 
 A change is done when the checks for every module it touches pass.
