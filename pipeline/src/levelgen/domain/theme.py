@@ -8,6 +8,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from levelgen.contract import Extent, Fraction, Shape, Slug
+from levelgen.domain.difficulty import DIFFICULTIES, Difficulty
 
 
 class ThemeModel(BaseModel):
@@ -18,6 +19,7 @@ class ObjectSpec(ThemeModel):
     slug: Slug
     label: str = Field(min_length=1, max_length=100)  # what gets drawn and looked for
     name: str = Field(min_length=1, max_length=200)  # what players read, in English
+    size: Extent  # long side to ask for at scale 1.0, in the unit difficulty.py describes
     shape: Shape = Shape.RECT  # ELLIPSE for round things: a ring that hugs them reads better
 
 
@@ -37,7 +39,7 @@ class Area(ThemeModel):
 
 
 class Rules(ThemeModel):
-    """What makes a detected object a fair answer. Sizes are fractions of the image's short side."""
+    """What makes a detected object a fair answer. The sides are limits at scale 1.0."""
 
     area: Area = Area()
     min_side: Extent = 0.03  # the object's short side: big enough to click
@@ -51,14 +53,19 @@ class Rules(ThemeModel):
             raise ValueError("min_side must not exceed max_side")
         return self
 
+    def scaled(self, scale: float) -> Rules:
+        """The limits move with the objects, so every difficulty is judged equally strictly."""
+        return self.model_copy(
+            update={"min_side": self.min_side * scale, "max_side": self.max_side * scale}
+        )
+
 
 class Theme(ThemeModel):
     slug: Slug
     style: str = Field(min_length=1)
-    scene_prompt: str = Field(min_length=1)  # uses {objects} and {style}
+    scene_prompt: str = Field(min_length=1)  # uses {objects}, {style} and {landmark_size}
     aspect_ratio: str = Field(default="3:2", pattern=r"^\d+:\d+$")
-    objects_per_level: int = Field(default=8, ge=1)
-    candidates_per_level: int = Field(default=12, ge=1)  # more than we need: some won't make it
+    landmark_size: Extent  # a familiar thing in the scene at scale 1.0: sets the camera distance
     rules: Rules = Rules()
     objects: list[ObjectSpec]
 
@@ -68,17 +75,27 @@ class Theme(ThemeModel):
         labels = [label_key(o.label) for o in self.objects]
         if len(set(slugs)) != len(slugs) or len(set(labels)) != len(labels):
             raise ValueError("object slugs and labels must be unique within a theme")
-        if not self.objects_per_level <= self.candidates_per_level <= len(self.objects):
-            raise ValueError("need objects_per_level <= candidates_per_level <= number of objects")
+        most = max(d.candidates for d in DIFFICULTIES.values())
+        if len(self.objects) < most:
+            raise ValueError(f"need at least {most} objects, for the hardest difficulty")
+        for o in self.objects:
+            # Asking for a size the rules then reject would waste a paid drawing.
+            if not self.rules.min_side <= o.size <= self.rules.max_side:
+                raise ValueError(f"{o.slug}: size {o.size} is outside min_side..max_side")
         return self
 
-    def request(self, seed: int) -> list[ObjectSpec]:
+    def request(self, seed: int, difficulty: Difficulty) -> list[ObjectSpec]:
         """The objects one level asks the image model for. Same seed, same objects."""
-        return random.Random(seed).sample(self.objects, self.candidates_per_level)
+        return random.Random(seed).sample(self.objects, difficulty.candidates)
 
-    def scene_text(self, requested: list[ObjectSpec]) -> str:
-        listing = "\n".join(f"- {o.label}" for o in requested)
-        return self.scene_prompt.format(objects=listing, style=self.style)
+    def scene_text(self, requested: list[ObjectSpec], scale: float) -> str:
+        listing = "\n".join(
+            f"- {o.label} (longest side about {o.size * scale:.0%} of the picture's shorter side)"
+            for o in requested
+        )
+        return self.scene_prompt.format(
+            objects=listing, style=self.style, landmark_size=f"{self.landmark_size * scale:.0%}"
+        )
 
 
 def label_key(label: str) -> str:

@@ -1,44 +1,76 @@
 slug: market
 style: >-
   Flat 2D cartoon illustration, thick dark outlines, flat colours with soft shading,
-  warm muted palette, no text, no logos, no people.
+  warm muted palette, no text, no logos.
 scene_prompt: >-
-  A busy outdoor market square in a small town, seen from slightly above. Colourful buildings
-  with striped awnings along the top; below them a paved square crowded with market stalls,
-  crates, baskets, sacks and everyday clutter. Hidden among the clutter on the ground, each one
-  exactly once, fully visible, small but recognisable:
+  A wide, distant view of a busy outdoor market square in a small town, seen from high above, as
+  from a bell tower. The camera is far enough away that a whole market stall is at most
+  {landmark_size} of the picture's shorter side. Colourful buildings with striped awnings fill only the
+  top fifth; below them a large paved square is crowded with many small market stalls, crates,
+  baskets, sacks and everyday clutter.
+
+  Hidden among the clutter on the ground, draw each of these exactly once, with no second copy
+  or look-alike anywhere. Each is fully visible, recognisable and drawn at the size given,
+  even where that is smaller than in real life. None is in the foreground, on a wall or in the
+  top quarter of the picture:
 
   {objects}
 
   Style: {style}
 aspect_ratio: "3:2"
-objects_per_level: 8
-candidates_per_level: 12
+# Every size below is at scale 1.0; the difficulty multiplies them (see difficulty.py).
+landmark_size: 0.20 # a market stall
 rules:
-  area: { left: 0.02, top: 0.30, right: 0.98, bottom: 0.98 } # the square, not the sky
+  area: { left: 0.02, top: 0.22, right: 0.95, bottom: 0.98 } # the play area. Edges from the top-left corner, not margins
   min_side: 0.03
   max_side: 0.15
   gap: 0.01
   min_iou: 0.5
+# size: the long side to ask for. Models tend to draw bigger, so stay well under max_side.
 objects:
-  - { slug: guitar, label: acoustic guitar, name: Guitar }
-  - { slug: gramophone, label: gramophone, name: Gramophone }
-  - { slug: broom, label: broom, name: Broom }
-  - { slug: golden-key, label: golden key, name: Golden key }
-  - { slug: paper-plane, label: white paper plane, name: Paper plane }
-  - { slug: ladder, label: wooden ladder, name: Ladder }
-  - { slug: watering-can, label: watering can, name: Watering can }
+  - { slug: guitar, label: acoustic guitar, name: Guitar, size: 0.12 }
+  - { slug: gramophone, label: gramophone, name: Gramophone, size: 0.11 }
+  - { slug: broom, label: broom, name: Broom, size: 0.12 }
+  - { slug: golden-key, label: golden key, name: Golden key, size: 0.08 }
+  - {
+      slug: paper-plane,
+      label: white paper plane,
+      name: Paper plane,
+      size: 0.08,
+    }
+  - { slug: ladder, label: wooden ladder, name: Ladder, size: 0.12 }
+  - { slug: watering-can, label: watering can, name: Watering can, size: 0.10 }
   - {
       slug: glasses,
       label: pair of round glasses,
       name: Glasses,
+      size: 0.08,
       shape: ELLIPSE,
     }
-  - { slug: umbrella, label: closed red umbrella, name: Umbrella }
-  - { slug: teddy-bear, label: teddy bear, name: Teddy bear }
-  - { slug: anchor, label: iron anchor, name: Anchor }
-  - { slug: violin, label: violin, name: Violin }
-  - { slug: hourglass, label: hourglass, name: Hourglass }
-  - { slug: kite, label: diamond-shaped kite, name: Kite }
-  - { slug: rubber-duck, label: yellow rubber duck, name: Rubber duck }
-  - { slug: compass, label: brass compass, name: Compass, shape: ELLIPSE }
+  - { slug: umbrella, label: closed red umbrella, name: Umbrella, size: 0.12 }
+  - { slug: teddy-bear, label: teddy bear, name: Teddy bear, size: 0.09 }
+  - { slug: anchor, label: iron anchor, name: Anchor, size: 0.11 }
+  - { slug: violin, label: violin, name: Violin, size: 0.11 }
+  - { slug: hourglass, label: hourglass, name: Hourglass, size: 0.08 }
+  - { slug: kite, label: diamond-shaped kite, name: Kite, size: 0.11 }
+  - {
+      slug: rubber-duck,
+      label: yellow rubber duck,
+      name: Rubber duck,
+      size: 0.06,
+    }
+  - {
+      slug: compass,
+      label: brass compass,
+      name: Compass,
+      size: 0.06,
+      shape: ELLIPSE,
+    }
+  - { slug: telephone, label: old black telephone, name: Telephone, size: 0.08 }
+  - { slug: chess-knight, label: large wooden chess knight, name: Chess knight, size: 0.09 }
+  - { slug: drum, label: red toy drum, name: Drum, size: 0.08 }
+  - { slug: lighthouse, label: model lighthouse, name: Lighthouse, size: 0.11 }
+  - { slug: top-hat, label: black top hat, name: Top hat, size: 0.08 }
+  - { slug: globe, label: desk globe on a stand, name: Globe, size: 0.09 }
+  - { slug: sailing-boat, label: toy sailing boat, name: Sailing boat, size: 0.10 }
+  - { slug: cactus, label: cactus in a pot, name: Cactus, size: 0.09 }

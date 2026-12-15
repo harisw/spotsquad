@@ -6,7 +6,7 @@ from levelgen.application.level import MAX_ATTEMPTS, Built, LevelOutcome, Reject
 from levelgen.application.ports import Reply
 from levelgen.contract import read_bundle
 from levelgen.domain.theme import Theme
-from tests.conftest import FakeDetector, FakeGenerator, spread_out
+from tests.conftest import SMALL, FakeDetector, FakeGenerator, spread_out
 
 INFO = LevelInfo(level="market-001", theme="market", seed=42)
 RUN = RunInfo(run_id="test-run", generator="levelgen test", git_sha=None)
@@ -15,16 +15,16 @@ RUN = RunInfo(run_id="test-run", generator="levelgen test", git_sha=None)
 def build(
     tmp_path: Path, theme: Theme, generator: FakeGenerator, detector: FakeDetector
 ) -> LevelOutcome:
-    return build_level(INFO, tmp_path / "market-001", theme, generator, detector, RUN)
+    return build_level(INFO, tmp_path / "market-001", theme, SMALL, generator, detector, RUN)
 
 
 def test_builds_a_valid_bundle(tmp_path: Path, theme: Theme) -> None:
-    detector = FakeDetector(spread_out(theme.request(INFO.seed)))
+    detector = FakeDetector(spread_out(theme.request(INFO.seed, SMALL)))
     outcome = build(tmp_path, theme, FakeGenerator(), detector)
 
     assert isinstance(outcome, Built)
     manifest, answer = read_bundle(outcome.bundle)
-    assert len(answer.placements) == theme.objects_per_level
+    assert len(answer.placements) == SMALL.to_find
     assert [s.name for s in manifest.provenance.steps] == [
         "a1-scene.png",
         "a1-detect-1.txt",
@@ -35,14 +35,14 @@ def test_builds_a_valid_bundle(tmp_path: Path, theme: Theme) -> None:
 
 def test_a_second_build_makes_no_calls(tmp_path: Path, theme: Theme) -> None:
     generator = FakeGenerator()
-    detector = FakeDetector(spread_out(theme.request(INFO.seed)))
+    detector = FakeDetector(spread_out(theme.request(INFO.seed, SMALL)))
     build(tmp_path, theme, generator, detector)
     build(tmp_path, theme, generator, detector)
     assert (len(generator.prompts), detector.calls) == (1, 2)  # all from the step cache
 
 
 def test_redraws_when_too_few_answers_survive(tmp_path: Path, theme: Theme) -> None:
-    requested = theme.request(INFO.seed)
+    requested = theme.request(INFO.seed, SMALL)
     too_few = spread_out(requested)[:2]
     generator = FakeGenerator()
     detector = FakeDetector(too_few, too_few, spread_out(requested))

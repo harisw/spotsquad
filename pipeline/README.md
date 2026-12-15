@@ -11,6 +11,7 @@ src/levelgen/
 ├── log.py            structlog setup; any layer may import `log`
 ├── contract.py       bundle schema v1. Imports nothing of ours
 ├── domain/           pure: no network, no disk, no clock
+│   ├── difficulty.py Difficulty, DIFFICULTIES: how many objects, how big
 │   ├── theme.py      Theme, ObjectSpec, Rules, Area, label_key, load_theme
 │   ├── geometry.py   Box (iou, near, inside)
 │   ├── detection.py  Detection, BoxFormat, detection_prompt, parse_detections
@@ -59,12 +60,25 @@ To skip the flag, run `export UV_ENV_FILE=.env` once per shell (uv ≥ 0.4.30).
 ```bash
 uv run --env-file .env levelgen models                    # image models and free vision models: costs no quota
 uv run --env-file .env levelgen run --levels 3            # prints the run id
+uv run --env-file .env levelgen run --difficulty 3        # 1 easy, 2 normal (default), 3 hard
 uv run --env-file .env levelgen run --allow-paid          # needed for models without ":free"
 uv run --env-file .env levelgen resume <run-id>           # after a quota stop (exit code 1)
-uv run --env-file .env levelgen approve <run-id> market-001                      # to ./approved
-uv run --env-file .env levelgen approve <run-id> market-001 --bundle-store r2    # to R2
+uv run --env-file .env levelgen approve <run-id> market-d2-001                      # to ./approved
+uv run --env-file .env levelgen approve <run-id> market-d2-001 --bundle-store r2    # to R2
 uv run --env-file .env levelgen --log-json run ...        # JSON log lines, e.g. for jq or Loki
 ```
+
+### Difficulty
+
+| Difficulty | Objects to find | Objects drawn | Scale |
+| --- | --- | --- | --- |
+| 1 | 4 | 8 | 1.5 |
+| 2 | 6 | 10 | 1.0 |
+| 3 | 10 | 18 | 0.7 |
+
+Every size is a fraction of the picture's shorter side. Themes give sizes at scale 1.0, and the
+scale multiplies them all: objects, `min_side`, `max_side` and `landmark_size`. To add or tune a
+difficulty, edit the table in `domain/difficulty.py`. Levels are named `<theme>-d<difficulty>-<number>`.
 
 Review `work/<run-id>/<level>/bundle/preview.png` before approving.
 

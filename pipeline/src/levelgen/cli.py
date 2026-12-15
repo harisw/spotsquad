@@ -31,6 +31,7 @@ from levelgen.application.ports import BundleStore, ImageGenerator
 from levelgen.application.runner import RunSettings, run_levels
 from levelgen.contract import json_schemas
 from levelgen.domain.detection import BoxFormat
+from levelgen.domain.difficulty import DIFFICULTIES
 from levelgen.domain.theme import load_theme
 from levelgen.log import configure_logging
 
@@ -87,6 +88,9 @@ def run(
     cloudflare_account: CloudflareAccount = "",
     cloudflare_token: CloudflareToken = "",
     theme: Path = Path("themes/market.yaml"),
+    difficulty: Annotated[
+        int, typer.Option(min=min(DIFFICULTIES), max=max(DIFFICULTIES), help="1 is the easiest.")
+    ] = 2,
     levels: int = 3,
     seed: int = 1,
     allow_paid: bool = False,
@@ -100,6 +104,7 @@ def run(
     settings = RunSettings(
         run_id=str(uuid.uuid7()),
         theme_file=theme,
+        difficulty=difficulty,
         levels=levels,
         seed=seed,
         image_provider=image_provider.value,
@@ -185,6 +190,7 @@ def _execute(settings: RunSettings, keys: Keys, work: Path) -> None:
         report = run_levels(
             settings,
             load_theme(settings.theme_file),
+            DIFFICULTIES[settings.difficulty],
             _generator(settings, keys, clients, openrouter),
             detector,
             work / settings.run_id,
