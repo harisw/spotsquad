@@ -40,6 +40,18 @@ only through the Protocols in `ports.py`, so the tests swap in fakes. Only `cli.
 vendors are real. `uv run lint-imports` enforces this (see `[tool.importlinter]` in
 `pyproject.toml`), like the backend's ArchUnit test.
 
+## Configuration
+
+Settings and secrets come from environment variables. Copy `.env.example` to `.env` (git-ignored)
+and fill it in; uv loads it, so there is no python-dotenv and no settings class:
+
+```bash
+cp .env.example .env
+uv run --env-file .env levelgen models
+```
+
+To skip the flag, run `export UV_ENV_FILE=.env` once per shell (uv ≥ 0.4.30).
+
 ## Commands
 
 ```bash
