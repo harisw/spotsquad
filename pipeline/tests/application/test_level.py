@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 
 from levelgen.application.bundle import LevelInfo, RunInfo
-from levelgen.application.level import Built, LevelOutcome, Rejected, build_level
+from levelgen.application.level import MAX_ATTEMPTS, Built, LevelOutcome, Rejected, build_level
 from levelgen.application.ports import Reply
 from levelgen.contract import read_bundle
 from levelgen.domain.theme import Theme
@@ -54,10 +54,10 @@ def test_redraws_when_too_few_answers_survive(tmp_path: Path, theme: Theme) -> N
     assert len(first["picked"]) == 2 and "not found" in first["rejected"].values()
 
 
-def test_gives_up_after_three_attempts(tmp_path: Path, theme: Theme) -> None:
+def test_gives_up_after_the_last_attempt(tmp_path: Path, theme: Theme) -> None:
     outcome = build(tmp_path, theme, FakeGenerator(), FakeDetector([]))
     assert isinstance(outcome, Rejected)
-    assert outcome.attempts == 3
+    assert outcome.attempts == MAX_ATTEMPTS
     assert set(outcome.reasons.values()) == {"not found"}
 
 

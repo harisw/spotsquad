@@ -25,7 +25,7 @@ from levelgen.log import log
 
 STEP_VERSION = 1  # bump when a step's code changes what it makes: old cache entries go stale
 DETECTION_PASSES = 2
-MAX_ATTEMPTS = 3
+MAX_ATTEMPTS = 2
 
 
 @dataclass(frozen=True, slots=True)
