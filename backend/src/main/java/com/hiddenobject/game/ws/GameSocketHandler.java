@@ -84,17 +84,19 @@ class GameSocketHandler extends TextWebSocketHandler {
         String name = switch (command) {
             case ClientMessage.Start _ -> "start";
             case ClientMessage.Click _ -> "click";
+            case ClientMessage.GiveUp _ -> "give_up";
         };
         try {
             // Spring traces HTTP requests by itself, but not frames on a raw WebSocket: one span per command.
             Observation.createNotStarted("game.command", observations)
                     .contextualName("game " + name)                             // the span's name in the trace view
-                    .lowCardinalityKeyValue("command", name)                    // metric tag: two possible values
+                    .lowCardinalityKeyValue("command", name)                    // metric tag: three possible values
                     .highCardinalityKeyValue("room", connection.room().code()) // trace only: unbounded values
                     .observe(() -> {
                         switch (command) {
-                            case ClientMessage.Start() -> start(connection);
+                            case ClientMessage.Start(int difficulty, GameMode mode) -> start(connection, difficulty, mode);
                             case ClientMessage.Click(double x, double y) -> click(connection, x, y);
+                            case ClientMessage.GiveUp() -> giveUp(connection);
                         }
                     });
         } catch (RuntimeException e) { // observe() records the error on the span and rethrows; the database may be down
@@ -114,12 +116,30 @@ class GameSocketHandler extends TextWebSocketHandler {
         });
     }
 
-    private void start(RoomConnections.Connection c) {
-        switch (game.start(c.room(), c.player().id())) {
-            case StartResult.Started(Level started) ->
-                    connections.broadcast(c.room(), new ServerMessage.RoundStarted(ProtocolMapper.level(started)));
+    private void start(RoomConnections.Connection c, int difficultyNumber, GameMode chosenMode) {
+        Difficulty difficulty;
+        try {
+            difficulty = new Difficulty(difficultyNumber);
+        } catch (IllegalArgumentException e) {
+            sendError(c, ErrorCode.BAD_MESSAGE);
+            return;
+        }
+
+        switch (game.start(c.room(), c.player().id(), difficulty, chosenMode)) {
+            case StartResult.Started(Level level, GameMode mode) -> connections.broadcast(c.room(),
+                    new ServerMessage.RoundStarted(ProtocolMapper.round(level, mode, mode.timeLimit().orElse(null))));
             case StartResult.NotHost() -> sendError(c, ErrorCode.NOT_HOST);
             case StartResult.AlreadyPlaying() -> sendError(c, ErrorCode.ALREADY_PLAYING);
+            case StartResult.NoLevel() -> sendError(c, ErrorCode.NO_LEVEL);
+        }
+    }
+
+    private void giveUp(RoomConnections.Connection c) {
+        switch (game.giveUp(c.room(), c.player().id())) {
+            case GiveUpResult.Ended(RoundResult result) ->
+                    connections.broadcast(c.room(), new ServerMessage.RoundOver(ProtocolMapper.result(result)));
+            case GiveUpResult.NotHost() -> sendError(c, ErrorCode.NOT_HOST);
+            case GiveUpResult.NotPlaying() -> { } // it ended a moment ago: that news is already on its way
         }
     }
 
@@ -135,9 +155,9 @@ class GameSocketHandler extends TextWebSocketHandler {
         switch (game.click(c.room(), c.player().id(), point)) {
             case ClickOutcome.Found(HiddenObject object, String by) ->
                     connections.broadcast(c.room(), new ServerMessage.Found(ProtocolMapper.found(object, by)));
-            case ClickOutcome.RoundOver(HiddenObject last, String by, Duration elapsed, Map<String, Integer> counts) -> {
+            case ClickOutcome.RoundOver(HiddenObject last, String by, RoundResult result) -> {
                 connections.broadcast(c.room(), new ServerMessage.Found(ProtocolMapper.found(last, by)));
-                connections.broadcast(c.room(), new ServerMessage.RoundOver(elapsed.toMillis(), counts));
+                connections.broadcast(c.room(), new ServerMessage.RoundOver(ProtocolMapper.result(result)));
             }
             case ClickOutcome.Miss(Point p, Duration cooldown) ->
                     connections.send(c, new ServerMessage.Miss(p.x(), p.y(), cooldown.toMillis()));

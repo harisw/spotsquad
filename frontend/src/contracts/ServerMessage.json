@@ -1,9 +1,21 @@
 {
   "$schema" : "http://json-schema.org/draft-07/schema#",
   "definitions" : {
+    "AnswerDto" : {
+      "type" : "object",
+      "properties" : {
+        "region" : {
+          "$ref" : "#/definitions/RegionDto"
+        },
+        "slug" : {
+          "type" : "string"
+        }
+      },
+      "required" : [ "region", "slug" ]
+    },
     "ErrorCode" : {
       "type" : "string",
-      "enum" : [ "bad_message", "server_error", "not_host", "already_playing", "bad_click", "cooling_down" ]
+      "enum" : [ "bad_message", "server_error", "not_host", "already_playing", "no_level", "bad_click", "cooling_down" ]
     },
     "ErrorMessage-1" : {
       "type" : "object",
@@ -64,9 +76,16 @@
       },
       "required" : [ "by", "region", "slug" ]
     },
+    "GameMode" : {
+      "type" : "string",
+      "enum" : [ "COZY", "TIME_ATTACK" ]
+    },
     "LevelDto" : {
       "type" : "object",
       "properties" : {
+        "difficulty" : {
+          "type" : "integer"
+        },
         "height" : {
           "type" : "integer"
         },
@@ -83,14 +102,7 @@
           "type" : "integer"
         }
       },
-      "required" : [ "height", "imageUrl", "objects", "width" ]
-    },
-    "LevelDto-nullable" : {
-      "anyOf" : [ {
-        "type" : "null"
-      }, {
-        "$ref" : "#/definitions/LevelDto"
-      } ]
+      "required" : [ "difficulty", "height", "imageUrl", "objects", "width" ]
     },
     "Map(String,Integer)" : {
       "type" : "object",
@@ -221,15 +233,14 @@
       },
       "required" : [ "h", "shape", "w", "x", "y" ]
     },
-    "RoomState" : {
-      "type" : "string",
-      "enum" : [ "LOBBY", "PLAYING", "FINISHED" ]
-    },
-    "RoundOver-1" : {
+    "ResultDto" : {
       "type" : "object",
       "properties" : {
         "elapsedMs" : {
           "type" : "integer"
+        },
+        "end" : {
+          "$ref" : "#/definitions/RoundEnd"
         },
         "foundBy" : {
           "allOf" : [ {
@@ -239,9 +250,61 @@
               "type" : "integer"
             }
           } ]
+        },
+        "unfound" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/definitions/AnswerDto"
+          }
         }
       },
-      "required" : [ "elapsedMs", "foundBy" ]
+      "required" : [ "elapsedMs", "end", "foundBy", "unfound" ]
+    },
+    "ResultDto-nullable" : {
+      "anyOf" : [ {
+        "type" : "null"
+      }, {
+        "$ref" : "#/definitions/ResultDto"
+      } ]
+    },
+    "RoomState" : {
+      "type" : "string",
+      "enum" : [ "LOBBY", "PLAYING", "FINISHED" ]
+    },
+    "RoundDto" : {
+      "type" : "object",
+      "properties" : {
+        "level" : {
+          "$ref" : "#/definitions/LevelDto"
+        },
+        "mode" : {
+          "$ref" : "#/definitions/GameMode"
+        },
+        "timeLeftMs" : {
+          "type" : [ "integer", "null" ]
+        }
+      },
+      "required" : [ "level", "mode", "timeLeftMs" ]
+    },
+    "RoundDto-nullable" : {
+      "anyOf" : [ {
+        "type" : "null"
+      }, {
+        "$ref" : "#/definitions/RoundDto"
+      } ]
+    },
+    "RoundEnd" : {
+      "type" : "string",
+      "enum" : [ "CLEARED", "TIME_UP", "GIVEN_UP" ]
+    },
+    "RoundOver-1" : {
+      "type" : "object",
+      "properties" : {
+        "result" : {
+          "$ref" : "#/definitions/ResultDto"
+        }
+      },
+      "required" : [ "result" ]
     },
     "RoundOver-2" : {
       "allOf" : [ {
@@ -259,11 +322,11 @@
     "RoundStarted-1" : {
       "type" : "object",
       "properties" : {
-        "level" : {
-          "$ref" : "#/definitions/LevelDto"
+        "round" : {
+          "$ref" : "#/definitions/RoundDto"
         }
       },
-      "required" : [ "level" ]
+      "required" : [ "round" ]
     },
     "RoundStarted-2" : {
       "allOf" : [ {
@@ -293,14 +356,17 @@
         "hostId" : {
           "type" : [ "string", "null" ]
         },
-        "level" : {
-          "$ref" : "#/definitions/LevelDto-nullable"
-        },
         "players" : {
           "type" : "array",
           "items" : {
             "$ref" : "#/definitions/PlayerDto"
           }
+        },
+        "result" : {
+          "$ref" : "#/definitions/ResultDto-nullable"
+        },
+        "round" : {
+          "$ref" : "#/definitions/RoundDto-nullable"
         },
         "state" : {
           "$ref" : "#/definitions/RoomState"
@@ -309,7 +375,7 @@
           "type" : "string"
         }
       },
-      "required" : [ "code", "found", "hostId", "level", "players", "state", "youId" ]
+      "required" : [ "code", "found", "hostId", "players", "result", "round", "state", "youId" ]
     },
     "Snapshot-2" : {
       "allOf" : [ {

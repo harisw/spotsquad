@@ -1,6 +1,7 @@
 package com.hiddenobject.catalog.persistence;
 
 import com.hiddenobject.game.application.LevelCatalog;
+import com.hiddenobject.game.domain.Difficulty;
 import com.hiddenobject.game.domain.HiddenObject;
 import com.hiddenobject.game.domain.Level;
 import com.hiddenobject.game.domain.Region;
@@ -11,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ThreadLocalRandom;
 
 @Service
@@ -27,9 +29,9 @@ class JpaLevelCatalog implements LevelCatalog {
     @Override
     @Observed(name = "level.load", contextualName = "load random level") // a proxy, like @Transactional
     @Transactional(readOnly = true)
-    public Level randomLevel(String locale) {
-        List<Long> ids = levels.findAllIds();
-        if (ids.isEmpty()) throw new IllegalStateException("No levels in the DB");
+    public Optional<Level> randomLevel(Difficulty difficulty, String locale) {
+        List<Long> ids = levels.findIdsByDifficulty(difficulty.number());
+        if (ids.isEmpty()) return Optional.empty();
         Long id = ids.get(ThreadLocalRandom.current().nextInt(ids.size()));
         LevelEntity entity = levels.findWithObjectsById(id).orElseThrow();
 
@@ -42,7 +44,7 @@ class JpaLevelCatalog implements LevelCatalog {
                 nameById.putIfAbsent(n.getObjectId(), n.getName());
             }
         }
-        return toDomain(entity, nameById);
+        return Optional.of(toDomain(entity, nameById));
     }
 
     private static Level toDomain(LevelEntity e, Map<Long, String> nameById) {
@@ -56,6 +58,7 @@ class JpaLevelCatalog implements LevelCatalog {
                     );
                     })
                 .toList();
-        return new Level(e.getId(), e.getImageUrl(), e.getWidth(), e.getHeight(), objects);
+        return new Level(e.getId(), e.getImageUrl(), e.getWidth(), e.getHeight(),
+                new Difficulty(e.getDifficulty()), objects);
     }
 }

@@ -26,8 +26,37 @@
         "required" : [ "type" ]
       } ]
     },
-    "Start-1" : {
+    "GameMode" : {
+      "type" : "string",
+      "enum" : [ "COZY", "TIME_ATTACK" ]
+    },
+    "GiveUp-1" : {
       "type" : "object"
+    },
+    "GiveUp-2" : {
+      "allOf" : [ {
+        "$ref" : "#/definitions/GiveUp-1"
+      }, {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "const" : "give_up"
+          }
+        },
+        "required" : [ "type" ]
+      } ]
+    },
+    "Start-1" : {
+      "type" : "object",
+      "properties" : {
+        "difficulty" : {
+          "type" : "integer"
+        },
+        "mode" : {
+          "$ref" : "#/definitions/GameMode"
+        }
+      },
+      "required" : [ "difficulty", "mode" ]
     },
     "Start-2" : {
       "allOf" : [ {
@@ -47,6 +76,8 @@
     "$ref" : "#/definitions/Start-2"
   }, {
     "$ref" : "#/definitions/Click-2"
+  }, {
+    "$ref" : "#/definitions/GiveUp-2"
   } ],
   "title" : "ClientMessage"
 }

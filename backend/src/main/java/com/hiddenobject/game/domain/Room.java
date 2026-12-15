@@ -24,7 +24,10 @@ public final class Room {
 
     private RoomState state = RoomState.LOBBY;
     private Level level;
+    private GameMode mode;
     private Instant startedAt;
+    private Instant deadline; // null: this round has no time limit
+    private RoundResult result; // null until the round is over
     private Instant lastSeenOnline;
     private boolean closed;
 
@@ -59,21 +62,24 @@ public final class Room {
         return new DisconnectResult(true, hostId());
     }
 
-    public synchronized StartResult start(String playerId, Level nextLevel) {
+    public synchronized StartResult start(String playerId, Level nextLevel, GameMode nextMode) {
         if (!playerId.equals(hostId())) return new StartResult.NotHost();
         if (state == RoomState.PLAYING) return new StartResult.AlreadyPlaying();
 
         level = nextLevel;
+        mode = nextMode;
+        result = null;
         foundBy.clear();
         cooldownUntil.clear();
         startedAt = clock.instant();
+        deadline = mode.timeLimit().map(startedAt::plus).orElse(null);
         state = RoomState.PLAYING;
-        return new StartResult.Started(level);
+        return new StartResult.Started(level, mode);
     }
 
     public synchronized ClickOutcome click(String playerId, Point point) {
-        if (state != RoomState.PLAYING) return new ClickOutcome.NotPlaying();
         Instant now = clock.instant();
+        if (!isRunning(now)) return new ClickOutcome.NotPlaying();
 
         Instant until = cooldownUntil.get(playerId);
         if (until != null && now.isBefore(until)) {
@@ -88,11 +94,23 @@ public final class Room {
             if (foundBy.size() < level.objects().size()) {
                 return new ClickOutcome.Found(object, playerId);
             }
-            state = RoomState.FINISHED;
-            return new ClickOutcome.RoundOver(object, playerId, Duration.between(startedAt, now), countByPlayer());
+            return new ClickOutcome.RoundOver(object, playerId, finish(RoundEnd.CLEARED, now));
         }
         cooldownUntil.put(playerId, now.plus(WRONG_CLICK_COOLDOWN));
         return new ClickOutcome.Miss(point, WRONG_CLICK_COOLDOWN);
+    }
+
+    public synchronized GiveUpResult giveUp(String playerId) {
+        if (!playerId.equals(hostId())) return new GiveUpResult.NotHost();
+        Instant now = clock.instant();
+        if (!isRunning(now)) return new GiveUpResult.NotPlaying();
+        return new GiveUpResult.Ended(finish(RoundEnd.GIVEN_UP, now));
+    }
+
+    /** Ends the round if its time has run out. Empty if there was nothing to end, so it's safe to call at any time. */
+    public synchronized Optional<RoundResult> endIfTimeUp() {
+        if (state != RoomState.PLAYING || isRunning(clock.instant())) return Optional.empty();
+        return Optional.of(finish(RoundEnd.TIME_UP, deadline)); // the deadline, not now: we may notice a little late
     }
 
     public synchronized RoomView view() {
@@ -100,7 +118,8 @@ public final class Room {
         for (Player p : players.values()) {
             list.add(new RoomView.PlayerView(p, connections.containsKey(p.id())));
         }
-        return new RoomView(code, state, hostId(), List.copyOf(list), level, Map.copyOf(foundBy));
+        return new RoomView(code, state, hostId(), List.copyOf(list), level, mode, timeLeft(),
+                Map.copyOf(foundBy), result);
     }
 
     public synchronized boolean closeIfAbandoned() {
@@ -120,6 +139,26 @@ public final class Room {
 
     public synchronized boolean isHost(String playerId) {
         return playerId.equals(hostId());
+    }
+
+    /** False from the deadline on, even before {@link #endIfTimeUp} has run: a late click must not count. */
+    private boolean isRunning(Instant now) {
+        return state == RoomState.PLAYING && (deadline == null || now.isBefore(deadline));
+    }
+
+    private RoundResult finish(RoundEnd end, Instant endedAt) {
+        state = RoomState.FINISHED;
+        List<HiddenObject> unfound = level.objects().stream()
+                .filter(object -> !foundBy.containsKey(object.slug()))
+                .toList();
+        result = new RoundResult(end, Duration.between(startedAt, endedAt), countByPlayer(), unfound);
+        return result;
+    }
+
+    private Duration timeLeft() {
+        if (state != RoomState.PLAYING || deadline == null) return null;
+        Duration left = Duration.between(clock.instant(), deadline);
+        return left.isNegative() ? Duration.ZERO : left;
     }
 
     private Map<String, Integer> countByPlayer() {

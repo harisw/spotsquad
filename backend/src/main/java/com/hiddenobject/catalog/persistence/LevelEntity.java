@@ -23,6 +23,7 @@ class LevelEntity {
     private String imageUrl; // maps to image_url via Spring Boot's default naming strategy
     private int width;
     private int height;
+    private int difficulty;
 
     @OneToMany(mappedBy = "level", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("id")
@@ -35,5 +36,6 @@ class LevelEntity {
     public String getImageUrl() { return imageUrl; }
     public int getWidth() { return width; }
     public int getHeight() { return height; }
+    public int getDifficulty() { return difficulty; }
     public List<LevelObjectEntity> getObjects() { return objects; }
 }

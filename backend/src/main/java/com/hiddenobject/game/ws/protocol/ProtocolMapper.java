@@ -2,6 +2,9 @@ package com.hiddenobject.game.ws.protocol;
 
 import com.hiddenobject.game.domain.*;
 
+import org.jspecify.annotations.Nullable;
+
+import java.time.Duration;
 import java.util.List;
 
 public final class ProtocolMapper {
@@ -19,14 +22,28 @@ public final class ProtocolMapper {
                         .map(o -> found(o, view.foundBy().get(o.slug())))
                         .toList();
         return new ServerMessage.Snapshot(view.code(), youId, view.state(), view.hostId(),
-                players, level == null ? null : level(level), found);
+                players, level == null ? null : round(level, view.mode(), view.timeLeft()), found,
+                view.result() == null ? null : result(view.result()));
     }
 
-    public static ServerMessage.LevelDto level(Level level) {
+    public static ServerMessage.RoundDto round(Level level, GameMode mode, @Nullable Duration timeLeft) {
+        return new ServerMessage.RoundDto(level(level), mode, timeLeft == null ? null : timeLeft.toMillis());
+    }
+
+    public static ServerMessage.ResultDto result(RoundResult result) {
+        List<ServerMessage.AnswerDto> unfound = result.unfound().stream()
+                .map(o -> new ServerMessage.AnswerDto(o.slug(), region(o.region())))
+                .toList();
+        return new ServerMessage.ResultDto(result.end(), result.elapsed().toMillis(),
+                result.foundCountByPlayer(), unfound);
+    }
+
+    private static ServerMessage.LevelDto level(Level level) {
         List<ServerMessage.ObjectDto> objects = level.objects().stream()
                 .map(o -> new ServerMessage.ObjectDto(o.slug(), o.name()))
                 .toList();
-        return new ServerMessage.LevelDto(level.imageUrl(), level.width(), level.height(), objects);
+        return new ServerMessage.LevelDto(level.imageUrl(), level.width(), level.height(),
+                level.difficulty().number(), objects);
     }
 
     public static ServerMessage.FoundDto found(HiddenObject object, String playerId) {

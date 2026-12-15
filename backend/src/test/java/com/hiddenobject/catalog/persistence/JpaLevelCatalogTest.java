@@ -1,6 +1,7 @@
 package com.hiddenobject.catalog.persistence;
 
 import com.hiddenobject.TestcontainersConfiguration;
+import com.hiddenobject.game.domain.Difficulty;
 import com.hiddenobject.game.domain.Ellipse;
 import com.hiddenobject.game.domain.HiddenObject;
 import com.hiddenobject.game.domain.Level;
@@ -21,7 +22,7 @@ class JpaLevelCatalogTest {
 
     @Test
     void loadsTheSeededLevelWithEnglishNames() {
-        Level level = catalog.randomLevel("en");
+        Level level = catalog.randomLevel(new Difficulty(2), "en").orElseThrow();
 
         assertThat(level.imageUrl()).isEqualTo("/levels/city.png");
         assertThat(level.width()).isEqualTo(1600);
@@ -33,7 +34,7 @@ class JpaLevelCatalogTest {
 
     @Test
     void readsEachRegionWithItsShape() {
-        Level level = catalog.randomLevel("en");
+        Level level = catalog.randomLevel(new Difficulty(2), "en").orElseThrow();
 
         HiddenObject glasses = level.objects().stream().filter(o -> o.slug().equals("glasses")).findFirst().orElseThrow();
         assertThat(glasses.region()).isInstanceOf(Ellipse.class);
@@ -42,8 +43,13 @@ class JpaLevelCatalogTest {
 
     @Test
     void fallsBackToEnglishWhenALanguageIsMissing() {
-        Level level = catalog.randomLevel("de");
+        Level level = catalog.randomLevel(new Difficulty(2), "de").orElseThrow();
 
         assertThat(level.objects()).extracting(HiddenObject::name).contains("Ladder");
+    }
+
+    @Test
+    void findsNothingForADifficultyWithoutLevels() {
+        assertThat(catalog.randomLevel(new Difficulty(3), "en")).isEmpty();
     }
 }

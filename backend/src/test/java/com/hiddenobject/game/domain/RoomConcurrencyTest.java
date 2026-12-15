@@ -10,7 +10,7 @@ import java.util.concurrent.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class RoomConcurrencyTest {
-    private final Level level = new Level(1, "/levels/test.png", 800, 600, List.of(
+    private final Level level = new Level(1, "/levels/test.png", 800, 600, new Difficulty(2), List.of(
             new HiddenObject("key", "key", new Rect(0.4, 0.4, 0.2, 0.2)),
             new HiddenObject("cup", "cup", new Rect(0.0, 0.0, 0.1, 0.1))));
 
@@ -18,7 +18,7 @@ class RoomConcurrencyTest {
     void simultaneousClicksOnOneObjectGiveExactlyOneCredit() throws Exception {
         Room room = new Room("RACE", Clock.systemUTC());
         for (int i = 0; i < Room.MAX_PLAYERS; i++) room.join(new Player("p" + i, "P" + i));
-        room.start("p0", level);
+        room.start("p0", level, GameMode.COZY);
 
         CyclicBarrier startLine = new CyclicBarrier(Room.MAX_PLAYERS); // release all threads together
         List<Callable<ClickOutcome>> clicks = new ArrayList<>();

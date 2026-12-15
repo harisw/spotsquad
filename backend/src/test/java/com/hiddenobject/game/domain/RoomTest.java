@@ -11,7 +11,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class RoomTest {
     private final MutableClock clock = new MutableClock();
-    private final Level level = new Level(1, "/levels/test.png", 800, 600, List.of(
+    private final Level level = new Level(1, "/levels/test.png", 800, 600, new Difficulty(2), List.of(
             new HiddenObject("car", "car", Region.of(Region.Shape.ELLIPSE, 0.4, 0.4, 0.2, 0.2)),
             new HiddenObject("cup", "cup", new Rect(0.0, 0.0, 0.1, 0.1))));
     private Room room;
@@ -25,13 +25,13 @@ class RoomTest {
 
     @Test
     void onlyTheHostCanStart() {
-        assertThat(room.start("bob", level)).isInstanceOf(StartResult.NotHost.class);
-        assertThat(room.start("ann", level)).isInstanceOf(StartResult.Started.class);
+        assertThat(room.start("bob", level, GameMode.COZY)).isInstanceOf(StartResult.NotHost.class);
+        assertThat(room.start("ann", level, GameMode.COZY)).isInstanceOf(StartResult.Started.class);
     }
 
     @Test
     void wrongClickStartsACooldown() {
-        room.start("ann", level);
+        room.start("ann", level, GameMode.COZY);
         assertThat(room.click("bob", new Point(0.9, 0.9))).isInstanceOf(ClickOutcome.Miss.class);
         assertThat(room.click("bob", new Point(0.5, 0.5))).isInstanceOf(ClickOutcome.CoolingDown.class);
 
@@ -41,22 +41,83 @@ class RoomTest {
 
     @Test
     void ellipseCornersAreOutside() {
-        room.start("ann", level);
+        room.start("ann", level, GameMode.COZY);
         assertThat(room.click("ann", new Point(0.41, 0.41))).isInstanceOf(ClickOutcome.Miss.class);
     }
 
     @Test
     void lastFindEndsTheRound() {
-        room.start("ann", level);
+        room.start("ann", level, GameMode.COZY);
         room.click("ann", new Point(0.5, 0.5));
         clock.advance(Duration.ofSeconds(12));
 
         assertThat(room.click("bob", new Point(0.05, 0.05)))
                 .isInstanceOfSatisfying(ClickOutcome.RoundOver.class, over -> {
-                    assertThat(over.elapsed()).isEqualTo(Duration.ofSeconds(12));
-                    assertThat(over.foundCountByPlayer()).containsEntry("ann", 1).containsEntry("bob", 1);
+                    assertThat(over.result().elapsed()).isEqualTo(Duration.ofSeconds(12));
+                    assertThat(over.result().foundCountByPlayer()).containsEntry("ann", 1).containsEntry("bob", 1);
+                    assertThat(over.result().end()).isEqualTo(RoundEnd.CLEARED);
+                    assertThat(over.result().unfound()).isEmpty();
                 });
         assertThat(room.view().state()).isEqualTo(RoomState.FINISHED);
+    }
+
+    @Test
+    void aCozyRoundNeverRunsOutOfTime() {
+        room.start("ann", level, GameMode.COZY);
+        clock.advance(Duration.ofHours(1));
+
+        assertThat(room.endIfTimeUp()).isEmpty();
+        assertThat(room.view().timeLeft()).isNull();
+        assertThat(room.click("ann", new Point(0.5, 0.5))).isInstanceOf(ClickOutcome.Found.class);
+    }
+
+    @Test
+    void aTimeAttackEndsAfterTwoMinutesAndRevealsTheRest() {
+        room.start("ann", level, GameMode.TIME_ATTACK);
+        room.click("bob", new Point(0.5, 0.5));
+        clock.advance(Duration.ofSeconds(119));
+        assertThat(room.endIfTimeUp()).isEmpty();
+        assertThat(room.view().timeLeft()).isEqualTo(Duration.ofSeconds(1));
+
+        clock.advance(Duration.ofSeconds(2)); // noticed a second late
+        assertThat(room.endIfTimeUp()).hasValueSatisfying(result -> {
+            assertThat(result.end()).isEqualTo(RoundEnd.TIME_UP);
+            assertThat(result.elapsed()).isEqualTo(Duration.ofMinutes(2));
+            assertThat(result.unfound()).extracting(HiddenObject::slug).containsExactly("cup");
+        });
+        assertThat(room.view().state()).isEqualTo(RoomState.FINISHED);
+        assertThat(room.endIfTimeUp()).isEmpty();
+    }
+
+    @Test
+    void aClickAtTheDeadlineIsTooLateEvenBeforeTheRoundIsEnded() {
+        room.start("ann", level, GameMode.TIME_ATTACK);
+        clock.advance(Duration.ofMinutes(2));
+        assertThat(room.click("ann", new Point(0.5, 0.5))).isInstanceOf(ClickOutcome.NotPlaying.class);
+    }
+
+    @Test
+    void onlyTheHostCanGiveUpAndOnlyDuringARound() {
+        assertThat(room.giveUp("ann")).isInstanceOf(GiveUpResult.NotPlaying.class);
+        room.start("ann", level, GameMode.COZY);
+        assertThat(room.giveUp("bob")).isInstanceOf(GiveUpResult.NotHost.class);
+
+        assertThat(room.giveUp("ann")).isInstanceOfSatisfying(GiveUpResult.Ended.class, ended -> {
+            assertThat(ended.result().end()).isEqualTo(RoundEnd.GIVEN_UP);
+            assertThat(ended.result().unfound()).extracting(HiddenObject::slug).containsExactly("car", "cup");
+        });
+        assertThat(room.click("ann", new Point(0.5, 0.5))).isInstanceOf(ClickOutcome.NotPlaying.class);
+    }
+
+    @Test
+    void theNextRoundForgetsTheLastResult() {
+        room.start("ann", level, GameMode.TIME_ATTACK);
+        room.giveUp("ann");
+        assertThat(room.view().result()).isNotNull();
+
+        room.start("ann", level, GameMode.COZY);
+        assertThat(room.view().result()).isNull(); // it holds answers
+        assertThat(room.view().timeLeft()).isNull();
     }
 
     @Test

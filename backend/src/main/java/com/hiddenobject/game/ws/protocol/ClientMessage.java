@@ -2,13 +2,22 @@ package com.hiddenobject.game.ws.protocol;
 
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
+import com.hiddenobject.game.domain.GameMode;
+
+import java.util.Objects;
 
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "type")
 @JsonSubTypes({
         @JsonSubTypes.Type(value = ClientMessage.Start.class, name = "start"),
         @JsonSubTypes.Type(value = ClientMessage.Click.class, name = "click"),
+        @JsonSubTypes.Type(value = ClientMessage.GiveUp.class, name = "give_up"),
 })
 public sealed interface ClientMessage {
-    record Start() implements ClientMessage {}
+    record Start(int difficulty, GameMode mode) implements ClientMessage {
+        public Start {
+            Objects.requireNonNull(mode, "mode"); // Jackson passes null when the field is missing
+        }
+    }
     record Click(double x, double y) implements ClientMessage {}
+    record GiveUp() implements ClientMessage {}
 }
