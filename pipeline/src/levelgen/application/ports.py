@@ -4,6 +4,7 @@ They are Protocols (structural types): an adapter doesn't inherit from them, it 
 have the same methods, like a Go interface.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
@@ -13,34 +14,35 @@ from levelgen.domain.detection import BoxFormat
 
 @dataclass(frozen=True, slots=True)
 class Reply:
-    """One model call's result, plus what we need to trace it later."""
+    """One model call's result, plus what we need to trace it later.
+
+    It says who answered and what they were asked, because only the adapter knows: the model is
+    picked per call, and a detection prompt depends on it.
+    """
 
     data: bytes  # PNG for an image, UTF-8 text for a detection
-    model: str  # the model that answered: a fallback list can change it
+    provider: str
+    model: str
+    prompt: str
     request_id: str | None
     cost_micros: int = 0  # US dollars x 1,000,000; free models cost 0
+    box_format: BoxFormat | None = None  # how to read a detection; None for an image
 
 
 class QuotaExhaustedError(RuntimeError):
-    """The provider keeps refusing for today. Stop the run: every further call would fail too."""
+    """No model will answer for now. Stop the run: every further call would fail too."""
+
+    def __init__(self, message: str, *, retry_after: float | None = None) -> None:
+        super().__init__(message)
+        self.retry_after = retry_after  # seconds, if the provider said so
 
 
 class ImageGenerator(Protocol):
-    @property
-    def provider(self) -> str: ...
-    @property
-    def model(self) -> str: ...
     def generate(self, prompt: str, aspect_ratio: str) -> Reply: ...
 
 
 class Detector(Protocol):
-    @property
-    def provider(self) -> str: ...
-    @property
-    def model(self) -> str: ...
-    @property
-    def box_format(self) -> BoxFormat: ...
-    def detect(self, png: bytes, prompt: str) -> Reply: ...
+    def detect(self, png: bytes, labels: Sequence[str]) -> Reply: ...
 
 
 # A bundle's importable files, in the order a store must write them. manifest.json goes last:

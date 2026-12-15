@@ -1,9 +1,9 @@
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 
 from levelgen.application.ports import QuotaExhaustedError, Reply
 from levelgen.application.runner import RunSettings, level_seed, run_levels
-from levelgen.domain.detection import BoxFormat
 from levelgen.domain.theme import Theme
 from tests.conftest import SMALL, FakeDetector, FakeGenerator, spread_out
 
@@ -15,10 +15,6 @@ def settings(levels: int) -> RunSettings:
         difficulty=2,
         levels=levels,
         seed=1,
-        image_provider="fake",
-        image_model="fake-image",
-        vision_models=("fake-vision",),
-        box_format=BoxFormat.XYXY_1000,
         allow_paid=False,
         git_sha=None,
         started_at=datetime(2026, 12, 14, tzinfo=UTC),
@@ -26,16 +22,16 @@ def settings(levels: int) -> RunSettings:
 
 
 class SeesEverything(FakeDetector):
-    """Finds every requested object, whatever the level: reads the labels off the prompt."""
+    """Finds every requested object, whatever the level."""
 
     def __init__(self, theme: Theme) -> None:
         super().__init__([])
         self._theme = theme
 
-    def detect(self, png: bytes, prompt: str) -> Reply:
-        asked = [o for o in self._theme.objects if f"- {o.label}\n" in prompt]
+    def detect(self, png: bytes, labels: Sequence[str]) -> Reply:
+        asked = [o for o in self._theme.objects if o.label in labels]
         self.replies = [spread_out(asked)]
-        return super().detect(png, prompt)
+        return super().detect(png, labels)
 
 
 def test_builds_every_level_then_resumes_for_free(tmp_path: Path, theme: Theme) -> None:

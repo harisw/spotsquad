@@ -1,12 +1,15 @@
 import json
+from collections.abc import Sequence
+from dataclasses import replace
 from pathlib import Path
 
 from levelgen.application.bundle import LevelInfo, RunInfo
 from levelgen.application.level import MAX_ATTEMPTS, Built, LevelOutcome, Rejected, build_level
 from levelgen.application.ports import Reply
 from levelgen.contract import read_bundle
+from levelgen.domain.detection import BoxFormat
 from levelgen.domain.theme import Theme
-from tests.conftest import SMALL, FakeDetector, FakeGenerator, spread_out
+from tests.conftest import SMALL, FakeDetector, FakeGenerator, seen, spread_out
 
 INFO = LevelInfo(level="market-001", theme="market", difficulty=SMALL.number, seed=42)
 RUN = RunInfo(run_id="test-run", generator="levelgen test", git_sha=None)
@@ -62,10 +65,32 @@ def test_gives_up_after_the_last_attempt(tmp_path: Path, theme: Theme) -> None:
     assert set(outcome.reasons.values()) == {"not found"}
 
 
+def test_each_reply_is_read_in_its_own_models_box_format(tmp_path: Path, theme: Theme) -> None:
+    """The second pass falls back to a model that writes y before x. Both saw the same places."""
+    boxes = spread_out(theme.request(INFO.seed, SMALL))
+    flipped = [(label, [y1, x1, y2, x2]) for label, (x1, y1, x2, y2) in boxes]
+
+    class FallsBack(FakeDetector):
+        def detect(self, png: bytes, labels: Sequence[str]) -> Reply:
+            reply = super().detect(png, labels)
+            if self.calls == 1:
+                return reply
+            return replace(reply, model="other-vision", box_format=BoxFormat.YXYX_1000)
+
+    outcome = build(tmp_path, theme, FakeGenerator(), FallsBack(boxes, flipped))
+
+    assert isinstance(outcome, Built) and outcome.attempts == 1
+    manifest, _ = read_bundle(outcome.bundle)
+    models = [step.model for step in manifest.provenance.steps]
+    assert models == ["fake-image", "fake-vision", "other-vision"]
+    # From the cache too: the format is kept with the reply.
+    assert build(tmp_path, theme, FakeGenerator(), FakeDetector([])) == outcome
+
+
 def test_an_unreadable_reply_counts_as_seeing_nothing(tmp_path: Path, theme: Theme) -> None:
     class Rambling(FakeDetector):
-        def detect(self, png: bytes, prompt: str) -> Reply:
-            return Reply(b"I think I see a broom.", self.model, None)
+        def detect(self, png: bytes, labels: Sequence[str]) -> Reply:
+            return seen("I think I see a broom.")
 
     outcome = build(tmp_path, theme, FakeGenerator(), Rambling([]))
     assert isinstance(outcome, Rejected)

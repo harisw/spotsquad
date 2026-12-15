@@ -17,7 +17,6 @@ from structlog.contextvars import bound_contextvars
 from levelgen.application.bundle import LevelInfo, RunInfo
 from levelgen.application.level import Built, Rejected, build_level
 from levelgen.application.ports import Detector, ImageGenerator, QuotaExhaustedError
-from levelgen.domain.detection import BoxFormat
 from levelgen.domain.difficulty import Difficulty
 from levelgen.domain.theme import Theme
 from levelgen.log import log
@@ -26,17 +25,14 @@ from levelgen.log import log
 class RunSettings(BaseModel):
     """Everything a run was started with, saved as run.json so a resume uses the same values."""
 
-    model_config = ConfigDict(frozen=True, extra="forbid")
+    # ignore: a run.json from before models.yaml also names its models, which no longer matter.
+    model_config = ConfigDict(frozen=True, extra="ignore")
 
     run_id: str
     theme_file: Path
     difficulty: int  # a row of DIFFICULTIES
     levels: int
     seed: int
-    image_provider: str  # which adapter draws: "cloudflare" or "openrouter" (see cli.py)
-    image_model: str
-    vision_models: tuple[str, ...]
-    box_format: BoxFormat
     allow_paid: bool
     git_sha: str | None
     started_at: datetime

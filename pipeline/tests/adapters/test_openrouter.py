@@ -2,14 +2,12 @@ import base64
 import json
 
 import httpx
-import pytest
 
 from levelgen.adapters.http import ApiClient
 from levelgen.adapters.openrouter import (
     BASE_URL,
     OpenRouterImages,
     OpenRouterVision,
-    PaidModelError,
     available_models,
 )
 from levelgen.domain.detection import BoxFormat
@@ -37,31 +35,24 @@ def test_generate_sends_the_prompt_and_decodes_the_image() -> None:
 def test_detect_attaches_the_image_and_reports_who_answered() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content)
-        assert body["models"] == ["acme/eyes:free", "acme/backup:free"]
+        assert body["model"] == "acme/eyes:free"
+        assert "- broom\n" in body["messages"][0]["content"][0]["text"]
         assert body["messages"][0]["content"][1]["image_url"]["url"].startswith("data:image/png")
         return httpx.Response(
             200,
             json={
                 "id": "gen-1",
-                "model": "acme/backup:free",  # the first model was down: OpenRouter fell back
                 "choices": [{"message": {"content": "[]"}}],
             },
         )
 
-    vision = OpenRouterVision(
-        api(httpx.MockTransport(handler)),
-        ("acme/eyes:free", "acme/backup:free"),
-        BoxFormat.XYXY_1000,
+    client = api(httpx.MockTransport(handler))
+    reply = OpenRouterVision(client, "acme/eyes:free", BoxFormat.YXYX_1000).detect(
+        b"PNG", ["broom"]
     )
-    reply = vision.detect(b"PNG", "find things")
-    assert (reply.data, reply.model, reply.request_id) == (b"[]", "acme/backup:free", "gen-1")
-
-
-def test_paid_models_are_refused_unless_allowed() -> None:
-    client = api(httpx.MockTransport(lambda _: httpx.Response(500)))
-    with pytest.raises(PaidModelError):
-        OpenRouterImages(client, "acme/painter")
-    OpenRouterImages(client, "acme/painter", allow_paid=True)  # an explicit opt-in works
+    assert (reply.data, reply.model, reply.request_id) == (b"[]", "acme/eyes:free", "gen-1")
+    assert reply.box_format is BoxFormat.YXYX_1000
+    assert "[y_min, x_min, y_max, x_max]" in reply.prompt  # asked in the format it will be read in
 
 
 def test_available_models_lists_all_image_models_but_only_free_vision_ones() -> None:
