@@ -72,7 +72,8 @@ class AdminPagesTest {
         mvc.perform(get("/admin").with(admin())).andExpect(status().isOk())
                 .andExpect(content().string(containsString("/admin/runs/" + ID)))
                 .andExpect(content().string(containsString("2026-12-19</td>")))
-                .andExpect(content().string(containsString("<option value=\"park\">")));
+                .andExpect(content().string(containsString("<option value=\"park\">")))
+                .andExpect(content().string(containsString("No daily approved for 20"))); // nothing is, in this database
     }
 
     @Test

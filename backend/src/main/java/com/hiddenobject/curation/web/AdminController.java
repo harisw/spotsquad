@@ -3,6 +3,7 @@ package com.hiddenobject.curation.web;
 import com.hiddenobject.curation.CurationProperties;
 import com.hiddenobject.curation.application.ApproveResult;
 import com.hiddenobject.curation.application.CurationService;
+import com.hiddenobject.curation.application.DailyRuns;
 import com.hiddenobject.curation.application.DraftManifest;
 import com.hiddenobject.curation.application.Drafts;
 import com.hiddenobject.curation.application.Pipeline;
@@ -38,14 +39,16 @@ class AdminController {
     private final CurationService curation;
     private final Drafts drafts;
     private final Pipeline pipeline;
+    private final DailyRuns dailies;
     private final RunEvents events;
     private final String traceUrl;
 
-    AdminController(CurationService curation, Drafts drafts, Pipeline pipeline, RunEvents events,
+    AdminController(CurationService curation, Drafts drafts, Pipeline pipeline, DailyRuns dailies, RunEvents events,
                     CurationProperties properties) {
         this.curation = curation;
         this.drafts = drafts;
         this.pipeline = pipeline;
+        this.dailies = dailies;
         this.events = events;
         this.traceUrl = properties.traceUrl();
     }
@@ -54,6 +57,7 @@ class AdminController {
     String runs(Model model) {
         model.addAttribute("runs", curation.runs());
         model.addAttribute("themes", themes());
+        dailies.todayWithoutPuzzle().ifPresent(today -> model.addAttribute("missingDaily", today));
         model.addAttribute("hardest", Difficulty.HARDEST);
         model.addAttribute("seed", ThreadLocalRandom.current().nextInt(1_000_000));
         return "admin/runs";

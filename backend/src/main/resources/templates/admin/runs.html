@@ -5,6 +5,7 @@
 <th:block th:replace="~{admin/layout :: top}"></th:block>
 <main>
     <h1>Runs</h1>
+    <p class="alarm" role="alert" th:if="${missingDaily}" th:text="'No daily approved for ' + ${missingDaily} + '.'"></p>
     <p class="notice" th:if="${themes.isEmpty()}">The pipeline doesn't answer, so no run can start right now.</p>
     <form class="fields" th:unless="${themes.isEmpty()}" th:action="@{/admin/runs}" method="post">
         <label>Theme <select name="theme"><option th:each="theme : ${themes}" th:value="${theme}" th:text="${theme}"></option></select></label>

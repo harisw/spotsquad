@@ -53,6 +53,12 @@ curation:
     password-hash: ${ADMIN_PASSWORD_HASH:}   # bcrypt
     rp-id: localhost         # the domain the passkeys belong to
     origin: http://localhost:8080
+  daily:
+    enabled: false           # true in production: the runs spend the models' quota
+    zone: ${game.daily.zone}
+    lead-days: 3             # how far ahead there should be something to review
+    difficulty: 2
+    levels-per-run: 3        # to pick the best one from
   drafts-bucket: hidden-object-drafts      # Terraform's drafts_bucket output
   bundles-bucket: hidden-object-bundles    # Terraform's bundles_bucket output
   trace-url: ""              # the "Open trace" link, with {traceId} in it

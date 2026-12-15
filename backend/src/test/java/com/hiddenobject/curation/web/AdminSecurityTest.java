@@ -29,6 +29,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -139,7 +140,8 @@ class AdminSecurityTest {
     @Test
     void withoutASecretNobodyIsTheAdmin() {
         var nobody = new AdminSecurityConfig().admin(
-                new CurationProperties(new CurationProperties.Admin("", "", "localhost", "http://localhost:8080"), "", "", ""));
+                new CurationProperties(new CurationProperties.Admin("", "", "localhost", "http://localhost:8080"),
+                        new CurationProperties.Daily(false, ZoneOffset.UTC, 3, 2, 3), "", "", ""));
         assertThatThrownBy(() -> nobody.loadUserByUsername("")).isInstanceOf(UsernameNotFoundException.class);
     }
 
