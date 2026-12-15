@@ -5,6 +5,7 @@ have the same methods, like a Go interface.
 """
 
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Protocol
 
 from levelgen.domain.detection import BoxFormat
@@ -40,3 +41,16 @@ class Detector(Protocol):
     @property
     def box_format(self) -> BoxFormat: ...
     def detect(self, png: bytes, prompt: str) -> Reply: ...
+
+
+# A bundle's importable files, in the order a store must write them. manifest.json goes last:
+# a bundle with a manifest counts as complete, so it must not appear before the other two.
+BUNDLE_FILES = ("scene.png", "answer.json", "manifest.json")
+
+
+class BundleStore(Protocol):
+    """Where approved bundles go for the importer: a local folder, or a private R2 bucket."""
+
+    def publish(self, level: str, folder: Path) -> str:
+        """Store the BUNDLE_FILES from `folder` under `level`. Returns where they went."""
+        ...

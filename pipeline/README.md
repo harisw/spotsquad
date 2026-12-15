@@ -16,15 +16,17 @@ src/levelgen/
 │   ├── detection.py  Detection, BoxFormat, detection_prompt, parse_detections
 │   └── selection.py  select_answers, Pick, Selection
 ├── application/      use cases and the ports they need
-│   ├── ports.py      ImageGenerator, Detector, Reply, QuotaExhaustedError
+│   ├── ports.py      ImageGenerator, Detector, BundleStore, Reply, QuotaExhaustedError
 │   ├── steps.py      StepStore, fingerprint
-│   ├── bundle.py     write_bundle, preview, to_region
+│   ├── bundle.py     write_bundle, preview, to_region, approve
 │   ├── level.py      build_level
 │   └── runner.py     run_levels
 └── adapters/         the outside world
     ├── http.py       ApiClient, Throttle, ProviderError
     ├── cloudflare.py
-    └── openrouter.py
+    ├── openrouter.py
+    ├── local_store.py  LocalBundleStore: a folder
+    └── r2_store.py     R2BundleStore: the private R2 bucket
 tests/                mirrors src: tests/domain/, tests/application/, tests/adapters/
 ```
 
@@ -58,11 +60,17 @@ To skip the flag, run `export UV_ENV_FILE=.env` once per shell (uv ≥ 0.4.30).
 uv run --env-file .env levelgen models                    # free models today: costs no quota
 uv run --env-file .env levelgen run --levels 3            # prints the run id
 uv run --env-file .env levelgen resume <run-id>           # after a quota stop (exit code 1)
-uv run --env-file .env levelgen approve <run-id> market-001
+uv run --env-file .env levelgen approve <run-id> market-001                      # to ./approved
+uv run --env-file .env levelgen approve <run-id> market-001 --bundle-store r2    # to R2
 uv run --env-file .env levelgen --log-json run ...        # JSON log lines, e.g. for jq or Loki
 ```
 
 Review `work/<run-id>/<level>/bundle/preview.png` before approving.
+
+Approved bundles don't go in Git. `--bundle-store r2` uploads `scene.png`, `answer.json` and
+`manifest.json` (last: a bundle with a manifest counts as complete) to the private bucket
+`R2_BUNDLES_BUCKET`, where the Spring importer reads them. The answer key is never public: only the
+importer copies the scene to the public bucket. `preview.png` stays local.
 
 ## Commands
 

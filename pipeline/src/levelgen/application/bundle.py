@@ -2,7 +2,6 @@
 
 import io
 import math
-import shutil
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -10,6 +9,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
+from levelgen.application.ports import BundleStore
 from levelgen.contract import (
     Answer,
     HiddenObject,
@@ -26,7 +26,6 @@ from levelgen.contract import (
 from levelgen.domain.geometry import Box
 from levelgen.domain.selection import Pick
 
-BUNDLE_FILES = ("scene.png", "manifest.json", "answer.json")
 UNITS = 10_000  # regions are stored to 4 decimals, like the hand-measured seed
 
 
@@ -126,13 +125,7 @@ def preview(scene: Image.Image, answer: Answer) -> Image.Image:
     return image
 
 
-def approve(bundle: Path, approved_root: Path) -> Path:
-    """Check the bundle, then copy the three importable files. The preview stays behind."""
+def approve(bundle: Path, store: BundleStore) -> str:
+    """Check the bundle against the contract, then publish it. The preview stays local."""
     manifest, _ = read_bundle(bundle)
-    target = approved_root / manifest.level
-    if target.exists():
-        shutil.rmtree(target)
-    target.mkdir(parents=True)
-    for name in BUNDLE_FILES:
-        shutil.copy2(bundle / name, target / name)
-    return target
+    return store.publish(manifest.level, bundle)

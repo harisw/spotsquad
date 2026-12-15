@@ -8,6 +8,7 @@ authors = [
 ]
 requires-python = ">=3.14"
 dependencies = [
+    "boto3>=1.45.0",
     "httpx>=0.29.0",
     "pillow>=13.0.0",
     "pydantic>=2.14.4",
@@ -37,7 +38,7 @@ name = "contract <- domain <- application <- adapters <- cli"
 type = "layers"
 layers = [
     "levelgen.cli",
-    "levelgen.adapters.cloudflare | levelgen.adapters.openrouter",
+    "levelgen.adapters.cloudflare | levelgen.adapters.openrouter | levelgen.adapters.local_store | levelgen.adapters.r2_store",
     "levelgen.adapters.http",
     "levelgen.application",
     "levelgen.domain",

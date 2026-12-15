@@ -18,14 +18,16 @@ import typer
 
 from levelgen.adapters.cloudflare import FLUX_SCHNELL, CloudflareImages, cloudflare_client
 from levelgen.adapters.http import ApiClient
+from levelgen.adapters.local_store import LocalBundleStore
 from levelgen.adapters.openrouter import (
     OpenRouterImages,
     OpenRouterVision,
     free_models,
     openrouter_client,
 )
+from levelgen.adapters.r2_store import R2BundleStore, r2_client
 from levelgen.application.bundle import approve as approve_bundle
-from levelgen.application.ports import ImageGenerator
+from levelgen.application.ports import BundleStore, ImageGenerator
 from levelgen.application.runner import RunSettings, run_levels
 from levelgen.contract import json_schemas
 from levelgen.domain.detection import BoxFormat
@@ -40,11 +42,20 @@ class ImageProvider(StrEnum):
     OPENROUTER = "openrouter"
 
 
+class BundleStoreKind(StrEnum):
+    LOCAL = "local"
+    R2 = "r2"
+
+
 # Secrets come from the environment (.env); the options exist so --help documents them.
 OpenRouterKey = Annotated[str, typer.Option(envvar="OPENROUTER_API_KEY", show_default=False)]
 CloudflareAccount = Annotated[str, typer.Option(envvar="CLOUDFLARE_ACCOUNT_ID", show_default=False)]
 CloudflareToken = Annotated[str, typer.Option(envvar="CLOUDFLARE_API_TOKEN", show_default=False)]
 Work = Annotated[Path, typer.Option(help="Where runs are kept (git-ignored).")]
+R2AccessKey = Annotated[str, typer.Option(envvar="R2_ACCESS_KEY_ID", show_default=False)]
+R2SecretKey = Annotated[str, typer.Option(envvar="R2_SECRET_ACCESS_KEY", show_default=False)]
+R2BundlesBucket = Annotated[str, typer.Option(envvar="R2_BUNDLES_BUCKET")]
+ApprovedFolder = Annotated[Path, typer.Option(help="The folder, for --bundle-store local.")]
 
 
 @dataclass(frozen=True, slots=True)
@@ -120,11 +131,29 @@ def resume(
 def approve(
     run_id: str,
     level: str,
-    to: Annotated[Path, typer.Option(help="Folder of approved bundles")] = Path("approved"),
+    bundle_store: BundleStoreKind = BundleStoreKind.LOCAL,
+    to: ApprovedFolder = Path("approved"),
+    cloudflare_account: CloudflareAccount = "",
+    r2_access_key_id: R2AccessKey = "",
+    r2_secret_access_key: R2SecretKey = "",
+    r2_bundles_bucket: R2BundlesBucket = "",
     work: Work = Path("work"),
 ) -> None:
-    """Check a reviewed bundle and copy it to the approved folder."""
-    target = approve_bundle(work / run_id / level / "bundle", to)
+    """Check a reviewed bundle and publish it for the importer. The preview stays local."""
+    store: BundleStore
+    match bundle_store:
+        case BundleStoreKind.LOCAL:
+            store = LocalBundleStore(to)
+        case BundleStoreKind.R2:
+            if not (cloudflare_account and r2_access_key_id and r2_secret_access_key):
+                raise typer.BadParameter(
+                    "set CLOUDFLARE_ACCOUNT_ID, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY"
+                )
+            if not r2_bundles_bucket:
+                raise typer.BadParameter("set R2_BUNDLES_BUCKET")
+            client = r2_client(cloudflare_account, r2_access_key_id, r2_secret_access_key)
+            store = R2BundleStore(client, r2_bundles_bucket)
+    target = approve_bundle(work / run_id / level / "bundle", store)
     typer.echo(f"approved {target}")
 
 
