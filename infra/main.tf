@@ -36,5 +36,5 @@ resource "cloudflare_r2_bucket_cors" "scenes" {
   }]
 }
 
-# The R2 read/write token isn't here: Hari creates it in the dashboard (see README.md), so the
+# The R2 read/write token isn't here: it's created by hand in the dashboard (see README.md), so the
 # token Terraform runs with needs no permission to create tokens.

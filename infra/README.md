@@ -8,7 +8,7 @@
 
 Terraform: `>= 1.9`, Cloudflare provider `~> 5.29` (pinned by `.terraform.lock.hcl`).
 
-## Apply it (Hari, once)
+## Apply it (once)
 
 1. **Install Terraform**: `winget install Hashicorp.Terraform`, then open a new Git Bash window.
 2. **Create a token for Terraform itself.** In the dashboard: My Profile > API Tokens > Create
@@ -60,7 +60,7 @@ expected: the provider can switch r2.dev access on and off, but can't delete the
 
 ## State
 
-State is local (`terraform.tfstate`, git-ignored) because only Hari applies this. It holds no R2
+State is local (`terraform.tfstate`, git-ignored) because one person applies this. It holds no R2
 keys (the token is made by hand), but `terraform.tfvars` holds Terraform's own token: keep both
 out of Git, as `.gitignore` does.
 
