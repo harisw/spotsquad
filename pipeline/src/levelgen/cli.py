@@ -1,19 +1,138 @@
-"""The levelgen command line. Thin on purpose: it parses options and calls the modules."""
+"""The levelgen command line. Thin on purpose: it reads options, wires adapters, calls modules.
+
+This is the composition root: the only module that knows which adapters exist.
+"""
 
 import json
+import subprocess
+import uuid
+from contextlib import ExitStack
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from enum import StrEnum
+from importlib.metadata import version
 from pathlib import Path
 from typing import Annotated
 
 import typer
 
+from levelgen.adapters.cloudflare import FLUX_SCHNELL, CloudflareImages, cloudflare_client
+from levelgen.adapters.http import ApiClient
+from levelgen.adapters.openrouter import (
+    OpenRouterImages,
+    OpenRouterVision,
+    free_models,
+    openrouter_client,
+)
+from levelgen.application.bundle import approve as approve_bundle
+from levelgen.application.ports import ImageGenerator
+from levelgen.application.runner import RunSettings, run_levels
 from levelgen.contract import json_schemas
+from levelgen.domain.detection import BoxFormat
+from levelgen.domain.theme import load_theme
+from levelgen.log import configure_logging
 
 app = typer.Typer(no_args_is_help=True, help="Generate hidden-object level bundles.")
 
 
+class ImageProvider(StrEnum):
+    CLOUDFLARE = "cloudflare"
+    OPENROUTER = "openrouter"
+
+
+# Secrets come from the environment (.env); the options exist so --help documents them.
+OpenRouterKey = Annotated[str, typer.Option(envvar="OPENROUTER_API_KEY", show_default=False)]
+CloudflareAccount = Annotated[str, typer.Option(envvar="CLOUDFLARE_ACCOUNT_ID", show_default=False)]
+CloudflareToken = Annotated[str, typer.Option(envvar="CLOUDFLARE_API_TOKEN", show_default=False)]
+Work = Annotated[Path, typer.Option(help="Where runs are kept (git-ignored).")]
+
+
+@dataclass(frozen=True, slots=True)
+class Keys:
+    openrouter: str
+    cloudflare_account: str
+    cloudflare_token: str
+
+
 @app.callback()
-def _main() -> None:
-    """With a callback, Typer keeps subcommands even while there's only one."""
+def _setup(
+    log_json: Annotated[
+        bool | None,
+        typer.Option("--log-json/--log-text", help="Default: JSON unless a person is watching."),
+    ] = None,
+) -> None:
+    configure_logging(json=log_json)
+
+
+@app.command()
+def run(
+    openrouter_key: OpenRouterKey,
+    vision_model: Annotated[list[str], typer.Option(envvar="LEVELGEN_VISION_MODELS")],
+    box_format: Annotated[BoxFormat, typer.Option(envvar="LEVELGEN_BOX_FORMAT")],
+    image_provider: Annotated[
+        ImageProvider, typer.Option(envvar="LEVELGEN_IMAGE_PROVIDER")
+    ] = ImageProvider.CLOUDFLARE,
+    image_model: Annotated[str | None, typer.Option(envvar="LEVELGEN_IMAGE_MODEL")] = None,
+    cloudflare_account: CloudflareAccount = "",
+    cloudflare_token: CloudflareToken = "",
+    theme: Path = Path("themes/market.yaml"),
+    levels: int = 3,
+    seed: int = 1,
+    allow_paid: bool = False,
+    work: Work = Path("work"),
+) -> None:
+    """Start a new run. Repeat --vision-model to give fallbacks, best first."""
+    if image_model is None:
+        if image_provider is not ImageProvider.CLOUDFLARE:
+            raise typer.BadParameter("set --image-model for OpenRouter")
+        image_model = FLUX_SCHNELL
+    settings = RunSettings(
+        run_id=str(uuid.uuid7()),
+        theme_file=theme,
+        levels=levels,
+        seed=seed,
+        image_provider=image_provider.value,
+        image_model=image_model,
+        vision_models=tuple(vision_model),
+        box_format=box_format,
+        allow_paid=allow_paid,
+        git_sha=_git_sha(),
+        started_at=datetime.now(UTC),
+    )
+    _execute(settings, Keys(openrouter_key, cloudflare_account, cloudflare_token), work)
+
+
+@app.command()
+def resume(
+    run_id: str,
+    openrouter_key: OpenRouterKey,
+    cloudflare_account: CloudflareAccount = "",
+    cloudflare_token: CloudflareToken = "",
+    work: Work = Path("work"),
+) -> None:
+    """Finish a run with its saved settings. Built levels and finished steps are skipped."""
+    settings_file = work / run_id / "run.json"
+    settings = RunSettings.model_validate_json(settings_file.read_text(encoding="utf-8"))
+    _execute(settings, Keys(openrouter_key, cloudflare_account, cloudflare_token), work)
+
+
+@app.command()
+def approve(
+    run_id: str,
+    level: str,
+    to: Annotated[Path, typer.Option(help="Folder of approved bundles")] = Path("approved"),
+    work: Work = Path("work"),
+) -> None:
+    """Check a reviewed bundle and copy it to the approved folder."""
+    target = approve_bundle(work / run_id / level / "bundle", to)
+    typer.echo(f"approved {target}")
+
+
+@app.command()
+def models(openrouter_key: OpenRouterKey) -> None:
+    """List OpenRouter's free image and vision models right now."""
+    with openrouter_client(openrouter_key) as api:
+        typer.echo(json.dumps(free_models(api), indent=2))
 
 
 @app.command()
@@ -25,3 +144,58 @@ def schemas(out: Annotated[Path, typer.Argument(file_okay=False)]) -> None:
             json.dumps(schema, indent=2, sort_keys=True) + "\n", encoding="utf-8"
         )
     typer.echo(f"wrote {out}")
+
+
+def _execute(settings: RunSettings, keys: Keys, work: Path) -> None:
+    # An ExitStack closes every client opened inside it, however many and whatever goes wrong.
+    with ExitStack() as clients:
+        openrouter = clients.enter_context(openrouter_client(keys.openrouter))
+        detector = OpenRouterVision(
+            openrouter, settings.vision_models, settings.box_format, allow_paid=settings.allow_paid
+        )
+        report = run_levels(
+            settings,
+            load_theme(settings.theme_file),
+            _generator(settings, keys, clients, openrouter),
+            detector,
+            work / settings.run_id,
+            generator_name=f"levelgen {version('levelgen')}",
+        )
+    typer.echo(f"run {settings.run_id}")
+    typer.echo(
+        f"  built {len(report.built)}, skipped {len(report.skipped)}, "
+        f"rejected {len(report.rejected)}, failed {len(report.failed)}"
+    )
+    if report.stopped_early:
+        typer.echo("  stopped: free quota used up for today. Resume tomorrow with:")
+        typer.echo(f"  uv run --env-file .env levelgen resume {settings.run_id}")
+        # Exit codes are an API: a script or CI job can tell "done" from "come back tomorrow".
+        raise typer.Exit(1)
+
+
+def _generator(
+    settings: RunSettings, keys: Keys, clients: ExitStack, openrouter: ApiClient
+) -> ImageGenerator:
+    match ImageProvider(settings.image_provider):
+        case ImageProvider.CLOUDFLARE:
+            if not (keys.cloudflare_account and keys.cloudflare_token):
+                raise typer.BadParameter("set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN")
+            api = clients.enter_context(
+                cloudflare_client(keys.cloudflare_account, keys.cloudflare_token)
+            )
+            return CloudflareImages(api, settings.image_model)
+        case ImageProvider.OPENROUTER:
+            # The same client as the detector: one account, so one throttle for both.
+            return OpenRouterImages(
+                openrouter, settings.image_model, allow_paid=settings.allow_paid
+            )
+
+
+def _git_sha() -> str | None:
+    try:
+        result = subprocess.run(
+            ["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True
+        )
+    except OSError, subprocess.CalledProcessError:
+        return None  # not a checkout, or no git: the run still works, it just can't say which code
+    return result.stdout.strip()

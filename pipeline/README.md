@@ -52,6 +52,18 @@ uv run --env-file .env levelgen models
 
 To skip the flag, run `export UV_ENV_FILE=.env` once per shell (uv ≥ 0.4.30).
 
+## Making levels
+
+```bash
+uv run --env-file .env levelgen models                    # free models today: costs no quota
+uv run --env-file .env levelgen run --levels 3            # prints the run id
+uv run --env-file .env levelgen resume <run-id>           # after a quota stop (exit code 1)
+uv run --env-file .env levelgen approve <run-id> market-001
+uv run --env-file .env levelgen --log-json run ...        # JSON log lines, e.g. for jq or Loki
+```
+
+Review `work/<run-id>/<level>/bundle/preview.png` before approving.
+
 ## Commands
 
 ```bash
