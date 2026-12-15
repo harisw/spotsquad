@@ -37,6 +37,10 @@ class QuotaExhaustedError(RuntimeError):
         self.retry_after = retry_after  # seconds, if the provider said so
 
 
+class RunStoppedError(RuntimeError):
+    """Someone asked the run to stop. It can continue later, like one that ran out of quota."""
+
+
 class ImageGenerator(Protocol):
     def generate(self, prompt: str, aspect_ratio: str) -> Reply: ...
 
@@ -55,4 +59,15 @@ class BundleStore(Protocol):
 
     def publish(self, level: str, folder: Path) -> str:
         """Store the BUNDLE_FILES from `folder` under `level`. Returns where they went."""
+        ...
+
+
+class DraftStore(Protocol):
+    """Where the service keeps its runs, and their levels until someone has reviewed them."""
+
+    def load_run(self, run_id: str) -> str | None: ...
+    def save_run(self, run_id: str, json: str) -> None: ...
+
+    def save_level(self, run_id: str, level: str, folder: Path) -> None:
+        """Store the bundle in `folder` and its preview. Here too, the manifest goes last."""
         ...

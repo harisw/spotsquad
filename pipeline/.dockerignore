@@ -4,6 +4,8 @@
 !uv.lock
 !README.md
 !src
+src/levelgen/pb
+!scripts
 !themes
 !models.yaml
 **/__pycache__

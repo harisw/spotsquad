@@ -26,6 +26,7 @@ jobs:
       base: ${{ steps.base.outputs.sha }}
       modules: ${{ steps.modules.outputs.modules }}
       unchanged_modules: ${{ steps.modules.outputs.unchanged_modules }}
+      contracts: ${{ steps.modules.outputs.contracts }}
       manifests: ${{ steps.modules.outputs.manifests }}
     steps:
       - uses: actions/checkout@v7
@@ -50,6 +51,30 @@ jobs:
         env:
           BASE: ${{ steps.base.outputs.sha }}
         run: .github/changed-modules.sh "$BASE" | tee -a "$GITHUB_OUTPUT"
+
+  contracts:
+    needs: changes
+    if: needs.changes.outputs.contracts == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # to compare with the contract before this change
+      - uses: bufbuild/buf-action@37ac33d8960807670a6e9719080e885197b09cc6 # v1.7.0
+        with:
+          version: 1.76.0
+          setup_only: true
+      - run: buf lint contracts
+      - name: Fail on a change that breaks the other side
+        env:
+          BASE: ${{ needs.changes.outputs.base }}
+        run: |
+          if git cat-file -e "$BASE:contracts/buf.yaml"; then
+            buf breaking contracts --against ".git#ref=$BASE,subdir=contracts"
+          else
+            echo "The contract is new: there is nothing to break yet."
+          fi
 
   backend:
     needs: changes
@@ -112,6 +137,7 @@ jobs:
         with:
           python-version: "3.14"
       - run: uv sync --locked
+      - run: uv run scripts/generate_proto.py
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run ty check
@@ -135,7 +161,7 @@ jobs:
           exit-code: "1"
 
   images:
-    needs: [changes, backend, frontend, pipeline]
+    needs: [changes, contracts, backend, frontend, pipeline]
     # By default a skipped job would skip this one too. Here it only means that the module didn't change.
     if: >-
       !cancelled()
@@ -159,6 +185,8 @@ jobs:
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ${{ matrix.module }}
+          build-contexts: contracts=contracts
+          build-args: GIT_SHA=${{ github.sha }}
           load: true # into the local Docker, so the image that's pushed is the one that was scanned
           pull: true
           no-cache-filters: runtime # it installs security fixes, and a cached layer would miss new ones

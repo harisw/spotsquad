@@ -1,0 +1,95 @@
+# The level pipeline as a gRPC service. Its keys are in the "pipeline" Secret, created by hand (see ../README.md).
+apiVersion: v1
+kind: Service
+metadata:
+  name: pipeline
+spec:
+  selector:
+    app: pipeline
+  ports:
+    - port: 9090
+---
+# The service has no login and spends the models' quota, so only the backend may call it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: pipeline
+spec:
+  podSelector:
+    matchLabels:
+      app: pipeline
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: backend
+      ports:
+        - port: 9090
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pipeline
+spec:
+  # One pod, and never two during a deploy: it allows one run at a time, and it only knows its own.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: pipeline
+  template:
+    metadata:
+      labels:
+        app: pipeline
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001 # so it can write to the work volume
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: pipeline
+          image: ghcr.io/harisw/spotsquad-pipeline
+          command: [levelgen-server]
+          env:
+            - name: OTEL_SERVICE_NAME
+              value: pipeline
+          envFrom:
+            - secretRef:
+                name: pipeline
+          ports:
+            - containerPort: 9090
+          readinessProbe:
+            grpc:
+              port: 9090
+            periodSeconds: 5
+          livenessProbe:
+            grpc:
+              port: 9090
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: work
+              mountPath: /app/work
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: work # scratch space: finished levels go to the drafts bucket
+          emptyDir:
+            sizeLimit: 1Gi
+        - name: tmp
+          emptyDir: {}

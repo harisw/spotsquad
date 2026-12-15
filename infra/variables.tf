@@ -15,6 +15,12 @@ variable "bundles_bucket_name" {
   default     = "hidden-object-bundles"
 }
 
+variable "drafts_bucket_name" {
+  description = "Private bucket: levels waiting for review, answer keys included. Never public."
+  type        = string
+  default     = "hidden-object-drafts"
+}
+
 variable "scenes_bucket_name" {
   description = "Public bucket: scene pictures only, written by the Spring importer."
   type        = string

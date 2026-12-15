@@ -14,6 +14,7 @@ from levelgen.application.ports import Reply
 from levelgen.contract import Step
 from levelgen.domain.detection import BoxFormat
 from levelgen.log import log
+from levelgen.tracing import tracer
 
 
 class StepRecord(Step):
@@ -60,7 +61,8 @@ class StepStore:
                 return data_path.read_bytes(), record
 
         started = time.perf_counter()
-        reply = call()
+        with tracer.start_as_current_span(f"step {name}"):
+            reply = call()
         duration_ms = round((time.perf_counter() - started) * 1000)
         record = StepRecord(
             name=name,

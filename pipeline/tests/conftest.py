@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 import pytest
+import structlog
 from PIL import Image
 
 from levelgen.application.ports import Reply
@@ -15,6 +16,12 @@ PIPELINE = Path(__file__).resolve().parents[1]
 CONTRACTS = PIPELINE.parent / "contracts" / "level-bundle" / "v1"
 # Asks for 6 objects and keeps 4, so tests stay small and don't depend on the real table.
 SMALL = Difficulty(number=2, to_find=4, candidates=6, scale=1.0)
+
+
+@pytest.fixture(autouse=True)
+def _fresh_logging() -> None:
+    """The command line points the log at the stream it was given, which a test soon closes."""
+    structlog.reset_defaults()
 
 
 @pytest.fixture

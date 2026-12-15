@@ -9,8 +9,15 @@ authors = [
 requires-python = ">=3.14"
 dependencies = [
     "boto3>=1.45.0",
+    "grpcio>=1.86.1",
+    "grpcio-health-checking>=1.86.1",
     "httpx>=0.29.0",
+    "opentelemetry-exporter-otlp-proto-http>=1.46.1",
+    "opentelemetry-instrumentation-grpc>=0.67b1",
+    "opentelemetry-instrumentation-httpx>=0.67b1",
+    "opentelemetry-sdk>=1.46.1",
     "pillow>=13.0.0",
+    "protobuf>=7.37.0",
     "pydantic>=2.14.4",
     "pyyaml>=6.0.4",
     "structlog>=26.1.0",
@@ -19,6 +26,7 @@ dependencies = [
 
 [project.scripts]
 levelgen = "levelgen.cli:app"
+levelgen-server = "levelgen.grpc_server:main"
 
 [tool.ruff]
 line-length = 100
@@ -32,12 +40,12 @@ select = ["E", "W", "F", "I", "B", "UP", "SIM", "RUF", "PTH", "N"]
 root_package = "levelgen"
 
 # The dependency rule, highest layer first: a layer may import any layer below it, never above.
-# Same rule the backend's ArchitectureTest enforces with ArchUnit. log.py is in no layer: anyone may use it.
+# Same rule the backend's ArchitectureTest enforces with ArchUnit. log.py and tracing.py are in no layer: anyone may use them.
 [[tool.importlinter.contracts]]
-name = "contract <- domain <- application <- adapters <- gateway <- cli"
+name = "contract <- domain <- application <- adapters <- gateway <- cli, grpc_server"
 type = "layers"
 layers = [
-    "levelgen.cli",
+    "levelgen.cli | levelgen.grpc_server",
     "levelgen.gateway",
     "levelgen.adapters.cloudflare | levelgen.adapters.openrouter | levelgen.adapters.fallback | levelgen.adapters.local_store | levelgen.adapters.r2_store",
     "levelgen.adapters.http",
@@ -50,7 +58,7 @@ layers = [
 name = "the bundle contract imports nothing of ours"
 type = "forbidden"
 source_modules = ["levelgen.contract"]
-forbidden_modules = ["levelgen.log"]
+forbidden_modules = ["levelgen.log", "levelgen.tracing", "levelgen.pb"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -62,9 +70,12 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
+    "grpcio-tools>=1.86.1",
     "import-linter>=2.17",
     "pytest>=9.2.0",
     "ruff>=0.17.7",
     "ty>=1.4.0",
+    "types-grpcio>=1.85.0.20261122",
+    "types-protobuf>=7.35.1.20261122",
     "types-pyyaml>=6.0.12.20261206",
 ]

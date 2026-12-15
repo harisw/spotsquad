@@ -15,11 +15,17 @@ from pydantic import BaseModel, ConfigDict
 from structlog.contextvars import bound_contextvars
 
 from levelgen.application.bundle import LevelInfo, RunInfo
-from levelgen.application.level import Built, Rejected, build_level
-from levelgen.application.ports import Detector, ImageGenerator, QuotaExhaustedError
+from levelgen.application.level import Built, LevelOutcome, Rejected, build_level
+from levelgen.application.ports import (
+    Detector,
+    ImageGenerator,
+    QuotaExhaustedError,
+    RunStoppedError,
+)
 from levelgen.domain.difficulty import Difficulty
 from levelgen.domain.theme import Theme
 from levelgen.log import log
+from levelgen.tracing import tracer
 
 
 class RunSettings(BaseModel):
@@ -47,9 +53,46 @@ class RunReport:
     stopped_early: bool = False
 
 
+@dataclass(frozen=True, slots=True)
+class Failed:
+    """The level broke on an error nobody expected. The log has its traceback."""
+
+    error: str
+
+
 def level_seed(run_seed: int, index: int) -> int:
     """A stable seed per level: level 3 gets the same objects whether or not 1 and 2 ran."""
     return int.from_bytes(hashlib.sha256(f"{run_seed}:{index}".encode()).digest()[:8])
+
+
+def run_level(
+    info: LevelInfo,
+    folder: Path,
+    theme: Theme,
+    difficulty: Difficulty,
+    generator: ImageGenerator,
+    detector: Detector,
+    run: RunInfo,
+) -> LevelOutcome | Failed:
+    """Build one level. Only what stops the whole run is raised."""
+    with (
+        bound_contextvars(level_slug=info.level),
+        tracer.start_as_current_span(f"level {info.level}"),
+    ):
+        try:
+            outcome = build_level(info, folder, theme, difficulty, generator, detector, run)
+        except QuotaExhaustedError, RunStoppedError:
+            raise
+        except Exception as error:
+            # One broken level must not cost the others: log it with its traceback.
+            log.exception("level.failed")
+            return Failed(f"{type(error).__name__}: {error}")
+        match outcome:
+            case Built(attempts=attempts):
+                log.info("level.built", attempts=attempts)
+            case Rejected(reasons=reasons):
+                log.warning("level.rejected", reasons=reasons)
+        return outcome
 
 
 def run_levels(
@@ -78,25 +121,17 @@ def run_levels(
             if (level_folder / "bundle" / "manifest.json").exists():
                 report.skipped.append(info.level)
                 continue
-            with bound_contextvars(level_slug=info.level):
-                try:
-                    outcome = build_level(
-                        info, level_folder, theme, difficulty, generator, detector, run
-                    )
-                except QuotaExhaustedError:
-                    log.error("run.quota_exhausted", built=len(report.built))
-                    report.stopped_early = True
-                    break
-                except Exception:
-                    # One broken level must not cost the others: log it with its traceback.
-                    log.exception("level.failed")
+            try:
+                outcome = run_level(info, level_folder, theme, difficulty, generator, detector, run)
+            except QuotaExhaustedError:
+                log.error("run.quota_exhausted", built=len(report.built))
+                report.stopped_early = True
+                break
+            match outcome:
+                case Built():
+                    report.built.append(info.level)
+                case Rejected(reasons=reasons):
+                    report.rejected[info.level] = reasons
+                case Failed():
                     report.failed.append(info.level)
-                    continue
-                match outcome:
-                    case Built(attempts=attempts):
-                        log.info("level.built", attempts=attempts)
-                        report.built.append(info.level)
-                    case Rejected(reasons=reasons):
-                        log.warning("level.rejected", reasons=reasons)
-                        report.rejected[info.level] = reasons
     return report

@@ -3,6 +3,7 @@
 | What runs | How |
 | --- | --- |
 | `frontend`, `backend` | One Deployment each, from the images CI pushes to GHCR. |
+| `pipeline` | The level generator as a gRPC service, for the backend only (a NetworkPolicy sees to it). |
 | `postgres` | A StatefulSet with a 5 GB volume on the server's disk. |
 | Ingress | k3s's Traefik. `/api` and `/ws` go to the backend, everything else to the frontend. |
 | `import-levels` | A Job started by hand: copies approved levels from R2 into Postgres. |
@@ -77,10 +78,21 @@ You need a domain, a server with at least 4 GB of RAM, `kubectl` (1.27 or newer)
      --from-literal=R2_ACCESS_KEY_ID="$R2_ACCESS_KEY_ID" \
      --from-literal=R2_SECRET_ACCESS_KEY="$R2_SECRET_ACCESS_KEY"
    ```
-   For traces, add the two values from [Traces in Grafana Cloud](#traces-in-grafana-cloud). Everything works without them.
+   The pipeline has its own keys ([what they are](../pipeline/.env.example)):
+   ```bash
+   read -rsp "OpenRouter API key: " OPENROUTER_API_KEY; echo
+   read -rsp "Cloudflare Workers AI token: " CLOUDFLARE_API_TOKEN; echo
+   kubectl -n spotsquad create secret generic pipeline \
+     --from-literal=OPENROUTER_API_KEY="$OPENROUTER_API_KEY" \
+     --from-literal=CLOUDFLARE_API_TOKEN="$CLOUDFLARE_API_TOKEN" \
+     --from-literal=CLOUDFLARE_ACCOUNT_ID="$CLOUDFLARE_ACCOUNT_ID" \
+     --from-literal=R2_ACCESS_KEY_ID="$R2_ACCESS_KEY_ID" \
+     --from-literal=R2_SECRET_ACCESS_KEY="$R2_SECRET_ACCESS_KEY"
+   ```
+   For traces, add the values from [Traces in Grafana Cloud](#traces-in-grafana-cloud). Everything works without them.
    Postgres reads its password only when its volume is empty. Changing the secret later doesn't change it.
 7. **Make the images public**, so the cluster can pull them. GHCR packages start out private. For
-   `spotsquad-backend` and `spotsquad-frontend`: GitHub > your profile > Packages > the package > Package
+   `spotsquad-backend`, `spotsquad-frontend` and `spotsquad-pipeline`: GitHub > your profile > Packages > the package > Package
    settings > Change visibility.
 8. **Deploy**: follow [Deploy a version](#deploy-a-version). The first time, the backend restarts once or twice
    until Postgres is up. Then wait for the certificate, which takes a minute or two:
@@ -129,12 +141,12 @@ If `logs` says the container is still being created, run it again.
 
 ## Traces in Grafana Cloud
 
-The backend sends its traces to [Grafana Cloud](https://grafana.com/products/cloud/) (the free plan is enough): 10% of
+The backend and the pipeline send their traces to [Grafana Cloud](https://grafana.com/products/cloud/) (the free plan is enough): 10% of
 what players do, and every curation run. Without these values it sends nothing.
 
 1. Create a free stack. On its page in the Grafana Cloud portal, open **OpenTelemetry > Configure** and generate a
    token. Note the **endpoint** (`https://otlp-gateway-<zone>.grafana.net/otlp`), the **instance ID** and the **token**.
-2. Add them to the `backend` Secret and restart the backend (this ends live games):
+2. Add them to both Secrets and restart both (this ends live games):
    ```bash
    read -rp  "OTLP endpoint (ends in /otlp): " OTLP_ENDPOINT
    read -rp  "Instance ID: " OTLP_INSTANCE
@@ -146,10 +158,33 @@ what players do, and every curation run. Without these values it sends nothing.
      "MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_HEADERS_AUTHORIZATION": "$OTLP_AUTH"
    }}
    EOF
-   kubectl -n spotsquad rollout restart deployment/backend
+   kubectl -n spotsquad patch secret pipeline --type=merge --patch-file=/dev/stdin <<EOF
+   {"stringData": {
+     "OTEL_EXPORTER_OTLP_ENDPOINT": "$OTLP_ENDPOINT",
+     "OTEL_EXPORTER_OTLP_HEADERS": "Authorization=${OTLP_AUTH/ /%20}"
+   }}
+   EOF
+   kubectl -n spotsquad rollout restart deployment/backend deployment/pipeline
    ```
 3. Play a round, then look in Grafana under **Explore > Tempo** for the service `backend`. With 10% sampling it can
    take a few clicks.
+
+## Call the pipeline by hand
+
+Only pods labelled `app: backend` get through. The contract isn't served, so `grpcurl` needs the file. This starts a
+pod with that label, lists the themes and removes the pod:
+
+```bash
+kubectl -n spotsquad run grpcurl --labels=app=backend --image=fullstorydev/grpcurl:v1.9.3-alpine --command -- sleep 600
+kubectl -n spotsquad wait --for=condition=Ready pod/grpcurl
+MSYS_NO_PATHCONV=1 kubectl -n spotsquad exec -i grpcurl -- sh -c 'cat > /tmp/pipeline.proto' < contracts/pipeline/v1/pipeline.proto
+MSYS_NO_PATHCONV=1 kubectl -n spotsquad exec grpcurl -- grpcurl -plaintext -import-path /tmp -proto pipeline.proto \
+  pipeline:9090 pipeline.v1.LevelPipelineService/ListThemes
+kubectl -n spotsquad delete pod grpcurl
+```
+
+That pod also matches the `backend` Service, which sends it some of the players' requests while it lives: do this when
+nobody plays. Without the label, the same call has to time out. If it doesn't, the network policy isn't enforced.
 
 ## Smoke test
 

@@ -11,6 +11,7 @@ from typing import Protocol
 from levelgen.adapters.http import ProviderDownError
 from levelgen.application.ports import Detector, ImageGenerator, QuotaExhaustedError, Reply
 from levelgen.log import log
+from levelgen.tracing import tracer
 
 DEFAULT_COOLDOWN = timedelta(hours=1)  # when the provider doesn't say how long to wait
 
@@ -48,7 +49,15 @@ class _Fallback[M: _Model]:
             if until is not None and self._now() < until:
                 continue
             try:
-                return ask(model)
+                # One span per model asked, so a trace shows the ones that had to be passed over.
+                with tracer.start_as_current_span(
+                    f"ask {model.model}",
+                    attributes={
+                        "gen_ai.provider.name": model.provider,
+                        "gen_ai.request.model": model.model,
+                    },
+                ):
+                    return ask(model)
             except (QuotaExhaustedError, ProviderDownError) as error:
                 wait = self._cooldown
                 if isinstance(error, QuotaExhaustedError) and error.retry_after is not None:

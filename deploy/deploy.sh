@@ -99,7 +99,7 @@ confirm_changes() {
 roll_out() {
   applied=true # even a half-finished apply may have changed the cluster
   kubectl apply -k deploy/k8s
-  for module in backend frontend; do
+  for module in backend frontend pipeline; do
     kubectl -n spotsquad rollout status "deployment/$module" --timeout=300s ||
       fail "$module didn't come up. See 'When something is wrong' in deploy/README.md.
 To go back: git restore deploy/k8s, then deploy/deploy.sh <commit of the last 'deploy' in git log>"
@@ -119,6 +119,7 @@ require_green_ci "$sha"
 open_tunnel
 set_tag_if_changed backend "$sha"
 set_tag_if_changed frontend "$sha"
+set_tag_if_changed pipeline "$sha"
 confirm_changes
 roll_out
 record "$sha"
