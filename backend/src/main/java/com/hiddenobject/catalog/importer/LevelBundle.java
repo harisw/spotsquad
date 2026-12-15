@@ -1,6 +1,7 @@
 package com.hiddenobject.catalog.importer;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Map;
@@ -10,7 +11,14 @@ final class LevelBundle {
     private LevelBundle() {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record Manifest(int schemaVersion, String level, SceneImage image, List<HiddenObject> objects) {}
+    record Manifest(int schemaVersion, String level, @Nullable Integer difficulty, SceneImage image,
+                    List<HiddenObject> objects) {
+        private static final int DEFAULT_DIFFICULTY = 2; // the contract's default, for bundles older than the field
+
+        Manifest {
+            if (difficulty == null) difficulty = DEFAULT_DIFFICULTY;
+        }
+    }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     record SceneImage(int width, int height, String sha256) {}

@@ -1,5 +1,6 @@
 package com.hiddenobject.catalog.importer;
 
+import com.hiddenobject.game.domain.Difficulty;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -74,11 +75,12 @@ class LevelImporter {
 
     private long upsertLevel(Manifest manifest, String manifestJson, String imageUrl) {
         return jdbc.sql("""
-                        insert into levels (slug, image_url, width, height, image_sha256, manifest)
-                        values (:slug, :url, :width, :height, :sha, cast(:manifest as jsonb))
+                        insert into levels (slug, image_url, width, height, difficulty, image_sha256, manifest)
+                        values (:slug, :url, :width, :height, :difficulty, :sha, cast(:manifest as jsonb))
                         on conflict (slug) do update
                             set image_url = excluded.image_url, width = excluded.width,
-                                height = excluded.height, image_sha256 = excluded.image_sha256,
+                                height = excluded.height, difficulty = excluded.difficulty,
+                                image_sha256 = excluded.image_sha256,
                                 manifest = excluded.manifest
                         returning id
                         """)
@@ -86,6 +88,7 @@ class LevelImporter {
                 .param("url", imageUrl)
                 .param("width", manifest.image().width())
                 .param("height", manifest.image().height())
+                .param("difficulty", manifest.difficulty())
                 .param("sha", manifest.image().sha256())
                 .param("manifest", manifestJson)
                 .query(Long.class).single();
@@ -114,6 +117,8 @@ class LevelImporter {
     private static void check(Manifest manifest, Answer answer, byte[] scene) throws IOException {
         require(manifest.schemaVersion() == 1 && answer.schemaVersion() == 1, "schema version must be 1");
         require(manifest.level().equals(answer.level()), "manifest and answer describe different levels");
+        require(manifest.difficulty() >= 1 && manifest.difficulty() <= Difficulty.HARDEST,
+                "difficulty must be between 1 and " + Difficulty.HARDEST);
         Set<String> listed = manifest.objects().stream().map(HiddenObject::slug).collect(Collectors.toSet());
         Set<String> placed = answer.placements().stream().map(Placement::slug).collect(Collectors.toSet());
         require(listed.equals(placed) && placed.size() == answer.placements().size(),
