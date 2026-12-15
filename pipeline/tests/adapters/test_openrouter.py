@@ -10,7 +10,7 @@ from levelgen.adapters.openrouter import (
     OpenRouterImages,
     OpenRouterVision,
     PaidModelError,
-    free_models,
+    available_models,
 )
 from levelgen.domain.detection import BoxFormat
 
@@ -64,7 +64,7 @@ def test_paid_models_are_refused_unless_allowed() -> None:
     OpenRouterImages(client, "acme/painter", allow_paid=True)  # an explicit opt-in works
 
 
-def test_free_models_lists_only_free_ones_that_fit() -> None:
+def test_available_models_lists_all_image_models_but_only_free_vision_ones() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path.endswith("/images/models"):
             return httpx.Response(200, json={"data": [{"id": "a/paint:free"}, {"id": "a/paid"}]})
@@ -72,9 +72,10 @@ def test_free_models_lists_only_free_ones_that_fit() -> None:
         blind = {"input_modalities": ["text"], "output_modalities": ["text"]}
         data = [
             {"id": "a/eyes:free", "architecture": seeing},
+            {"id": "a/paid-eyes", "architecture": seeing},
             {"id": "a/talk:free", "architecture": blind},
         ]
         return httpx.Response(200, json={"data": data})
 
-    found = free_models(api(httpx.MockTransport(handler)))
-    assert found == {"image": ["a/paint:free"], "vision": ["a/eyes:free"]}
+    found = available_models(api(httpx.MockTransport(handler)))
+    assert found == {"image": ["a/paid", "a/paint:free"], "vision": ["a/eyes:free"]}

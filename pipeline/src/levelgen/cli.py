@@ -22,7 +22,7 @@ from levelgen.adapters.local_store import LocalBundleStore
 from levelgen.adapters.openrouter import (
     OpenRouterImages,
     OpenRouterVision,
-    free_models,
+    available_models,
     openrouter_client,
 )
 from levelgen.adapters.r2_store import R2BundleStore, r2_client
@@ -159,9 +159,9 @@ def approve(
 
 @app.command()
 def models(openrouter_key: OpenRouterKey) -> None:
-    """List OpenRouter's free image and vision models right now."""
+    """List OpenRouter's image models (free and paid) and free vision models right now."""
     with openrouter_client(openrouter_key) as api:
-        typer.echo(json.dumps(free_models(api), indent=2))
+        typer.echo(json.dumps(available_models(api), indent=2))
 
 
 @app.command()
