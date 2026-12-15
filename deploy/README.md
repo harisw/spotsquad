@@ -91,22 +91,28 @@ You need a domain, a server with at least 4 GB of RAM, `kubectl` (1.27 or newer)
 
 ## Deploy a version
 
-Use the full SHA of a commit on `main` whose CI run is green: that run pushed the images.
+After a merge, once CI on `main` is green, from `main`:
 
 ```bash
-SHA=<full-git-sha>
-sed -i "s/newTag: .*/newTag: $SHA/" deploy/k8s/kustomization.yaml
-sed -i "s#spotsquad-backend:.*#spotsquad-backend:$SHA#" deploy/k8s/jobs/import-levels.yaml
-git commit -m "chore(infra): deploy ${SHA:0:7}" deploy/k8s    # so Git says what is running
-kubectl apply -k deploy/k8s
-kubectl -n spotsquad rollout status deployment/backend
-kubectl -n spotsquad rollout status deployment/frontend
+export SPOTSQUAD_SERVER=root@<server-ip>    # put this line in ~/.bashrc and forget about it
+deploy/deploy.sh
 ```
+
+[`deploy.sh`](deploy.sh) checks CI, opens the SSH tunnel if it isn't open yet, and shows what would change. It
+deploys only after you answer `y`, then commits and pushes the new tags, so Git says what is running.
+
+A module whose code didn't change keeps its image and isn't restarted, so a frontend release doesn't end live
+games. The script warns you when the backend will restart.
 
 If only the ConfigMap changed, the backend doesn't notice: `kubectl -n spotsquad rollout restart deployment/backend`.
 
-**Roll back** the same way, with the previous SHA. Flyway doesn't undo migrations, so first check that the old
-version can live with the schema of the new one.
+**Roll back** with an older commit of `main`: `deploy/deploy.sh <commit>`. It changes the images, not the
+manifests. Flyway doesn't undo migrations, so first check that the old version can live with the schema of the new one.
+
+**What CI builds:** only the modules that changed since the last green run on `main`
+([`changed-modules.sh`](../.github/changed-modules.sh)). The other images get the new commit's tag without a
+rebuild, so every green commit has all of them. The price is that a module nobody touches doesn't pick up
+security fixes from its base image. A change under `.github/` rebuilds everything, but `deploy.sh` still skips a module whose own code is the same.
 
 ## Import levels
 
