@@ -15,7 +15,7 @@ import static com.tngtech.archunit.library.Architectures.layeredArchitecture;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
 /**
- * The dependency rules from CLAUDE.md, checked on the compiled classes.
+ * The dependency rules from docs/architecture.md, checked on the compiled classes.
  * Plain JUnit with core ArchUnit: archunit-junit5 doesn't support the JUnit 6 that Spring Boot 4 ships.
  */
 class ArchitectureTest {

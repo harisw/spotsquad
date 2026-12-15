@@ -2,7 +2,7 @@ spring:
   application:
     name: backend
   jpa:
-    open-in-view: false      # no lazy loading from controllers; explained in Part 4
+    open-in-view: false      # no lazy loading from controllers: see ADR-6 in docs/architecture.md
     hibernate:
       ddl-auto: validate     # Flyway owns the schema; Hibernate only checks it matches
   mvc:
@@ -10,7 +10,7 @@ spring:
       enabled: true          # errors come back as RFC 9457 JSON
   threads:
     virtual:
-      enabled: true          # request threads are virtual threads; explained in Part 2
+      enabled: true          # requests mostly wait on I/O, so give each one a cheap virtual thread (ADR-7)
 management:
   tracing:
     sampling:
@@ -26,7 +26,7 @@ springdoc:
   writer-with-order-by-keys: true # sorted keys: the committed file changes only when the API does
 logging:
   level:
-    org.hibernate.SQL: debug # print every SQL statement; you'll use this to spot N+1 queries
+    org.hibernate.SQL: debug # print every SQL statement, so N+1 queries are easy to spot
 game:
   allowed-origins:
     - http://localhost:3000

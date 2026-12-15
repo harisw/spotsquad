@@ -13,7 +13,7 @@ export async function unwrap<T>(request: Promise<{ data?: T; error?: unknown; re
   return data;
 }
 
-/** Reads `detail` or `title` from an RFC 9457 ProblemDetail body (Part 3), if there is one. */
+/** Reads `detail` or `title` from an RFC 9457 ProblemDetail body, if there is one. */
 function problemMessage(error: unknown): string | undefined {
   if (typeof error !== "object" || error === null) return undefined;
   const { detail, title } = error as { detail?: unknown; title?: unknown };

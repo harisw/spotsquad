@@ -2,10 +2,6 @@
 .idea/
 *.iml
 
-# handoff archive, duplicates docs/
-hidden-object-claude-handoff.zip
-pipeline-claude-code-handoff.zip
-
 # secrets: never committed, in any module (frontend/.gitignore has its own rule)
 .env
 .env.*
