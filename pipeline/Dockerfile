@@ -13,6 +13,7 @@ RUN pip uninstall --yes --root-user-action=ignore pip
 WORKDIR /app
 COPY --from=build /app/.venv ./.venv
 COPY themes ./themes
+COPY models.yaml ./
 ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1
 # Runs and approved bundles are written here. Mount volumes to keep them.
 RUN mkdir work approved && chown 10001:10001 work approved

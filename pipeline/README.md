@@ -7,7 +7,8 @@ A Python CLI that turns a theme (`themes/market.yaml`) into hidden-object level 
 
 ```
 src/levelgen/
-├── cli.py            composition root: the only module that knows the vendors
+├── cli.py            the command line
+├── gateway.py        models.yaml -> the two model ports. With cli.py, the only code that knows the vendors
 ├── log.py            structlog setup; any layer may import `log`
 ├── contract.py       bundle schema v1. Imports nothing of ours
 ├── domain/           pure: no network, no disk, no clock
@@ -23,7 +24,8 @@ src/levelgen/
 │   ├── level.py      build_level
 │   └── runner.py     run_levels
 └── adapters/         the outside world
-    ├── http.py       ApiClient, Throttle, ProviderError
+    ├── http.py       ApiClient, Throttle, ProviderError, ProviderDownError
+    ├── fallback.py   FallbackImageGenerator, FallbackDetector: the next model when one is unavailable
     ├── cloudflare.py
     ├── openrouter.py
     ├── local_store.py  LocalBundleStore: a folder
@@ -33,14 +35,14 @@ tests/                mirrors src: tests/domain/, tests/application/, tests/adap
 
 ## The dependency rule
 
-`contract` ← `domain` ← `application` ← `adapters` ← `cli`: a module may import from the layers
+`contract` ← `domain` ← `application` ← `adapters` ← `gateway` ← `cli`: a module may import from the layers
 to its left, never from the right. Nothing imports `cli`, and adapters don't import each other
 except the shared `http.py`.
 
 Why: the selection rules are the valuable part, and they must not change because a vendor did.
 Keeping `domain/` pure makes it fast to test and easy to read. `application/` talks to the outside
-only through the Protocols in `ports.py`, so the tests swap in fakes. Only `cli.py` knows which
-vendors are real. `uv run lint-imports` enforces this (see `[tool.importlinter]` in
+only through the Protocols in `ports.py`, so the tests swap in fakes. Only `gateway.py` and `cli.py` know
+which vendors are real. `uv run lint-imports` enforces this (see `[tool.importlinter]` in
 `pyproject.toml`), like the backend's ArchUnit test.
 
 ## Configuration
@@ -67,6 +69,17 @@ uv run --env-file .env levelgen approve <run-id> market-d2-001                  
 uv run --env-file .env levelgen approve <run-id> market-d2-001 --bundle-store r2    # to R2
 uv run --env-file .env levelgen --log-json run ...        # JSON log lines, e.g. for jq or Loki
 ```
+
+### Models
+
+[`models.yaml`](models.yaml) lists the models for images and for vision, best first. When one's limit is used up (429)
+or its provider is down (5xx), it rests for as long as the provider says, or an hour, and the next one answers. The run
+stops only when all of them are resting. A bad answer never changes the model: the level is simply tried again.
+
+- `free: false` models are skipped without `--allow-paid`.
+- `box_format` says how a vision model writes a box. Each model has its own, so a fallback is read correctly.
+- The manifest's provenance and the log (`step.done`, `model.cooldown`) say which model answered.
+- `--models <file>` uses another list.
 
 ### Difficulty
 
