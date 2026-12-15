@@ -1,5 +1,6 @@
 # Production overrides, turned on with SPRING_PROFILES_ACTIVE=prod. The datasource, the allowed origins
 # and the R2 settings come from environment variables (see deploy/k8s/backend.yaml).
+# So does the OTLP endpoint for traces, with its Authorization header. Without one, nothing is exported.
 server:
   forward-headers-strategy: framework # TLS ends at the Ingress, so the original scheme and host are in headers
   servlet:
@@ -9,14 +10,11 @@ server:
 management:
   tracing:
     sampling:
-      probability: 0.1
-    export:
-      otlp:
-        enabled: false     # no collector in the cluster yet
+      probability: 0.1     # player traffic; curation runs are always kept (TracingConfig)
   otlp:
     metrics:
       export:
-        enabled: false     # same: otherwise it pushes to localhost:4318 every minute
+        enabled: false     # traces only: otherwise it pushes to localhost:4318 every minute
   endpoints:
     web:
       exposure:

@@ -77,6 +77,7 @@ You need a domain, a server with at least 4 GB of RAM, `kubectl` (1.27 or newer)
      --from-literal=R2_ACCESS_KEY_ID="$R2_ACCESS_KEY_ID" \
      --from-literal=R2_SECRET_ACCESS_KEY="$R2_SECRET_ACCESS_KEY"
    ```
+   For traces, add the two values from [Traces in Grafana Cloud](#traces-in-grafana-cloud). Everything works without them.
    Postgres reads its password only when its volume is empty. Changing the secret later doesn't change it.
 7. **Make the images public**, so the cluster can pull them. GHCR packages start out private. For
    `spotsquad-backend` and `spotsquad-frontend`: GitHub > your profile > Packages > the package > Package
@@ -125,6 +126,30 @@ kubectl -n spotsquad logs job/import-levels -f                      # expect "Im
 ```
 
 If `logs` says the container is still being created, run it again.
+
+## Traces in Grafana Cloud
+
+The backend sends its traces to [Grafana Cloud](https://grafana.com/products/cloud/) (the free plan is enough): 10% of
+what players do, and every curation run. Without these values it sends nothing.
+
+1. Create a free stack. On its page in the Grafana Cloud portal, open **OpenTelemetry > Configure** and generate a
+   token. Note the **endpoint** (`https://otlp-gateway-<zone>.grafana.net/otlp`), the **instance ID** and the **token**.
+2. Add them to the `backend` Secret and restart the backend (this ends live games):
+   ```bash
+   read -rp  "OTLP endpoint (ends in /otlp): " OTLP_ENDPOINT
+   read -rp  "Instance ID: " OTLP_INSTANCE
+   read -rsp "Token: " OTLP_TOKEN; echo
+   OTLP_AUTH="Basic $(printf '%s' "$OTLP_INSTANCE:$OTLP_TOKEN" | base64 -w0)"
+   kubectl -n spotsquad patch secret backend --type=merge --patch-file=/dev/stdin <<EOF
+   {"stringData": {
+     "MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT": "$OTLP_ENDPOINT/v1/traces",
+     "MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_HEADERS_AUTHORIZATION": "$OTLP_AUTH"
+   }}
+   EOF
+   kubectl -n spotsquad rollout restart deployment/backend
+   ```
+3. Play a round, then look in Grafana under **Explore > Tempo** for the service `backend`. With 10% sampling it can
+   take a few clicks.
 
 ## Smoke test
 
