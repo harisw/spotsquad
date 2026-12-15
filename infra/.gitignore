@@ -1,0 +1,7 @@
+# Local state holds the R2 secret in plain text: never commit it.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!terraform.tfvars.example
+crash.log
