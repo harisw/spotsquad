@@ -102,7 +102,7 @@ roll_out() {
   for module in backend frontend; do
     kubectl -n spotsquad rollout status "deployment/$module" --timeout=300s ||
       fail "$module didn't come up. See 'When something is wrong' in deploy/README.md.
-To go back: git restore deploy/k8s && kubectl apply -k deploy/k8s"
+To go back: git restore deploy/k8s, then deploy/deploy.sh <commit of the last 'deploy' in git log>"
   done
 }
 
