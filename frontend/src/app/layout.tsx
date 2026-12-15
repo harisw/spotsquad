@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Anybody, Onest } from "next/font/google";
+import { SITE } from "@/shared/site";
 import "./globals.css";
 
 // Anybody is wide and bouncy for headings; Onest is a calm text face beside it.
@@ -15,8 +16,12 @@ const onest = Onest({
 });
 
 export const metadata: Metadata = {
-  title: "Hidden Object Co-op",
-  description: "A co-op hidden-object game: find every object in one shared picture with up to three friends.",
+  metadataBase: new URL(SITE.url),
+  applicationName: SITE.name,
+  title: { default: SITE.title, template: `%s | ${SITE.name}` },
+  description: SITE.description,
+  openGraph: { type: "website", siteName: SITE.name, locale: "en_US" }, // title and description come from the page
+  twitter: { card: "summary_large_image" },
 };
 
 export const viewport: Viewport = {

@@ -97,7 +97,7 @@ function Room({ room, onStart, onGiveUp, onPick }: {
     <main className={styles.room}>
       <header className={styles.topBar}>
         <Link href="/" className={styles.brand}>
-          Hidden Object <span>Co-op</span>
+          spot<span>squad</span>
         </Link>
         <InviteButton code={room.code} />
       </header>

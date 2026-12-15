@@ -1,0 +1,106 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  background: linear-gradient(#e6eff0, var(--cream) 45%, #fbead0);
+  pointer-events: none;
+}
+
+.sun {
+  position: absolute;
+  top: 7vh;
+  left: 44%;
+  width: clamp(90px, 12vw, 170px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #fbdcb4;
+  box-shadow: 0 0 0 26px rgba(251, 220, 180, 0.35);
+}
+
+.cloud {
+  position: absolute;
+  width: clamp(110px, 15vw, 220px);
+}
+.cloudLeft {
+  top: 5vh;
+  left: 6%;
+}
+.cloudRight {
+  top: 15vh;
+  right: 4%;
+}
+
+.layer {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: clamp(220px, 44vh, 460px);
+}
+
+/* Without motion, or in a browser without scroll timelines, the village simply stands still. */
+@media (prefers-reduced-motion: no-preference) {
+  .cloud {
+    animation: drift 26s ease-in-out infinite alternate;
+  }
+  .cloudRight {
+    animation-duration: 34s;
+    animation-direction: alternate-reverse;
+  }
+  .eyes {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: blink 5s infinite;
+  }
+
+  @supports (animation-timeline: scroll()) {
+    .layer,
+    .sun {
+      animation: rise-with-scroll linear both;
+      animation-timeline: scroll(root);
+    }
+    /* Each layer starts lower and ends at 0, so no gap ever opens under it. */
+    .sun {
+      --start: -40px;
+    }
+    .hills {
+      --start: 20px;
+    }
+    .village {
+      --start: 70px;
+    }
+    .garden {
+      --start: 60px;
+    }
+  }
+}
+
+@keyframes rise-with-scroll {
+  from {
+    transform: translateY(var(--start));
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes drift {
+  from {
+    transform: translateX(-24px);
+  }
+  to {
+    transform: translateX(24px);
+  }
+}
+
+@keyframes blink {
+  0%,
+  94%,
+  100% {
+    transform: none;
+  }
+  97% {
+    transform: scaleY(0.1);
+  }
+}
