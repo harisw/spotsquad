@@ -1,5 +1,6 @@
 import type { RoomState } from "../model/state";
-import { difficultyName, modeName } from "../model/settings";
+import { difficultyName } from "@/shared/difficulty";
+import { modeName } from "../model/settings";
 import { Countdown } from "./countdown";
 import { GiveUpButton } from "./give-up-button";
 import styles from "./hud.module.css";

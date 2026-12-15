@@ -15,7 +15,7 @@
     },
     "ErrorCode" : {
       "type" : "string",
-      "enum" : [ "bad_message", "server_error", "not_host", "already_playing", "no_level", "bad_click", "cooling_down" ]
+      "enum" : [ "bad_message", "server_error", "not_host", "already_playing", "no_level", "no_daily", "bad_click", "cooling_down" ]
     },
     "ErrorMessage-1" : {
       "type" : "object",

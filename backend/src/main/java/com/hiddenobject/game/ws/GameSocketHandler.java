@@ -21,6 +21,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.util.Map;
 import java.util.Optional;
 
@@ -83,6 +84,7 @@ class GameSocketHandler extends TextWebSocketHandler {
 
         String name = switch (command) {
             case ClientMessage.Start _ -> "start";
+            case ClientMessage.StartDaily _ -> "start_daily";
             case ClientMessage.Click _ -> "click";
             case ClientMessage.GiveUp _ -> "give_up";
         };
@@ -90,11 +92,13 @@ class GameSocketHandler extends TextWebSocketHandler {
             // Spring traces HTTP requests by itself, but not frames on a raw WebSocket: one span per command.
             Observation.createNotStarted("game.command", observations)
                     .contextualName("game " + name)                             // the span's name in the trace view
-                    .lowCardinalityKeyValue("command", name)                    // metric tag: three possible values
+                    .lowCardinalityKeyValue("command", name)                    // metric tag: four possible values
                     .highCardinalityKeyValue("room", connection.room().code()) // trace only: unbounded values
                     .observe(() -> {
                         switch (command) {
                             case ClientMessage.Start(int difficulty, GameMode mode) -> start(connection, difficulty, mode);
+                            case ClientMessage.StartDaily(LocalDate date, GameMode mode) ->
+                                    start(connection, new LevelChoice.Daily(date), mode);
                             case ClientMessage.Click(double x, double y) -> click(connection, x, y);
                             case ClientMessage.GiveUp() -> giveUp(connection);
                         }
@@ -125,12 +129,17 @@ class GameSocketHandler extends TextWebSocketHandler {
             return;
         }
 
-        switch (game.start(c.room(), c.player().id(), difficulty, chosenMode)) {
+        start(c, new LevelChoice.Random(difficulty), chosenMode);
+    }
+
+    private void start(RoomConnections.Connection c, LevelChoice choice, GameMode chosenMode) {
+        switch (game.start(c.room(), c.player().id(), choice, chosenMode)) {
             case StartResult.Started(Level level, GameMode mode) -> connections.broadcast(c.room(),
                     new ServerMessage.RoundStarted(ProtocolMapper.round(level, mode, mode.timeLimit().orElse(null))));
             case StartResult.NotHost() -> sendError(c, ErrorCode.NOT_HOST);
             case StartResult.AlreadyPlaying() -> sendError(c, ErrorCode.ALREADY_PLAYING);
             case StartResult.NoLevel() -> sendError(c, ErrorCode.NO_LEVEL);
+            case StartResult.NoDaily() -> sendError(c, ErrorCode.NO_DAILY);
         }
     }
 

@@ -1,6 +1,7 @@
 package com.hiddenobject.catalog.persistence;
 
 import com.hiddenobject.TestcontainersConfiguration;
+import com.hiddenobject.game.domain.DailySummary;
 import com.hiddenobject.game.domain.Difficulty;
 import com.hiddenobject.game.domain.Ellipse;
 import com.hiddenobject.game.domain.HiddenObject;
@@ -14,12 +15,16 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest
 @Transactional // rolls the level below back after each test
 @Import(TestcontainersConfiguration.class) // a real Postgres in a container
 class JpaLevelCatalogTest {
+
+    private static final LocalDate TODAY = LocalDate.of(2026, 12, 16);
 
     @Autowired
     JpaLevelCatalog catalog;
@@ -47,7 +52,7 @@ class JpaLevelCatalogTest {
 
     @Test
     void loadsALevelWithEnglishNames() {
-        Level level = catalog.randomLevel(new Difficulty(2), "en").orElseThrow();
+        Level level = catalog.randomLevel(new Difficulty(2), TODAY, "en").orElseThrow();
 
         assertThat(level.imageUrl()).isEqualTo("/levels/test.png");
         assertThat(level.width()).isEqualTo(1600);
@@ -57,7 +62,7 @@ class JpaLevelCatalogTest {
 
     @Test
     void readsEachRegionWithItsShape() {
-        Level level = catalog.randomLevel(new Difficulty(2), "en").orElseThrow();
+        Level level = catalog.randomLevel(new Difficulty(2), TODAY, "en").orElseThrow();
 
         HiddenObject glasses = level.objects().stream().filter(o -> o.slug().equals("glasses")).findFirst().orElseThrow();
         assertThat(glasses.region()).isInstanceOf(Ellipse.class);
@@ -66,13 +71,50 @@ class JpaLevelCatalogTest {
 
     @Test
     void fallsBackToEnglishWhenALanguageIsMissing() {
-        Level level = catalog.randomLevel(new Difficulty(2), "de").orElseThrow();
+        Level level = catalog.randomLevel(new Difficulty(2), TODAY, "de").orElseThrow();
 
         assertThat(level.objects()).extracting(HiddenObject::name).contains("Ladder");
     }
 
     @Test
     void findsNothingForADifficultyWithoutLevels() {
-        assertThat(catalog.randomLevel(new Difficulty(3), "en")).isEmpty();
+        assertThat(catalog.randomLevel(new Difficulty(3), TODAY, "en")).isEmpty();
+    }
+
+    @Test
+    void aDailyIsKeptOutOfTheRandomPoolForItsWeek() {
+        Difficulty normal = new Difficulty(2);
+
+        feature(TODAY.plusDays(1)); // tomorrow's: a secret until then
+        assertThat(catalog.randomLevel(normal, TODAY, "en")).isEmpty();
+        feature(TODAY.minusDays(6)); // the last day of its week
+        assertThat(catalog.randomLevel(normal, TODAY, "en")).isEmpty();
+        feature(TODAY.minusDays(7));
+        assertThat(catalog.randomLevel(normal, TODAY, "en")).isPresent();
+    }
+
+    @Test
+    void listsTheDailiesOfTheWeekWithTheirTheme() {
+        feature(TODAY.plusDays(1));
+        assertThat(catalog.dailiesOfWeek(TODAY)).isEmpty();
+        feature(TODAY.minusDays(7));
+        assertThat(catalog.dailiesOfWeek(TODAY)).isEmpty();
+
+        jdbc.sql("update levels set manifest = '{\"theme\": \"market\"}' where slug = 'test-level'").update();
+        feature(TODAY.minusDays(6));
+        assertThat(catalog.dailiesOfWeek(TODAY))
+                .containsExactly(new DailySummary(TODAY.minusDays(6), new Difficulty(2), "market"));
+    }
+
+    @Test
+    void loadsTheDailyOfADay() {
+        feature(TODAY);
+
+        assertThat(catalog.dailyLevel(TODAY, "en").orElseThrow().imageUrl()).isEqualTo("/levels/test.png");
+        assertThat(catalog.dailyLevel(TODAY.minusDays(1), "en")).isEmpty();
+    }
+
+    private void feature(LocalDate date) {
+        jdbc.sql("update levels set featured_on = :date where slug = 'test-level'").param("date", date).update();
     }
 }

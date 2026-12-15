@@ -69,6 +69,47 @@
   box-shadow: 0 0 0 4px var(--peach);
 }
 
+.puzzles {
+  min-width: 0;
+  border: 0;
+}
+.puzzleOptions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.puzzle {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 8px 14px;
+  border: 2px solid var(--navy);
+  border-radius: var(--radius-m);
+  background: var(--cream);
+  cursor: pointer;
+}
+.puzzle input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.puzzle:has(input:checked) {
+  background: var(--peach);
+  box-shadow: inset 0 0 0 2px var(--navy);
+}
+.puzzle:has(input:focus-visible) {
+  outline: 3px solid var(--tan);
+  outline-offset: 3px;
+}
+.puzzleName {
+  font-weight: 700;
+}
+.puzzleHint {
+  font-size: 0.78rem;
+}
+
 .card :global(.btn) {
   margin-top: 6px;
 }

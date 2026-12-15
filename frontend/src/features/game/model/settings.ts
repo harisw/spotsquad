@@ -1,24 +1,18 @@
-import type { GameMode } from "./messages";
+import type { ClientMessage, GameMode } from "./messages";
 
-/** What the host picks before a round. */
-export type RoundSettings = { difficulty: number; mode: GameMode };
+/** What the host picks before a round. `daily` is a puzzle's date; null means a random level of that difficulty. */
+export type RoundSettings = { difficulty: number; mode: GameMode; daily: string | null };
 
-export const DEFAULT_SETTINGS: RoundSettings = { difficulty: 2, mode: "COZY" };
-
-// The numbers are the server's (Difficulty.java); the names are only for players.
-export const DIFFICULTIES = [
-  { value: 1, name: "Easy", hint: "Few, big objects" },
-  { value: 2, name: "Normal", hint: "Smaller objects" },
-  { value: 3, name: "Hard", hint: "Many tiny objects" },
-] as const;
+export const DEFAULT_SETTINGS: RoundSettings = { difficulty: 2, mode: "COZY", daily: null };
 
 export const MODES = [
   { value: "COZY", name: "Cozy", hint: "No clock" },
   { value: "TIME_ATTACK", name: "Time attack", hint: "2 minutes" },
 ] as const satisfies readonly { value: GameMode; name: string; hint: string }[];
 
-export function difficultyName(difficulty: number): string {
-  return DIFFICULTIES.find((d) => d.value === difficulty)?.name ?? `Level ${difficulty}`;
+/** A daily puzzle comes with its own difficulty, so it is a different message. */
+export function startMessage({ difficulty, mode, daily }: RoundSettings): ClientMessage {
+  return daily === null ? { type: "start", difficulty, mode } : { type: "start_daily", date: daily, mode };
 }
 
 export function modeName(mode: GameMode): string {

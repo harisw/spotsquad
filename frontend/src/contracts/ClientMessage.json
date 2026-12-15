@@ -70,10 +70,38 @@
         },
         "required" : [ "type" ]
       } ]
+    },
+    "StartDaily-1" : {
+      "type" : "object",
+      "properties" : {
+        "date" : {
+          "type" : "string",
+          "format" : "date"
+        },
+        "mode" : {
+          "$ref" : "#/definitions/GameMode"
+        }
+      },
+      "required" : [ "date", "mode" ]
+    },
+    "StartDaily-2" : {
+      "allOf" : [ {
+        "$ref" : "#/definitions/StartDaily-1"
+      }, {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "const" : "start_daily"
+          }
+        },
+        "required" : [ "type" ]
+      } ]
     }
   },
   "anyOf" : [ {
     "$ref" : "#/definitions/Start-2"
+  }, {
+    "$ref" : "#/definitions/StartDaily-2"
   }, {
     "$ref" : "#/definitions/Click-2"
   }, {

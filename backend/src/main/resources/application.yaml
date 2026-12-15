@@ -31,6 +31,8 @@ game:
   allowed-origins:
     - http://localhost:3000
   default-locale: en
+  daily:
+    zone: UTC                # whose midnight starts a new daily puzzle
 catalog:
   # import-from: unset, the server runs as usual. Set (on the command line), it imports and exits:
   #   a folder of bundles (../pipeline/approved), or r2://hidden-object-bundles
