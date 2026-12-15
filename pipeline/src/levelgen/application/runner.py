@@ -75,6 +75,7 @@ def run_levels(
             info = LevelInfo(
                 level=f"{theme.slug}-d{difficulty.number}-{index:03d}",
                 theme=theme.slug,
+                difficulty=difficulty.number,
                 seed=level_seed(settings.seed, index),
             )
             level_folder = folder / info.level

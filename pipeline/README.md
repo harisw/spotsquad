@@ -79,6 +79,7 @@ uv run --env-file .env levelgen --log-json run ...        # JSON log lines, e.g.
 Every size is a fraction of the picture's shorter side. Themes give sizes at scale 1.0, and the
 scale multiplies them all: objects, `min_side`, `max_side` and `landmark_size`. To add or tune a
 difficulty, edit the table in `domain/difficulty.py`. Levels are named `<theme>-d<difficulty>-<number>`.
+A new number also needs the backend's `Difficulty.HARDEST` and the frontend's `DIFFICULTIES`.
 
 Review `work/<run-id>/<level>/bundle/preview.png` before approving.
 

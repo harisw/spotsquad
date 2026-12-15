@@ -8,7 +8,7 @@ from levelgen.contract import read_bundle
 from levelgen.domain.theme import Theme
 from tests.conftest import SMALL, FakeDetector, FakeGenerator, spread_out
 
-INFO = LevelInfo(level="market-001", theme="market", seed=42)
+INFO = LevelInfo(level="market-001", theme="market", difficulty=SMALL.number, seed=42)
 RUN = RunInfo(run_id="test-run", generator="levelgen test", git_sha=None)
 
 
@@ -25,6 +25,7 @@ def test_builds_a_valid_bundle(tmp_path: Path, theme: Theme) -> None:
     assert isinstance(outcome, Built)
     manifest, answer = read_bundle(outcome.bundle)
     assert len(answer.placements) == SMALL.to_find
+    assert manifest.difficulty == SMALL.number
     assert [s.name for s in manifest.provenance.steps] == [
         "a1-scene.png",
         "a1-detect-1.txt",
