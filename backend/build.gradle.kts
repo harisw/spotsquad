@@ -29,6 +29,8 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-websocket")
     implementation("org.flywaydb:flyway-database-postgresql")
     implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.0")
+    implementation(platform("software.amazon.awssdk:bom:2.61.0"))
+    implementation("software.amazon.awssdk:s3")                                // R2 speaks the S3 API
     developmentOnly("org.springframework.boot:spring-boot-docker-compose")
     runtimeOnly("org.postgresql:postgresql")
     testImplementation("org.springframework.boot:spring-boot-starter-data-jpa-test")
@@ -39,6 +41,7 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-testcontainers")
     testImplementation("org.testcontainers:testcontainers-junit-jupiter")
     testImplementation("org.testcontainers:testcontainers-postgresql")
+    testImplementation("org.testcontainers:testcontainers-minio")              // S3-compatible stand-in for R2
     testImplementation("com.tngtech.archunit:archunit:1.5.1")
     testImplementation("com.github.victools:jsonschema-generator:5.0.0")
     testImplementation("com.github.victools:jsonschema-module-jackson:5.0.0")

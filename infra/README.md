@@ -3,7 +3,7 @@
 | Resource | Why |
 | --- | --- |
 | `hidden-object-bundles` (private) | Approved bundles: `<level>/manifest.json`, `answer.json`, `scene.png`. The pipeline writes, the importer reads. Holds the answer keys, so it is never public. |
-| `hidden-object-scenes` (public, r2.dev) | Scene pictures only, as `<level>-<sha8>.png`. Only the importer writes here. |
+| `hidden-object-scenes` (public, r2.dev) | Scene pictures only, as `<level>-<sha8>.png`. Only the importer writes here. A CORS rule lets the game's origins (`game_origins`) draw them with WebGL. |
 | `hidden-object R2 read/write` token | Read, write and list objects in those two buckets, and nothing else. Used by the pipeline and the backend. |
 
 Terraform: `>= 1.9`, Cloudflare provider `~> 5.29` (pinned by `.terraform.lock.hcl`).
@@ -32,9 +32,14 @@ Terraform: `>= 1.9`, Cloudflare provider `~> 5.29` (pinned by `.terraform.lock.h
    terraform output -raw r2_secret_access_key       # the secret, shown on request only
    ```
    - `pipeline/.env`: `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUNDLES_BUCKET` (= `bundles_bucket`).
-   - The backend's environment (never `application.yml`): the same key pair as `R2_ACCESS_KEY_ID` and
-     `R2_SECRET_ACCESS_KEY`, plus `CLOUDFLARE_ACCOUNT_ID`. `catalog.import-from` becomes
-     `r2://hidden-object-bundles`, and the scene base URL becomes `scenes_public_base_url`.
+   - The backend's environment (never `application.yaml`): `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`
+     (the same pair) and `CLOUDFLARE_ACCOUNT_ID`.
+6. **Import into Spring**, from `backend/`, publishing scenes to the public bucket:
+   ```bash
+   CATALOG_SCENES_STORE=r2 CATALOG_SCENES_BASE_URL="$(terraform -chdir=../infra output -raw scenes_public_base_url)" \
+     ./gradlew bootRun --args="--spring.main.web-application-type=none --catalog.import-from=r2://hidden-object-bundles"
+   ```
+   Without the two `CATALOG_SCENES_*` variables, scenes go to `frontend/public/levels` as in development.
 
 ## State
 

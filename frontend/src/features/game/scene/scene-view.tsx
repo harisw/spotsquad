@@ -23,6 +23,9 @@ export function SceneView({ level, found, disabled, onPick }: SceneProps) {
     rendererRef.current = renderer;
 
     const image = new Image();
+    // Scenes may come from the public R2 bucket, another origin. WebGL refuses a cross-origin
+    // picture unless it was fetched with CORS; the bucket's CORS rule allows the game's origin.
+    image.crossOrigin = "anonymous";
     image.onload = () => renderer.setImage(image);
     image.src = level.imageUrl;
 

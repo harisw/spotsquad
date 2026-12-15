@@ -10,3 +10,6 @@ pipeline-claude-code-handoff.zip
 .env
 .env.*
 !.env.example
+
+# scenes the importer publishes in development (<level>-<sha8>.png): generated from bundles
+frontend/public/levels/*-????????.png

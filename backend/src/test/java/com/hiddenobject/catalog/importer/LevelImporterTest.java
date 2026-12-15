@@ -1,0 +1,63 @@
+package com.hiddenobject.catalog.importer;
+
+import com.hiddenobject.TestcontainersConfiguration;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.simple.JdbcClient;
+
+import java.io.IOException;
+import java.nio.file.Path;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+// Its own scene folder makes this a separate Spring context, with its own Postgres: the imports
+// here don't change the level the other database tests read.
+@SpringBootTest(properties = "catalog.scenes.dir=build/test-scenes")
+@Import(TestcontainersConfiguration.class)
+class LevelImporterTest {
+    // The bundle the pipeline's contract test reads too: change the contract on one side only and one fails.
+    private static final FolderBundleSource FIXTURES = new FolderBundleSource(Path.of("../contracts/level-bundle/v1/fixtures"));
+    private static final String SCENE = "city-market-f74791d3.png"; // <level>-<first 8 hex of sha256>
+
+    @Autowired
+    LevelImporter importer;
+
+    @Autowired
+    JdbcClient jdbc;
+
+    @Test
+    void importsTheSharedFixtureAndCanDoItTwice() throws IOException {
+        importer.importBundle(FIXTURES.read("city-market"));
+        importer.importBundle(FIXTURES.read("city-market"));
+
+        var placed = jdbc.sql("""
+                        select o.slug || ':' || lo.shape from level_objects lo
+                        join objects o on o.id = lo.object_id
+                        join levels l on l.id = lo.level_id
+                        where l.slug = 'city-market'
+                        """)
+                .query(String.class).list();
+        assertThat(placed).hasSize(8).contains("glasses:ELLIPSE", "guitar:RECT");
+        assertThat(jdbc.sql("select image_url from levels where slug = 'city-market'").query(String.class).single())
+                .isEqualTo("/levels/" + SCENE);
+        assertThat(Path.of("build/test-scenes", SCENE)).exists();
+    }
+
+    @Test
+    void refusesABundleWhosePictureWasSwappedBeforePublishingAnything() throws IOException {
+        BundleFiles fixture = FIXTURES.read("city-market");
+        BundleFiles swapped = new BundleFiles(fixture.manifest(), fixture.answer(), new byte[]{1, 2, 3});
+
+        assertThatThrownBy(() -> importer.importBundle(swapped))
+                .isInstanceOf(InvalidBundleException.class)
+                .hasMessageContaining("checksum");
+    }
+
+    @Test
+    void listsOnlyCompleteBundles() throws IOException {
+        assertThat(FIXTURES.levels()).containsExactly("city-market");
+    }
+}

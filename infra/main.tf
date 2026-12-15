@@ -18,6 +18,21 @@ resource "cloudflare_r2_managed_domain" "scenes" {
   enabled     = true
 }
 
+# The game draws scenes with WebGL, which only accepts a picture from another origin if the
+# response carries CORS headers for the page's origin.
+resource "cloudflare_r2_bucket_cors" "scenes" {
+  account_id  = var.account_id
+  bucket_name = cloudflare_r2_bucket.scenes.name
+  rules = [{
+    id = "game-reads-scenes"
+    allowed = {
+      methods = ["GET", "HEAD"]
+      origins = var.game_origins
+    }
+    max_age_seconds = 3600
+  }]
+}
+
 # "Bucket Item Write" can read, write and list objects, but only in the buckets named below:
 # it can't create or delete buckets, or touch anything else in the account.
 data "cloudflare_account_api_token_permission_groups_list" "r2_bucket_item_write" {

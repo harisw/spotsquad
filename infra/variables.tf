@@ -20,3 +20,9 @@ variable "scenes_bucket_name" {
   type        = string
   default     = "hidden-object-scenes"
 }
+
+variable "game_origins" {
+  description = "Origins the game runs on: their pages may draw scenes from the public bucket."
+  type        = list(string)
+  default     = ["http://localhost:3000"]
+}

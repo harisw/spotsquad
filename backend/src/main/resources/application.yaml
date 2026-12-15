@@ -31,3 +31,14 @@ game:
   allowed-origins:
     - http://localhost:3000
   default-locale: en
+catalog:
+  # import-from: unset, the server runs as usual. Set (on the command line), it imports and exits:
+  #   a folder of bundles (../pipeline/approved), or r2://hidden-object-bundles
+  scenes:
+    store: local                   # local: a folder, for dev and tests. r2: the public bucket
+    dir: ../frontend/public/levels # store local: Next.js serves this folder at /levels
+    bucket: hidden-object-scenes   # store r2: Terraform's scenes_bucket output
+    base-url: /levels              # image_url = <base-url>/<file>. For r2: Terraform's scenes_public_base_url
+  r2:
+    # Credentials are never in this file: R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY come from the environment.
+    endpoint: https://${CLOUDFLARE_ACCOUNT_ID:set-CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com
