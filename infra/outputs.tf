@@ -17,15 +17,3 @@ output "r2_endpoint" {
   description = "S3 API endpoint for both buckets."
   value       = "https://${var.account_id}.r2.cloudflarestorage.com"
 }
-
-# R2's S3 API takes the token's id as the access key, and the SHA-256 of its value as the secret.
-output "r2_access_key_id" {
-  description = "R2_ACCESS_KEY_ID."
-  value       = cloudflare_account_token.r2_read_write.id
-}
-
-output "r2_secret_access_key" {
-  description = "R2_SECRET_ACCESS_KEY. Show it with: terraform output -raw r2_secret_access_key"
-  value       = sha256(cloudflare_account_token.r2_read_write.value)
-  sensitive   = true
-}

@@ -4,7 +4,7 @@
 | --- | --- |
 | `hidden-object-bundles` (private) | Approved bundles: `<level>/manifest.json`, `answer.json`, `scene.png`. The pipeline writes, the importer reads. Holds the answer keys, so it is never public. |
 | `hidden-object-scenes` (public, r2.dev) | Scene pictures only, as `<level>-<sha8>.png`. Only the importer writes here. A CORS rule lets the game's origins (`game_origins`) draw them with WebGL. |
-| `hidden-object R2 read/write` token | Read, write and list objects in those two buckets, and nothing else. Used by the pipeline and the backend. |
+| R2 read/write token (made by hand, not by Terraform) | Read, write and list objects in those two buckets, and nothing else. Used by the pipeline and the backend. |
 
 Terraform: `>= 1.9`, Cloudflare provider `~> 5.29` (pinned by `.terraform.lock.hcl`).
 
@@ -12,9 +12,8 @@ Terraform: `>= 1.9`, Cloudflare provider `~> 5.29` (pinned by `.terraform.lock.h
 
 1. **Install Terraform**: `winget install Hashicorp.Terraform`, then open a new Git Bash window.
 2. **Create a token for Terraform itself.** In the dashboard: My Profile > API Tokens > Create
-   Token > Custom token, scoped to your account, with:
-   - Account > Workers R2 Storage > Edit (creates the buckets and the r2.dev domain)
-   - Account > Account API Tokens > Edit (creates the scoped R2 token)
+   Token > Custom token, scoped to your account, with one permission:
+   - Account > Workers R2 Storage > Edit (creates the buckets, the r2.dev domain and the CORS rule)
 3. **Fill in the variables:**
    ```bash
    cd infra
@@ -23,18 +22,25 @@ Terraform: `>= 1.9`, Cloudflare provider `~> 5.29` (pinned by `.terraform.lock.h
 4. **Init, plan, apply:**
    ```bash
    terraform init
-   terraform plan      # read it: 2 buckets, 1 managed domain, 1 token, nothing destroyed
+   terraform plan      # read it: 2 buckets, 1 managed domain, 1 CORS rule, nothing destroyed
    terraform apply
    ```
-5. **Copy the outputs where they're used:**
+5. **Create the R2 read/write token by hand**, now that the buckets exist. In the dashboard:
+   Storage & databases > R2 > Overview > API Tokens: Manage > Create Account API token, with:
+   - Permissions: **Object Read & Write**
+   - **Apply to specific buckets only**: `hidden-object-bundles` and `hidden-object-scenes`
+
+   Create it, then copy the **Access Key ID** and **Secret Access Key** straight away: Cloudflare
+   never shows the secret again. If you lose it, delete the token and make a new one.
+6. **Pass the values to the programs that use them** (environment only, never a committed file):
    ```bash
-   terraform output                                 # names and URLs
-   terraform output -raw r2_secret_access_key       # the secret, shown on request only
+   terraform output     # bundles_bucket, scenes_bucket, scenes_public_base_url, r2_endpoint
    ```
-   - `pipeline/.env`: `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUNDLES_BUCKET` (= `bundles_bucket`).
-   - The backend's environment (never `application.yaml`): `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`
-     (the same pair) and `CLOUDFLARE_ACCOUNT_ID`.
-6. **Import into Spring**, from `backend/`, publishing scenes to the public bucket:
+   - `pipeline/.env`: `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` (the token's key pair),
+     `R2_BUNDLES_BUCKET` (= `bundles_bucket`) and `CLOUDFLARE_ACCOUNT_ID`.
+   - The backend's environment: the same `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` and
+     `CLOUDFLARE_ACCOUNT_ID`.
+7. **Import into Spring**, from `backend/`, publishing scenes to the public bucket:
    ```bash
    CATALOG_SCENES_STORE=r2 CATALOG_SCENES_BASE_URL="$(terraform -chdir=../infra output -raw scenes_public_base_url)" \
      ./gradlew bootRun --args="--spring.main.web-application-type=none --catalog.import-from=r2://hidden-object-bundles"
@@ -43,8 +49,13 @@ Terraform: `>= 1.9`, Cloudflare provider `~> 5.29` (pinned by `.terraform.lock.h
 
 ## State
 
-State is local (`terraform.tfstate`, git-ignored) because only Hari applies this. The state file
-holds the token's value in plain text: don't share it, and don't commit it.
+State is local (`terraform.tfstate`, git-ignored) because only Hari applies this. It holds no R2
+keys (the token is made by hand), but `terraform.tfvars` holds Terraform's own token: keep both
+out of Git, as `.gitignore` does.
+
+**Trade-off of the hand-made R2 token:** Terraform's token can't create tokens, which is the safer
+permission to hand out. In exchange, the R2 token's scope isn't in code or in a reviewed plan: if
+it's lost, repeat step 5 by hand.
 
 **Follow-up: move state into R2.** When a second person or a CI job applies, local state stops
 working: two copies drift, and a lost laptop loses the record of what exists. R2 speaks S3, so the plan is:

@@ -4,7 +4,7 @@ variable "account_id" {
 }
 
 variable "cloudflare_api_token" {
-  description = "Token Terraform itself uses: Workers R2 Storage Write and Account API Tokens Write."
+  description = "Token Terraform itself uses: Account > Workers R2 Storage > Edit."
   type        = string
   sensitive   = true
 }
