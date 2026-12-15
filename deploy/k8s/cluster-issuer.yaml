@@ -1,0 +1,14 @@
+# Let's Encrypt proves we own the domain by fetching a file over HTTP (HTTP-01), which Traefik serves.
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: letsencrypt
+spec:
+  acme:
+    server: https://acme-v02.api.letsencrypt.org/directory
+    privateKeySecretRef:
+      name: letsencrypt-account-key # cert-manager creates it
+    solvers:
+      - http01:
+          ingress:
+            ingressClassName: traefik

@@ -74,6 +74,20 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run pytest
 
+  manifests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: kubectl kustomize deploy/k8s
+      - name: Fail on a high or critical misconfiguration
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: config
+          scan-ref: deploy/k8s
+          severity: CRITICAL,HIGH
+          exit-code: "1"
+
   images:
     needs: [backend, frontend, pipeline]
     runs-on: ubuntu-latest
