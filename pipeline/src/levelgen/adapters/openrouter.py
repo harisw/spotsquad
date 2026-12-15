@@ -29,10 +29,12 @@ def require_free(models: tuple[str, ...], allow_paid: bool) -> None:
         raise PaidModelError(f"not free: {paid}. Pass --allow-paid if you mean it.")
 
 
-def free_models(api: ApiClient) -> dict[str, list[str]]:
-    """Free image and vision models right now. The list changes often: check, don't hardcode."""
-    image_models = api.get("images/models")["data"]
-    free_image = [m["id"] for m in image_models if m["id"].endswith(":free")]
+def available_models(api: ApiClient) -> dict[str, list[str]]:
+    """Every image model, paid ones included, and the free vision models.
+
+    The lists change often: check, don't hardcode.
+    """
+    image_models = [m["id"] for m in api.get("images/models")["data"]]
 
     free_vision: list[str] = []
     for model in api.get("models")["data"]:
@@ -42,7 +44,7 @@ def free_models(api: ApiClient) -> dict[str, list[str]]:
         if model["id"].endswith(":free") and reads_images and writes_text:
             free_vision.append(model["id"])
 
-    return {"image": sorted(free_image), "vision": sorted(free_vision)}
+    return {"image": sorted(image_models), "vision": sorted(free_vision)}
 
 
 class OpenRouterImages:

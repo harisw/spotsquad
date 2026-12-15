@@ -56,6 +56,7 @@ def test_the_committed_schemas_match_the_models() -> None:
 def test_the_fixture_bundle_is_valid() -> None:
     manifest, answer = read_bundle(CONTRACTS / "fixtures" / "city-market")
     assert len(manifest.objects) == len(answer.placements) == 8
+    assert manifest.difficulty == 2  # the fixture is older than the field
 
 
 def test_manifest_and_answer_must_list_the_same_objects() -> None:

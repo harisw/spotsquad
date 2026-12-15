@@ -9,8 +9,8 @@ import java.util.Optional;
 
 interface LevelRepository extends JpaRepository<LevelEntity, Long> {
 
-    @Query("select l.id from LevelEntity l")
-    List<Long> findAllIds();
+    @Query("select l.id from LevelEntity l where l.difficulty = :difficulty")
+    List<Long> findIdsByDifficulty(int difficulty);
 
     // Load the level, its placements and each placement's object in one query.
     @EntityGraph(attributePaths = {"objects", "objects.object"})

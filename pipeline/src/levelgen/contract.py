@@ -119,6 +119,8 @@ class Manifest(ContractModel):
     schema_version: Literal[1] = 1
     level: Slug
     theme: Slug
+    # Optional, so bundles made before difficulties existed stay valid v1 bundles.
+    difficulty: int = Field(default=2, ge=1, description="1 is the easiest")
     image: SceneImage
     objects: list[HiddenObject] = Field(min_length=1)
     provenance: Provenance

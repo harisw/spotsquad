@@ -15,8 +15,10 @@ precision mediump float;
 in vec2 v_uv;
 out vec4 outColor;
 uniform sampler2D u_image;
-uniform vec4 u_rings[${MAX_RINGS}];   // bounding boxes of found objects: x, y, w, h
+uniform vec4 u_rings[${MAX_RINGS}];   // bounding boxes: x, y, w, h. Found objects first, then the answers nobody found
 uniform int u_ringCount;
+uniform int u_foundCount;
+const float DASHES = 14.0;
 void main() {
   vec4 color = texture(u_image, v_uv);
   for (int i = 0; i < ${MAX_RINGS}; i++) {
@@ -29,15 +31,21 @@ void main() {
     // A peach band with a navy edge each side, so the ring reads on light and dark parts of the picture.
     float edge = smoothstep(0.84 - aa, 0.84, d) - smoothstep(1.06, 1.06 + aa, d);
     float ring = smoothstep(0.88 - aa, 0.88, d) - smoothstep(1.02, 1.02 + aa, d);
+    vec3 ringColor = vec3(0.957, 0.749, 0.596);                    // peach #F4BF98
+    if (i >= u_foundCount) {                          // dashed, so it doesn't rely on colour alone
+      vec2 p = (v_uv - center) / radius;
+      ringColor = vec3(0.969, 0.949, 0.910);                       // cream #F7F2E8
+      ring *= step(0.4, fract(atan(p.y, p.x) / 6.2831853 * DASHES));
+    }
     color.rgb = mix(color.rgb, vec3(0.055, 0.129, 0.247), edge);   // navy #0E213F
-    color.rgb = mix(color.rgb, vec3(0.957, 0.749, 0.596), ring);   // peach #F4BF98
+    color.rgb = mix(color.rgb, ringColor, ring);
   }
   outColor = color;
 }`;
 
 export type SceneRenderer = {
   setImage(image: HTMLImageElement): void;
-  setRings(regions: readonly Region[]): void;
+  setRings(found: readonly Region[], unfound: readonly Region[]): void;
   resize(): void;
   dispose(): void;
 };
@@ -50,6 +58,7 @@ export function createSceneRenderer(canvas: HTMLCanvasElement): SceneRenderer {
   const program = createProgram(gl, VERTEX_SHADER, FRAGMENT_SHADER);
   const ringsLocation = gl.getUniformLocation(program, "u_rings");
   const ringCountLocation = gl.getUniformLocation(program, "u_ringCount");
+  const foundCountLocation = gl.getUniformLocation(program, "u_foundCount");
   const imageLocation = gl.getUniformLocation(program, "u_image");
 
   // A full-screen quad: two triangles as a strip covering clip space.
@@ -67,6 +76,7 @@ export function createSceneRenderer(canvas: HTMLCanvasElement): SceneRenderer {
   let hasImage = false;
   const ringData = new Float32Array(MAX_RINGS * 4);
   let ringCount = 0;
+  let foundCount = 0;
 
   function draw() {
     if (!gl || !hasImage) return;
@@ -78,6 +88,7 @@ export function createSceneRenderer(canvas: HTMLCanvasElement): SceneRenderer {
     gl.uniform1i(imageLocation, 0);
     gl.uniform4fv(ringsLocation, ringData);
     gl.uniform1i(ringCountLocation, ringCount);
+    gl.uniform1i(foundCountLocation, foundCount);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 
@@ -92,8 +103,10 @@ export function createSceneRenderer(canvas: HTMLCanvasElement): SceneRenderer {
       hasImage = true;
       draw();
     },
-    setRings(regions) {
+    setRings(found, unfound) {
+      const regions = [...found, ...unfound];
       ringData.fill(0);
+      foundCount = found.length;
       ringCount = Math.min(regions.length, MAX_RINGS);
       regions.slice(0, MAX_RINGS).forEach((r, i) => ringData.set([r.x, r.y, r.w, r.h], i * 4));
       draw();

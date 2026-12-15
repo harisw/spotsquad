@@ -202,6 +202,13 @@
   },
   "additionalProperties": false,
   "properties": {
+    "difficulty": {
+      "default": 2,
+      "description": "1 is the easiest",
+      "minimum": 1,
+      "title": "Difficulty",
+      "type": "integer"
+    },
     "image": {
       "$ref": "#/$defs/SceneImage"
     },

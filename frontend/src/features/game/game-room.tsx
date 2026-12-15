@@ -1,22 +1,26 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { useGameSocket } from "./connection/use-game-socket";
 import { SceneView } from "./scene/scene-view";
-import type { ErrorCode } from "./model/messages";
+import type { Answer, ErrorCode } from "./model/messages";
+import { DEFAULT_SETTINGS, type RoundSettings } from "./model/settings";
 import type { RoomState } from "./model/state";
 import { Players } from "./hud/players";
 import { ObjectList } from "./hud/object-list";
+import { RoundBar } from "./hud/round-bar";
 import { RoundResult } from "./hud/round-result";
+import { SettingsPicker } from "./hud/settings-picker";
 import styles from "./hud/hud.module.css";
 
 // The server sends codes; the player reads sentences. A Record over the union means a new code won't compile until it has one.
 const NOTICE_TEXT: Record<ErrorCode, string> = {
   bad_message: "That didn't reach the game properly. Try again.",
   server_error: "Something broke on our side. Try again in a moment.",
-  not_host: "Only the host can start the round.",
+  not_host: "Only the host can do that.",
   already_playing: "A round is already running.",
+  no_level: "There are no levels of that difficulty yet. Pick another one.",
   bad_click: "That click was outside the picture.",
   cooling_down: "Easy, still cooling down from the last miss.",
 };
@@ -54,21 +58,40 @@ export function GameRoom({ code }: { code: string }) {
   return (
     <Room
       room={state.room}
-      onStart={() => send({ type: "start" })}
+      onStart={(settings) => send({ type: "start", ...settings })}
+      onGiveUp={() => send({ type: "give_up" })}
       onPick={(x, y) => send({ type: "click", x, y })}
     />
   );
 }
 
-function Room({ room, onStart, onPick }: {
+const NO_ANSWERS: readonly Answer[] = []; // one constant, so the scene doesn't redraw on every render
+
+function Room({ room, onStart, onGiveUp, onPick }: {
   room: RoomState;
-  onStart: () => void;
+  onStart: (settings: RoundSettings) => void;
+  onGiveUp: () => void;
   onPick: (x: number, y: number) => void;
 }) {
   const coolingDown = useIsBefore(room.cooldownUntil);
   const isHost = room.hostId === room.youId;
   const nameOf = (id: string) => room.players.find((p) => p.id === id)?.nickname ?? "someone";
   const latestFound = room.found.at(-1);
+  const unfound = room.result?.unfound ?? NO_ANSWERS;
+
+  // Until this player picks something, follow the last round: they may have just become the host.
+  const [picked, setPicked] = useState<RoundSettings | null>(null);
+  const settings = picked ?? {
+    difficulty: room.level?.difficulty ?? DEFAULT_SETTINGS.difficulty,
+    mode: room.mode ?? DEFAULT_SETTINGS.mode,
+  };
+  const settingsPicker = <SettingsPicker settings={settings} onChange={setPicked} />;
+  const start = () => onStart(settings);
+  const result = room.phase === "FINISHED" && room.result && (
+    <RoundResult room={room} result={room.result} isHost={isHost} onNext={start}>
+      {settingsPicker}
+    </RoundResult>
+  );
 
   return (
     <main className={styles.room}>
@@ -81,11 +104,13 @@ function Room({ room, onStart, onPick }: {
 
       <div className={styles.layout}>
         <section className={styles.board} aria-label="The picture">
+          <RoundBar room={room} isHost={isHost} onGiveUp={onGiveUp} />
           {room.level ? (
             <div className={styles.scene} data-cooling={coolingDown || undefined}>
               <SceneView
                 level={room.level}
                 found={room.found}
+                unfound={unfound}
                 disabled={room.phase !== "PLAYING" || coolingDown}
                 onPick={onPick}
               />
@@ -129,12 +154,29 @@ function Room({ room, onStart, onPick }: {
                 </p>
               )}
 
-              {room.phase === "FINISHED" && room.result && (
-                <RoundResult room={room} result={room.result} isHost={isHost} onNext={onStart} />
-              )}
+              {unfound.map(({ slug, region }) => {
+                const above = region.y + region.h > 0.9; // no room for the label under it
+                return (
+                  <span
+                    key={slug}
+                    className={styles.answer}
+                    data-above={above || undefined}
+                    style={{
+                      left: `${(region.x + region.w / 2) * 100}%`,
+                      top: `${(above ? region.y : region.y + region.h) * 100}%`,
+                    }}
+                  >
+                    {objectName(room, slug)}
+                  </span>
+                );
+              })}
+
+              {room.result?.end === "CLEARED" && result}
             </div>
           ) : (
-            <WaitingRoom room={room} isHost={isHost} onStart={onStart} />
+            <WaitingRoom room={room} isHost={isHost} onStart={start}>
+              {settingsPicker}
+            </WaitingRoom>
           )}
           {coolingDown && (
             <p className={styles.cooldown} role="status">
@@ -144,6 +186,7 @@ function Room({ room, onStart, onPick }: {
         </section>
 
         <aside className={styles.side}>
+          {room.result?.end !== "CLEARED" && result}
           <section className={styles.panel} aria-labelledby="players-title">
             <div className={styles.panelHead}>
               <h2 id="players-title" className={styles.panelTitle}>
@@ -170,7 +213,12 @@ function objectName(room: RoomState, slug: string): string {
   return room.level?.objects.find((o) => o.slug === slug)?.name.toLowerCase() ?? slug;
 }
 
-function WaitingRoom({ room, isHost, onStart }: { room: RoomState; isHost: boolean; onStart: () => void }) {
+function WaitingRoom({ room, isHost, onStart, children }: {
+  room: RoomState;
+  isHost: boolean;
+  onStart: () => void;
+  children: ReactNode; // the host's choices for the round
+}) {
   const others = room.players.length - 1;
   return (
     <div className={styles.waitingRoom}>
@@ -182,9 +230,12 @@ function WaitingRoom({ room, isHost, onStart }: { room: RoomState; isHost: boole
         Copy the invite link and send it to up to three friends. Everyone shares one picture and one list.
       </p>
       {isHost ? (
-        <button className="btn btn--xl" onClick={onStart}>
-          Start the round
-        </button>
+        <>
+          {children}
+          <button className="btn btn--xl" onClick={onStart}>
+            Start the round
+          </button>
+        </>
       ) : (
         <p className={styles.waiting}>Waiting for the host to start…</p>
       )}

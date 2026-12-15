@@ -1,0 +1,101 @@
+slug: park
+style: >-
+  Flat 2D cartoon illustration, thick dark outlines, flat colours with soft shading,
+  fresh muted palette, no text, no logos.
+scene_prompt: >-
+  A wide, distant view of a busy town park on a sunny day, seen from high above, as from a tall
+  tower. The camera is far enough away that a whole park bench is at most {landmark_size} of the
+  picture's shorter side. Trees and a bandstand fill only the top fifth; below them broad lawns
+  and winding paths are crowded with picnic blankets, hampers, benches, flower beds, bushes, a
+  small pond and everyday clutter.
+
+  Hidden among the clutter on the ground, draw each of these exactly once, with no second copy
+  or look-alike anywhere. Each is fully visible, recognisable and drawn at the size given,
+  even where that is smaller than in real life. None is in the foreground, on a wall or in the
+  top quarter of the picture:
+
+  {objects}
+
+  Style: {style}
+aspect_ratio: "3:2"
+# Every size below is at scale 1.0; the difficulty multiplies them (see difficulty.py).
+landmark_size: 0.10 # a park bench
+rules:
+  area: { left: 0.02, top: 0.22, right: 0.95, bottom: 0.98 } # the play area. Edges from the top-left corner, not margins
+  min_side: 0.03
+  max_side: 0.15
+  gap: 0.01
+  min_iou: 0.5
+# size: the long side to ask for. Models tend to draw bigger, so stay well under max_side.
+objects:
+  - { slug: trumpet, label: brass trumpet, name: Trumpet, size: 0.10 }
+  - { slug: skateboard, label: skateboard, name: Skateboard, size: 0.11 }
+  - {
+      slug: garden-gnome,
+      label: garden gnome with a red hat,
+      name: Garden gnome,
+      size: 0.10,
+    }
+  - {
+      slug: telescope,
+      label: telescope on a tripod,
+      name: Telescope,
+      size: 0.12,
+    }
+  - {
+      slug: alarm-clock,
+      label: red alarm clock,
+      name: Alarm clock,
+      size: 0.07,
+      shape: ELLIPSE,
+    }
+  - {
+      slug: rocking-horse,
+      label: wooden rocking horse,
+      name: Rocking horse,
+      size: 0.11,
+    }
+  - {
+      slug: cowboy-boot,
+      label: brown cowboy boot,
+      name: Cowboy boot,
+      size: 0.09,
+    }
+  - { slug: birdcage, label: empty golden birdcage, name: Birdcage, size: 0.10 }
+  - { slug: toy-robot, label: tin toy robot, name: Toy robot, size: 0.09 }
+  - { slug: accordion, label: red accordion, name: Accordion, size: 0.09 }
+  - {
+      slug: typewriter,
+      label: old black typewriter,
+      name: Typewriter,
+      size: 0.09,
+    }
+  - {
+      slug: treasure-chest,
+      label: small treasure chest,
+      name: Treasure chest,
+      size: 0.09,
+    }
+  - {
+      slug: snow-globe,
+      label: snow globe,
+      name: Snow globe,
+      size: 0.07,
+      shape: ELLIPSE,
+    }
+  - { slug: pineapple, label: pineapple, name: Pineapple, size: 0.09 }
+  - {
+      slug: roller-skate,
+      label: blue roller skate,
+      name: Roller skate,
+      size: 0.08,
+    }
+  - { slug: crown, label: golden crown, name: Crown, size: 0.07 }
+  - { slug: cello, label: cello, name: Cello, size: 0.12 }
+  - { slug: teapot, label: blue teapot, name: Teapot, size: 0.08 }
+  - { slug: bowling-pin, label: white bowling pin, name: Bowling pin, size: 0.09 }
+  - { slug: space-rocket, label: toy space rocket, name: Space rocket, size: 0.11 }
+  - { slug: sewing-machine, label: vintage sewing machine, name: Sewing machine, size: 0.09 }
+  - { slug: pirate-hat, label: black pirate hat, name: Pirate hat, size: 0.08 }
+  - { slug: magic-lamp, label: golden magic lamp, name: Magic lamp, size: 0.08 }
+  - { slug: dinosaur, label: green toy dinosaur, name: Dinosaur, size: 0.10 }

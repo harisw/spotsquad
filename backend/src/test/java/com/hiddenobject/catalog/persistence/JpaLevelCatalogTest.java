@@ -1,39 +1,63 @@
 package com.hiddenobject.catalog.persistence;
 
 import com.hiddenobject.TestcontainersConfiguration;
+import com.hiddenobject.game.domain.Difficulty;
 import com.hiddenobject.game.domain.Ellipse;
 import com.hiddenobject.game.domain.HiddenObject;
 import com.hiddenobject.game.domain.Level;
 import com.hiddenobject.game.domain.Point;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.annotation.Transactional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest
+@Transactional // rolls the level below back after each test
 @Import(TestcontainersConfiguration.class) // a real Postgres in a container
 class JpaLevelCatalogTest {
 
     @Autowired
     JpaLevelCatalog catalog;
 
-    @Test
-    void loadsTheSeededLevelWithEnglishNames() {
-        Level level = catalog.randomLevel("en");
+    @Autowired
+    JdbcClient jdbc;
 
-        assertThat(level.imageUrl()).isEqualTo("/levels/city.png");
+    /** The migrations ship no level, only the object dictionary: ladder and glasses come from V3. */
+    @BeforeEach
+    void insertALevel() {
+        jdbc.sql("""
+                insert into levels (slug, image_url, width, height, difficulty)
+                values ('test-level', '/levels/test.png', 1600, 1070, 2)
+                """).update();
+        jdbc.sql("""
+                insert into level_objects (level_id, object_id, shape, x, y, w, h)
+                select l.id, o.id, v.shape, v.x, v.y, v.w, v.h
+                from levels l
+                         cross join (values ('ladder',  'RECT',    0.6875, 0.7897, 0.0631, 0.1551),
+                                            ('glasses', 'ELLIPSE', 0.8906, 0.7458, 0.0338, 0.0308)) as v (slug, shape, x, y, w, h)
+                         join objects o on o.slug = v.slug
+                where l.slug = 'test-level'
+                """).update();
+    }
+
+    @Test
+    void loadsALevelWithEnglishNames() {
+        Level level = catalog.randomLevel(new Difficulty(2), "en").orElseThrow();
+
+        assertThat(level.imageUrl()).isEqualTo("/levels/test.png");
         assertThat(level.width()).isEqualTo(1600);
         assertThat(level.height()).isEqualTo(1070);
-        assertThat(level.objects()).hasSize(8)
-                .extracting(HiddenObject::name)
-                .contains("Ladder", "Watering can");
+        assertThat(level.objects()).extracting(HiddenObject::name).containsExactlyInAnyOrder("Ladder", "Glasses");
     }
 
     @Test
     void readsEachRegionWithItsShape() {
-        Level level = catalog.randomLevel("en");
+        Level level = catalog.randomLevel(new Difficulty(2), "en").orElseThrow();
 
         HiddenObject glasses = level.objects().stream().filter(o -> o.slug().equals("glasses")).findFirst().orElseThrow();
         assertThat(glasses.region()).isInstanceOf(Ellipse.class);
@@ -42,8 +66,13 @@ class JpaLevelCatalogTest {
 
     @Test
     void fallsBackToEnglishWhenALanguageIsMissing() {
-        Level level = catalog.randomLevel("de");
+        Level level = catalog.randomLevel(new Difficulty(2), "de").orElseThrow();
 
         assertThat(level.objects()).extracting(HiddenObject::name).contains("Ladder");
+    }
+
+    @Test
+    void findsNothingForADifficultyWithoutLevels() {
+        assertThat(catalog.randomLevel(new Difficulty(3), "en")).isEmpty();
     }
 }

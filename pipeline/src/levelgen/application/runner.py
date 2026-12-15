@@ -18,6 +18,7 @@ from levelgen.application.bundle import LevelInfo, RunInfo
 from levelgen.application.level import Built, Rejected, build_level
 from levelgen.application.ports import Detector, ImageGenerator, QuotaExhaustedError
 from levelgen.domain.detection import BoxFormat
+from levelgen.domain.difficulty import Difficulty
 from levelgen.domain.theme import Theme
 from levelgen.log import log
 
@@ -29,6 +30,7 @@ class RunSettings(BaseModel):
 
     run_id: str
     theme_file: Path
+    difficulty: int  # a row of DIFFICULTIES
     levels: int
     seed: int
     image_provider: str  # which adapter draws: "cloudflare" or "openrouter" (see cli.py)
@@ -57,6 +59,7 @@ def level_seed(run_seed: int, index: int) -> int:
 def run_levels(
     settings: RunSettings,
     theme: Theme,
+    difficulty: Difficulty,
     generator: ImageGenerator,
     detector: Detector,
     folder: Path,
@@ -70,8 +73,9 @@ def run_levels(
     with bound_contextvars(run_id=settings.run_id):
         for index in range(1, settings.levels + 1):
             info = LevelInfo(
-                level=f"{theme.slug}-{index:03d}",
+                level=f"{theme.slug}-d{difficulty.number}-{index:03d}",
                 theme=theme.slug,
+                difficulty=difficulty.number,
                 seed=level_seed(settings.seed, index),
             )
             level_folder = folder / info.level
@@ -80,7 +84,9 @@ def run_levels(
                 continue
             with bound_contextvars(level_slug=info.level):
                 try:
-                    outcome = build_level(info, level_folder, theme, generator, detector, run)
+                    outcome = build_level(
+                        info, level_folder, theme, difficulty, generator, detector, run
+                    )
                 except QuotaExhaustedError:
                     log.error("run.quota_exhausted", built=len(report.built))
                     report.stopped_early = True

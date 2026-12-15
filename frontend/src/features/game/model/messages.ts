@@ -9,7 +9,11 @@ export type ServerMessageOf<T extends ServerMessage["type"]> = Extract<ServerMes
 
 export type Snapshot = ServerMessageOf<"snapshot">;
 export type Player = Snapshot["players"][number];
-export type LevelInfo = ServerMessageOf<"round_started">["level"];
+export type Round = ServerMessageOf<"round_started">["round"];
+export type LevelInfo = Round["level"];
+export type GameMode = Round["mode"];
+export type RoundResult = ServerMessageOf<"round_over">["result"];
+export type Answer = RoundResult["unfound"][number];
 export type FoundObject = ServerMessageOf<"found">["found"];
 export type Region = FoundObject["region"];
 export type ErrorCode = ServerMessageOf<"error">["code"];

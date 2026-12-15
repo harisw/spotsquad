@@ -8,6 +8,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -44,6 +45,31 @@ class LevelImporterTest {
         assertThat(jdbc.sql("select image_url from levels where slug = 'city-market'").query(String.class).single())
                 .isEqualTo("/levels/" + SCENE);
         assertThat(Path.of("build/test-scenes", SCENE)).exists();
+        assertThat(difficultyOfCityMarket()).isEqualTo(2); // the fixture is older than the field
+    }
+
+    @Test
+    void importsTheDifficulty() throws IOException {
+        importer.importBundle(cityMarketWithDifficulty(3));
+        assertThat(difficultyOfCityMarket()).isEqualTo(3);
+    }
+
+    @Test
+    void refusesADifficultyTheGameDoesNotKnow() {
+        assertThatThrownBy(() -> importer.importBundle(cityMarketWithDifficulty(4)))
+                .isInstanceOf(InvalidBundleException.class)
+                .hasMessageContaining("difficulty");
+    }
+
+    private static BundleFiles cityMarketWithDifficulty(int difficulty) throws IOException {
+        BundleFiles fixture = FIXTURES.read("city-market");
+        String manifest = new String(fixture.manifest(), StandardCharsets.UTF_8)
+                .replaceFirst("\\{", "{\"difficulty\": " + difficulty + ",");
+        return new BundleFiles(manifest.getBytes(StandardCharsets.UTF_8), fixture.answer(), fixture.scene());
+    }
+
+    private int difficultyOfCityMarket() {
+        return jdbc.sql("select difficulty from levels where slug = 'city-market'").query(Integer.class).single();
     }
 
     @Test

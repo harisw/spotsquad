@@ -7,17 +7,18 @@ from PIL import Image
 
 from levelgen.application.ports import Reply
 from levelgen.domain.detection import BoxFormat
+from levelgen.domain.difficulty import Difficulty
 from levelgen.domain.theme import ObjectSpec, Theme, load_theme
 
 PIPELINE = Path(__file__).resolve().parents[1]
 CONTRACTS = PIPELINE.parent / "contracts" / "level-bundle" / "v1"
+# Asks for 6 objects and keeps 4, so tests stay small and don't depend on the real table.
+SMALL = Difficulty(number=2, to_find=4, candidates=6, scale=1.0)
 
 
 @pytest.fixture
 def theme() -> Theme:
-    """The real market theme, asking for 6 objects and keeping 4, so tests stay small."""
-    real = load_theme(PIPELINE / "themes" / "market.yaml")
-    return real.model_copy(update={"objects_per_level": 4, "candidates_per_level": 6})
+    return load_theme(PIPELINE / "themes" / "market.yaml")
 
 
 class FakeGenerator:

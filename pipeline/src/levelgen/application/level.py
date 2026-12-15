@@ -19,13 +19,14 @@ from levelgen.domain.detection import (
     detection_prompt,
     parse_detections,
 )
+from levelgen.domain.difficulty import Difficulty
 from levelgen.domain.selection import Selection, select_answers
 from levelgen.domain.theme import Theme
 from levelgen.log import log
 
 STEP_VERSION = 1  # bump when a step's code changes what it makes: old cache entries go stale
 DETECTION_PASSES = 2
-MAX_ATTEMPTS = 3
+MAX_ATTEMPTS = 2
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,13 +52,15 @@ def build_level(
     info: LevelInfo,
     folder: Path,
     theme: Theme,
+    difficulty: Difficulty,
     generator: ImageGenerator,
     detector: Detector,
     run: RunInfo,
 ) -> LevelOutcome:
     store = StepStore(folder / "steps")
-    requested = theme.request(info.seed)
-    scene_prompt = theme.scene_text(requested)
+    requested = theme.request(info.seed, difficulty)
+    scene_prompt = theme.scene_text(requested, difficulty.scale)
+    rules = theme.rules.scaled(difficulty.scale)
     steps: list[Step] = []
     selection = Selection(picks=())
 
@@ -86,15 +89,15 @@ def build_level(
         selection = select_answers(
             requested,
             passes,
-            rules=theme.rules,
-            wanted=theme.objects_per_level,
+            rules=rules,
+            wanted=difficulty.to_find,
             width=scene.width,
             height=scene.height,
             seed=info.seed,
         )
         _save_selection(folder / f"a{attempt}-selection.json", selection)
         log.info("level.selected", attempt=attempt, picked=len(selection.picks))
-        if len(selection.picks) == theme.objects_per_level:
+        if len(selection.picks) == difficulty.to_find:
             write_bundle(folder / "bundle", info, scene, selection.picks, steps, run)
             return Built(folder / "bundle", attempt)
 

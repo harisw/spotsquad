@@ -40,7 +40,7 @@ session            SessionController, SessionKeys, SessionPlayer (flat)   depend
 
 ## 3. The aggregate and its lock
 
-`Room` is the aggregate root, and its `synchronized` methods are the consistency boundary. Every state change (join, leave, start, click, close) is one method call holding the room's monitor. That is what guarantees:
+`Room` is the aggregate root, and its `synchronized` methods are the consistency boundary. Every state change (join, leave, start, click, give up, time up, close) is one method call holding the room's monitor. That is what guarantees:
 
 - **one credit per object**: when four players click the same object at the same instant, exactly one `Found` is returned (`RoomConcurrencyTest`, repeated 200 times),
 - the cooldown after a miss, the host being the earliest-joined player still online, and legal `LOBBY → PLAYING → FINISHED` transitions.
@@ -67,6 +67,10 @@ Each room has its own lock, so rooms never contend with each other. Locks are pe
 
 **ADR-7: Virtual threads.** *Context:* request handling is I/O-bound (Postgres, sockets). *Decision:* `spring.threads.virtual.enabled: true`. *Trade-off:* no gain for CPU-bound work. Since Java 24, `synchronized` no longer pins the carrier thread, so `Room`'s monitor stays the simple choice.
 
+**ADR-8: The server keeps the time, with one sweep.** *Context:* a time attack must end for everyone at once, and browsers' clocks can't be trusted. *Decision:* `Room` stores the deadline and refuses clicks from that moment on. `RoundTimer` sweeps all rooms twice a second, ends the expired rounds and broadcasts the result. Messages carry the time *left*, so the browser only counts down. *Trade-off:* the announcement can come up to half a second late, or later if a slow socket holds up the sweep. In return there is no timer per round to cancel or to fire into the next one.
+
+**ADR-9: Answers leave the server only with a result.** *Context:* after giving up or running out of time, players want to see what was left. *Decision:* `RoundResult` holds the unfound objects and is created only when a round ends, and the snapshot carries it, so a reload still shows them. *Trade-off:* none during play: `LevelDto` still has no regions.
+
 ## 5. Patterns, and where they live
 
 Paths are relative to `backend/src/main/java/com/hiddenobject/` and `frontend/src/`.
@@ -77,7 +81,7 @@ Paths are relative to `backend/src/main/java/com/hiddenobject/` and `frontend/sr
 | Port and adapter | `game/application/LevelCatalog` ← `catalog/persistence/JpaLevelCatalog` | The core names what it needs; infrastructure supplies it |
 | Application service | `game/application/GameService` | Use cases in one place; adapters only translate |
 | Static factory method | `Region.of(shape, …)` in `game/domain/Region` | One named place to build the right subtype |
-| Result type (sealed) | `game/domain/ClickOutcome`, `JoinResult`, `StartResult` | Expected outcomes are values; the compiler checks every case is handled |
+| Result type (sealed) | `game/domain/ClickOutcome`, `JoinResult`, `StartResult`, `GiveUpResult` | Expected outcomes are values; the compiler checks every case is handled |
 | Monitor | `game/domain/Room`'s `synchronized` methods | One lock protects one invariant |
 | Repository | `catalog/persistence/LevelRepository` | Collection-like access; Spring Data writes the queries |
 | Data Mapper | `catalog/persistence/JpaLevelCatalog.toDomain` | The domain never sees Hibernate |

@@ -40,6 +40,7 @@ class RunInfo:
 class LevelInfo:
     level: str
     theme: str
+    difficulty: int
     seed: int
 
 
@@ -77,6 +78,7 @@ def write_bundle(
     manifest = Manifest(
         level=info.level,
         theme=info.theme,
+        difficulty=info.difficulty,
         image=SceneImage(width=scene.width, height=scene.height, sha256=sha256_of(scene_png)),
         objects=[
             HiddenObject(slug=p.spec.slug, prompt_label=p.spec.label, names={"en": p.spec.name})

@@ -6,6 +6,7 @@ import org.springframework.stereotype.Component;
 
 import java.security.SecureRandom;
 import java.time.Clock;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -32,6 +33,10 @@ class RoomRegistry {
 
     Optional<Room> find(String code) {
         return Optional.ofNullable(rooms.get(code));
+    }
+
+    List<Room> all() {
+        return List.copyOf(rooms.values());
     }
 
     @Scheduled(fixedDelay = 60_000)
