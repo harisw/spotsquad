@@ -1,0 +1,7 @@
+# Only what the build reads. Anything new stays out until it's listed here.
+*
+!gradle
+!gradlew
+!*.gradle.kts
+!src
+src/test

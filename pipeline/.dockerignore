@@ -1,0 +1,8 @@
+# Only what the image needs, so .env and the answer keys in work/ and approved/ can't end up in it.
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!src
+!themes
+**/__pycache__

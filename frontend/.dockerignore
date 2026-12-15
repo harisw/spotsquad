@@ -1,0 +1,11 @@
+# Only what the build reads, so .env.local (and the socket URL in it) can't end up in the image.
+*
+!package.json
+!package-lock.json
+!next.config.ts
+!tsconfig.json
+!src
+!public
+# generated: the contract types, and scenes the importer published in development
+src/contracts/*.d.ts
+public/levels/*-????????.png
