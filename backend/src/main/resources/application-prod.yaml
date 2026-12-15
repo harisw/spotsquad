@@ -1,0 +1,26 @@
+# Production overrides, turned on with SPRING_PROFILES_ACTIVE=prod. The datasource, the allowed origins
+# and the R2 settings come from environment variables (see deploy/k8s/backend.yaml).
+server:
+  forward-headers-strategy: framework # TLS ends at the Ingress, so the original scheme and host are in headers
+  servlet:
+    session:
+      cookie:
+        secure: true
+management:
+  tracing:
+    sampling:
+      probability: 0.1
+    export:
+      otlp:
+        enabled: false     # no collector in the cluster yet
+  otlp:
+    metrics:
+      export:
+        enabled: false     # same: otherwise it pushes to localhost:4318 every minute
+  endpoints:
+    web:
+      exposure:
+        include: health
+logging:
+  level:
+    org.hibernate.SQL: info
