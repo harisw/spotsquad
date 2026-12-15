@@ -13,7 +13,7 @@
     "predev": "npm run gen:contracts",
     "prebuild": "npm run gen:contracts",
     "postinstall": "npm run gen:contracts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
     "ajv": "^8.20.0",
