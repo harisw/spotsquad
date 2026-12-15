@@ -1,0 +1,89 @@
+# The import job (jobs/import-levels.yaml) reads this ConfigMap too. Secrets are in the "backend" Secret,
+# created by hand (see ../README.md).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: backend
+data:
+  SPRING_PROFILES_ACTIVE: prod
+  SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/spotsquad
+  GAME_ALLOWED_ORIGINS_0: https://spotsquad.example.com
+  JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+spec:
+  selector:
+    app: backend
+  ports:
+    - port: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+spec:
+  # Exactly one, and never two during a deploy: rooms live in memory (ADR-1), so a second backend would
+  # split players across rooms that don't know about each other. Phase 2 moves rooms to Redis and lifts this.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: backend
+  template:
+    metadata:
+      labels:
+        app: backend
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: backend
+          image: ghcr.io/harisw/spotsquad-backend
+          envFrom:
+            - configMapRef:
+                name: backend
+            - secretRef:
+                name: backend
+          ports:
+            - containerPort: 8080
+          startupProbe: # up to 5 minutes for the JVM and Flyway; the other probes wait for it
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8080
+            periodSeconds: 5
+            failureThreshold: 60
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8080
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8080
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              memory: 768Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: tmp # Tomcat's work folder
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}

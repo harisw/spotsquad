@@ -1,0 +1,53 @@
+# Imports every approved level from R2, then exits. Safe to run again. Not in kustomization.yaml, so the
+# image tag is set here: use the deployed one, because this job also runs that version's migrations.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: import-levels
+  namespace: spotsquad
+spec:
+  backoffLimit: 1
+  ttlSecondsAfterFinished: 3600
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: import-levels
+          image: ghcr.io/harisw/spotsquad-backend:set-to-a-git-sha
+          args:
+            - --spring.main.web-application-type=none
+            - --catalog.import-from=r2://hidden-object-bundles
+          envFrom:
+            - configMapRef:
+                name: backend
+            - secretRef:
+                name: backend
+          env:
+            - name: CATALOG_SCENES_STORE
+              value: r2
+            - name: CATALOG_SCENES_BASE_URL # `terraform output -raw scenes_public_base_url`, from infra/
+              value: https://set-me.r2.dev
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              memory: 768Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}

@@ -1,0 +1,16 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: spotsquad
+# Applied on their own, not here: cluster-issuer.yaml (once per cluster) and jobs/ (by hand).
+resources:
+  - namespace.yaml
+  - postgres.yaml
+  - backend.yaml
+  - frontend.yaml
+  - ingress.yaml
+# The full git SHA of a commit whose CI run on main pushed the images.
+images:
+  - name: ghcr.io/harisw/spotsquad-backend
+    newTag: set-to-a-git-sha
+  - name: ghcr.io/harisw/spotsquad-frontend
+    newTag: set-to-a-git-sha

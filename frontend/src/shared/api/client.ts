@@ -2,7 +2,7 @@ import createClient from "openapi-fetch";
 import type { paths } from "@/contracts/openapi";
 
 /** Every path, request body and response type comes from the backend's OpenAPI document. */
-export const api = createClient<paths>({ baseUrl: "" }); // same origin: Next.js rewrites /api to Spring
+export const api = createClient<paths>({ baseUrl: "" }); // same origin: the dev rewrite (next.config.ts) or the Ingress sends /api to Spring
 
 /** Returns the 2xx body, or throws with the server's ProblemDetail message. */
 export async function unwrap<T>(request: Promise<{ data?: T; error?: unknown; response: Response }>): Promise<T> {

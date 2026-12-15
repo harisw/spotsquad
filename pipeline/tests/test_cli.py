@@ -1,3 +1,4 @@
+import re
 import shutil
 from pathlib import Path
 
@@ -51,4 +52,6 @@ def test_openrouter_images_need_a_model_before_anything_is_called() -> None:
     )
 
     assert result.exit_code == 2
-    assert "set --image-model for OpenRouter" in result.output
+    # Typer colours its errors on GitHub Actions, and the codes would split the message.
+    plain = re.sub(r"\x1b\[[0-9;]*m", "", result.output)
+    assert "set --image-model for OpenRouter" in plain

@@ -1,0 +1,150 @@
+# deploy: the game on one small Kubernetes server
+
+| What runs | How |
+| --- | --- |
+| `frontend`, `backend` | One Deployment each, from the images CI pushes to GHCR. |
+| `postgres` | A StatefulSet with a 5 GB volume on the server's disk. |
+| Ingress | k3s's Traefik. `/api` and `/ws` go to the backend, everything else to the frontend. |
+| `import-levels` | A Job started by hand: copies approved levels from R2 into Postgres. |
+
+**There are no Postgres backups, on purpose.** Every row can be rebuilt by running the importer again, and
+rooms aren't stored there at all.
+
+**A backend deploy ends every live game.** Rooms are in memory ([ADR-1](../docs/architecture.md#4-decisions)), so
+there is exactly one backend, and it stops before the new one starts.
+
+You need a domain, a server with at least 4 GB of RAM, `kubectl` (1.27 or newer), and the R2 buckets from
+[`infra/`](../infra/README.md). Run the commands in Git Bash from the repo root, unless a step says otherwise.
+
+## First deploy
+
+1. **Set your own values**, then commit them. The manifests ship with placeholders:
+   ```bash
+   DOMAIN=play.your-domain.com
+   SCENES_URL="$(terraform -chdir=infra output -raw scenes_public_base_url)"
+   sed -i "s/spotsquad\.example\.com/$DOMAIN/" deploy/k8s/ingress.yaml deploy/k8s/backend.yaml
+   sed -i "s#https://set-me\.r2\.dev#$SCENES_URL#" deploy/k8s/jobs/import-levels.yaml
+   git diff deploy/k8s    # the domain in three places, the scenes URL in one
+   ```
+2. **Let the new origin load scenes.** Without this, the browser refuses to draw them. In
+   `infra/terraform.tfvars`, set `game_origins = ["http://localhost:3000", "https://<domain>"]`, then:
+   ```bash
+   cd infra
+   terraform plan     # read it: one CORS rule changes, nothing else
+   terraform apply
+   cd ..
+   ```
+3. **Create the server and install k3s.** In the provider's firewall, open only ports 22, 80 and 443.
+   ```bash
+   ssh root@<server-ip> 'curl -sfL https://get.k3s.io | sh -'
+   mkdir -p ~/.kube && scp root@<server-ip>:/etc/rancher/k3s/k3s.yaml ~/.kube/spotsquad.yaml
+   ```
+   That file gives full control of the cluster: never commit it. The Kubernetes port (6443) stays closed, so
+   reach it through SSH. Keep this running in a second terminal whenever you use `kubectl`:
+   ```bash
+   ssh -N -L 6443:127.0.0.1:6443 root@<server-ip>
+   ```
+   Then, in the first one:
+   ```bash
+   export KUBECONFIG=~/.kube/spotsquad.yaml
+   kubectl get nodes    # one node, Ready
+   ```
+4. **Point the domain at the server**: an A record for `<domain>` with the server's IP. On Cloudflare, leave it
+   on "DNS only" until the certificate in step 8 is ready. If you turn the proxy on after that, use SSL mode
+   "Full (strict)" and check that WebSockets are on.
+5. **Install cert-manager**, which gets the HTTPS certificate and renews it:
+   ```bash
+   kubectl apply -f https://github.com/cert-manager/cert-manager/releases/download/v1.21.3/cert-manager.yaml
+   kubectl -n cert-manager wait --for=condition=Available deployment --all --timeout=180s
+   kubectl apply -f deploy/k8s/cluster-issuer.yaml
+   ```
+6. **Create the secrets.** They exist only in the cluster, never in Git. `read -rs` keeps the typed ones out of
+   your shell history.
+   ```bash
+   kubectl apply -f deploy/k8s/namespace.yaml
+   DB_PASSWORD="$(openssl rand -base64 24)"
+   read -rp  "Cloudflare account id: " CLOUDFLARE_ACCOUNT_ID
+   read -rsp "R2 access key id: " R2_ACCESS_KEY_ID; echo
+   read -rsp "R2 secret access key: " R2_SECRET_ACCESS_KEY; echo
+   kubectl -n spotsquad create secret generic postgres \
+     --from-literal=POSTGRES_USER=spotsquad \
+     --from-literal=POSTGRES_PASSWORD="$DB_PASSWORD" \
+     --from-literal=POSTGRES_DB=spotsquad
+   kubectl -n spotsquad create secret generic backend \
+     --from-literal=SPRING_DATASOURCE_USERNAME=spotsquad \
+     --from-literal=SPRING_DATASOURCE_PASSWORD="$DB_PASSWORD" \
+     --from-literal=CLOUDFLARE_ACCOUNT_ID="$CLOUDFLARE_ACCOUNT_ID" \
+     --from-literal=R2_ACCESS_KEY_ID="$R2_ACCESS_KEY_ID" \
+     --from-literal=R2_SECRET_ACCESS_KEY="$R2_SECRET_ACCESS_KEY"
+   ```
+   Postgres reads its password only when its volume is empty. Changing the secret later doesn't change it.
+7. **Make the images public**, so the cluster can pull them. GHCR packages start out private. For
+   `spotsquad-backend` and `spotsquad-frontend`: GitHub > your profile > Packages > the package > Package
+   settings > Change visibility.
+8. **Deploy**: follow [Deploy a version](#deploy-a-version). The first time, the backend restarts once or twice
+   until Postgres is up. Then wait for the certificate, which takes a minute or two:
+   ```bash
+   kubectl -n spotsquad get certificate    # READY turns True
+   ```
+9. **Import the levels**: follow [Import levels](#import-levels). A new database has none.
+10. Go through the [smoke test](#smoke-test).
+
+## Deploy a version
+
+Use the full SHA of a commit on `main` whose CI run is green: that run pushed the images.
+
+```bash
+SHA=<full-git-sha>
+sed -i "s/newTag: .*/newTag: $SHA/" deploy/k8s/kustomization.yaml
+sed -i "s#spotsquad-backend:.*#spotsquad-backend:$SHA#" deploy/k8s/jobs/import-levels.yaml
+git commit -m "chore(infra): deploy ${SHA:0:7}" deploy/k8s    # so Git says what is running
+kubectl apply -k deploy/k8s
+kubectl -n spotsquad rollout status deployment/backend
+kubectl -n spotsquad rollout status deployment/frontend
+```
+
+If only the ConfigMap changed, the backend doesn't notice: `kubectl -n spotsquad rollout restart deployment/backend`.
+
+**Roll back** the same way, with the previous SHA. Flyway doesn't undo migrations, so first check that the old
+version can live with the schema of the new one.
+
+## Import levels
+
+Run it after the first deploy, and whenever new levels are approved. Running it again is safe.
+
+```bash
+kubectl -n spotsquad delete job import-levels --ignore-not-found    # a Job can't be changed, only replaced
+kubectl apply -f deploy/k8s/jobs/import-levels.yaml
+kubectl -n spotsquad logs job/import-levels -f                      # expect "Imported N levels"
+```
+
+If `logs` says the container is still being created, run it again.
+
+## Smoke test
+
+- [ ] `https://<domain>` shows the lobby, and `http://<domain>` redirects to it.
+- [ ] Two browsers can join the same room.
+- [ ] The scene shows up, with no CORS error in the console.
+- [ ] A find shows on both screens.
+- [ ] A miss starts the cooldown.
+- [ ] `curl -i https://<domain>/actuator/health` gets the frontend's 404, not Spring's answer.
+- [ ] `kubectl -n spotsquad delete pod -l app=backend` brings back a healthy pod. The game in progress ends: that's
+      the known limit from ADR-1.
+
+## When something is wrong
+
+```bash
+kubectl -n spotsquad get pods                       # what isn't Running and Ready?
+kubectl -n spotsquad describe pod <pod>             # why: image not found, failed probe, out of memory
+kubectl -n spotsquad logs deployment/backend        # add --previous after a crash
+kubectl -n spotsquad top pods                       # memory, against the limits in the manifests
+kubectl -n spotsquad describe certificate,challenge # HTTPS isn't coming up
+```
+
+## Checks (no cluster needed)
+
+```bash
+kubectl kustomize deploy/k8s
+MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W 2>/dev/null || pwd)/deploy/k8s:/k8s:ro" aquasec/trivy:0.70.0 \
+  config /k8s --severity HIGH,CRITICAL --exit-code 1
+```
