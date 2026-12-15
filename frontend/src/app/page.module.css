@@ -1,7 +1,8 @@
 .page {
   flex: 1;
   display: grid;
-  place-items: center;
+  justify-items: center;
+  gap: clamp(48px, 9vh, 96px);
   padding: clamp(20px, 4vw, 56px);
 }
 
@@ -10,6 +11,8 @@
   max-width: 1240px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  /* Fills the first screen, so the village has room below and "How to play" waits for a scroll. */
+  min-height: 88vh;
   gap: clamp(28px, 5vw, 72px);
   align-items: center;
 }
@@ -32,10 +35,10 @@
 }
 
 .title {
-  font-size: clamp(3rem, 7.4vw, 6.4rem);
+  font-size: clamp(2.6rem, 5vw, 4.7rem); /* small enough to keep the name on one line */
   display: flex;
-  flex-wrap: wrap;
-  column-gap: 0.25em;
+  align-items: center;
+  column-gap: 0.06em;
 }
 .title span {
   display: inline-block;
@@ -44,13 +47,10 @@
 .title span:nth-child(2) {
   animation-delay: 90ms;
 }
-.title span:nth-child(3) {
-  animation-delay: 180ms;
-}
 .accent {
   color: var(--cream);
   background: var(--navy);
-  padding: 0 0.18em 0.06em;
+  padding: 0.06em 0.18em 0.12em;
   border-radius: 0.18em;
   box-shadow: 0.08em 0.08em 0 var(--tan);
 }
@@ -71,6 +71,7 @@
 
 @media (max-width: 860px) {
   .hero {
+    min-height: 0;
     grid-template-columns: minmax(0, 1fr);
   }
 }
