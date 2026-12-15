@@ -25,7 +25,8 @@ final class ProtocolSchemas {
     static String generate(Class<?> root) {
         ObjectNode schema = GENERATOR.generateSchema(root);
         schema.put("title", root.getSimpleName()); // json2ts names the root TypeScript type after the title
-        return JSON.writerWithDefaultPrettyPrinter().writeValueAsString(schema) + "\n";
+        return JSON.writerWithDefaultPrettyPrinter().writeValueAsString(schema)
+                .replace("\r\n", "\n") + "\n"; // Jackson indents with the platform's line ending
     }
 
     private static SchemaGenerator createGenerator() {

@@ -47,6 +47,7 @@ class OpenApiContractTest {
 
         ObjectNode spec = (ObjectNode) JSON.readTree(response.body());
         spec.remove("servers"); // holds the random test port, which isn't part of the contract
-        return JSON.writerWithDefaultPrettyPrinter().writeValueAsString(spec) + "\n";
+        return JSON.writerWithDefaultPrettyPrinter().writeValueAsString(spec)
+                .replace("\r\n", "\n") + "\n"; // Jackson indents with the platform's line ending
     }
 }
