@@ -35,12 +35,12 @@ A change is done when the checks for every module it touches pass.
 
 ## Domain language
 
-Room, host, player, round, level, hidden object, region, find, miss, cooldown. Use these exact words in code and commits.
+Room, host, player, round, level, difficulty, mode (cozy, time attack), hidden object, region, find, miss, cooldown, give up, unfound. Use these exact words in code and commits. A *miss* is a wrong click; an object nobody found is *unfound*.
 
 - **Bounded contexts:** Game (core: rooms, rounds, clicks), Catalog (levels, objects and localized names in Postgres), Session (who the player is).
 - **Aggregate:** `Room` is the root, and its `synchronized` methods are the consistency boundary. Everything that changes room state goes through it.
 - **Value objects** are records that validate themselves in their constructors.
-- **Expected outcomes are sealed result types** (`JoinResult`, `StartResult`, `ClickOutcome`, `DisconnectResult`). Exceptions are only for bugs and broken infrastructure.
+- **Expected outcomes are sealed result types** (`JoinResult`, `StartResult`, `ClickOutcome`, `GiveUpResult`, `DisconnectResult`). Exceptions are only for bugs and broken infrastructure.
 
 ## Dependency rules
 

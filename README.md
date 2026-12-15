@@ -4,15 +4,16 @@
 
 **A co-op hidden-object game for you and up to three friends, right in the browser.**
 
-Open a room, share the link, and search the same crowded scene together. Spot the golden key before anyone else and a ring lights up on every screen. Click on nothing and you sit out for two seconds, so no wild guessing. The round ends when your squad has found everything.
+Open a room, share the link, and search the same crowded scene together. Spot the golden key before anyone else and a ring lights up on every screen. Click on nothing and you sit out for two seconds, so no wild guessing. The round ends when your squad has found everything, or when the clock runs out.
 
 <!-- TODO(Hari): demo GIF -->
 
 ## Features
 
 - **Play together in real time.** Finds, misses and players joining show up on every screen over WebSocket.
+- **Pick your challenge.** Three difficulties, and two modes: cozy has no clock, time attack gives you two minutes. Stuck? The host can give up, and everyone sees the answers.
 - **No sign-up.** Pick a nickname, create a room, send the link.
-- **The server is the referee.** It judges every click and never sends the answers to the browser. If four players click the same object at once, exactly one gets the credit.
+- **The server is the referee.** It judges every click, keeps the time, and never sends the answers to the browser before the round is over. If four players click the same object at once, exactly one gets the credit.
 - **Scenes drawn with WebGL2.** A fragment shader draws the picture and the rings around found objects.
 - **A level generator (in progress).** A Python CLI asks an image model for a scene, has vision models find the objects in it, and picks the fair ones with plain code. A human approves each level.
 
