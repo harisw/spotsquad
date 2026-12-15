@@ -13,7 +13,7 @@ scene_prompt: >-
   Style: {style}
 aspect_ratio: "3:2"
 objects_per_level: 8
-objects_to_request: 12
+candidates_per_level: 12
 rules:
   area: { left: 0.02, top: 0.30, right: 0.98, bottom: 0.98 } # the square, not the sky
   min_side: 0.03

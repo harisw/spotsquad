@@ -41,20 +41,26 @@ def select_answers(
     rejected: dict[str, str] = {}
     fair: list[Pick] = []
     for spec in requested:
-        seen = [[d.box for d in found if d.label == label_key(spec.label)] for found in passes]
-        reason = _unconfirmed(seen, rules.min_iou) or _unfit(seen[0][0], rules, width, height)
-        if reason:
-            rejected[spec.slug] = reason
-        else:
+        key = label_key(spec.label)
+        seen: list[list[Box]] = []  # per pass: every box labelled as this object
+        for detections in passes:
+            seen.append([d.box for d in detections if d.label == key])
+
+        reason = _unconfirmed(seen, rules.min_iou)
+        if reason is None:
+            reason = _unfit(seen[0][0], rules, width, height)
+        if reason is None:
             fair.append(Pick(spec, seen[0][0]))
+        else:
+            rejected[spec.slug] = reason
 
     # Shuffle with the level's seed, so which fair objects win is random but repeatable.
     random.Random(seed).shuffle(fair)
     gap_x, gap_y = rules.gap * short / width, rules.gap * short / height
     picks: list[Pick] = []
     for candidate in fair:
-        crowded = next((p for p in picks if candidate.box.near(p.box, gap_x, gap_y)), None)
-        if crowded:
+        crowded = _too_close_to(candidate, picks, gap_x, gap_y)
+        if crowded is not None:
             rejected[candidate.spec.slug] = f"too close to {crowded.spec.slug}"
         elif len(picks) == wanted:
             rejected[candidate.spec.slug] = "not needed: the level is full"
@@ -73,9 +79,18 @@ def _unconfirmed(seen: list[list[Box]], min_iou: float) -> str | None:
     if min(counts) == 0:
         return f"seen by {counts.count(1)} of {len(seen)} passes"
     first = seen[0][0]
-    worst = min(first.iou(boxes[0]) for boxes in seen[1:]) if len(seen) > 1 else 1.0
+    worst = 1.0
+    for boxes in seen[1:]:
+        worst = min(worst, first.iou(boxes[0]))
     if worst < min_iou:
         return f"the passes disagree on where it is (IoU {worst:.2f})"
+    return None
+
+
+def _too_close_to(candidate: Pick, picks: list[Pick], gap_x: float, gap_y: float) -> Pick | None:
+    for pick in picks:
+        if candidate.box.near(pick.box, gap_x, gap_y):
+            return pick
     return None
 
 

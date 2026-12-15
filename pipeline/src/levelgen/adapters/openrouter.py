@@ -22,24 +22,27 @@ def openrouter_client(api_key: str) -> ApiClient:
 
 
 def require_free(models: tuple[str, ...], allow_paid: bool) -> None:
-    if not allow_paid and (paid := [m for m in models if not m.endswith(":free")]):
+    if allow_paid:
+        return
+    paid = [m for m in models if not m.endswith(":free")]
+    if paid:
         raise PaidModelError(f"not free: {paid}. Pass --allow-paid if you mean it.")
 
 
 def free_models(api: ApiClient) -> dict[str, list[str]]:
     """Free image and vision models right now. The list changes often: check, don't hardcode."""
-    images = api.get("images/models")["data"]
-    everything = api.get("models")["data"]
-    return {
-        "image": sorted(m["id"] for m in images if m["id"].endswith(":free")),
-        "vision": sorted(
-            m["id"]
-            for m in everything
-            if m["id"].endswith(":free")
-            and "image" in m.get("architecture", {}).get("input_modalities", [])
-            and "text" in m.get("architecture", {}).get("output_modalities", [])
-        ),
-    }
+    image_models = api.get("images/models")["data"]
+    free_image = [m["id"] for m in image_models if m["id"].endswith(":free")]
+
+    free_vision: list[str] = []
+    for model in api.get("models")["data"]:
+        architecture = model.get("architecture", {})
+        reads_images = "image" in architecture.get("input_modalities", [])
+        writes_text = "text" in architecture.get("output_modalities", [])
+        if model["id"].endswith(":free") and reads_images and writes_text:
+            free_vision.append(model["id"])
+
+    return {"image": sorted(free_image), "vision": sorted(free_vision)}
 
 
 class OpenRouterImages:

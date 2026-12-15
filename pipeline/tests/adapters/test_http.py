@@ -51,7 +51,8 @@ def test_a_dropped_connection_is_retried() -> None:
     calls = iter([None, httpx.Response(200, json={"ok": True})])
 
     def handler(request: httpx.Request) -> httpx.Response:
-        if (response := next(calls)) is None:
+        response = next(calls)
+        if response is None:
             raise httpx.ConnectError("connection reset", request=request)
         return response
 

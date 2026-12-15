@@ -64,13 +64,15 @@ def run_levels(
 ) -> RunReport:
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "run.json").write_text(settings.model_dump_json(indent=2), encoding="utf-8")
-    run = RunInfo(settings.run_id, generator_name, settings.git_sha)
+    run = RunInfo(run_id=settings.run_id, generator=generator_name, git_sha=settings.git_sha)
     report = RunReport()
 
     with bound_contextvars(run_id=settings.run_id):
         for index in range(1, settings.levels + 1):
             info = LevelInfo(
-                f"{theme.slug}-{index:03d}", theme.slug, level_seed(settings.seed, index)
+                level=f"{theme.slug}-{index:03d}",
+                theme=theme.slug,
+                seed=level_seed(settings.seed, index),
             )
             level_folder = folder / info.level
             if (level_folder / "bundle" / "manifest.json").exists():

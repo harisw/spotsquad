@@ -60,7 +60,11 @@ def parse_detections(text: str, box_format: BoxFormat) -> list[Detection]:
         raise DetectionParseError(f"the reply's list is not valid JSON: {error}") from error
     if not isinstance(items, list):
         raise DetectionParseError("the reply's JSON is not a list")
-    found = [d for item in items if (d := _detection(item, box_format)) is not None]
+    found: list[Detection] = []
+    for item in items:
+        detection = _detection(item, box_format)
+        if detection is not None:
+            found.append(detection)
     if items and not found:
         # Every item was unreadable: that's a format we don't understand, not "saw nothing".
         raise DetectionParseError(f"none of the {len(items)} items has a label and a box")
@@ -71,8 +75,13 @@ def _detection(item: object, box_format: BoxFormat) -> Detection | None:
     """One {"label", "box"} item, or None when it is malformed. The raw reply is kept on disk."""
     if not isinstance(item, dict):
         return None
+    label = item.get("label")
     # Models trained on Gemini-style output write "box_2d" whatever the prompt asked for.
-    label, numbers = item.get("label"), next((item[k] for k in BOX_KEYS if k in item), None)
+    numbers = None
+    for key in BOX_KEYS:
+        if key in item:
+            numbers = item[key]
+            break
     if not isinstance(label, str) or not isinstance(numbers, list) or len(numbers) != 4:
         return None
     # bool is a subclass of int in Python: without the second check, true would read as 1.
@@ -80,8 +89,14 @@ def _detection(item: object, box_format: BoxFormat) -> Detection | None:
         return None
     if box_format is BoxFormat.YXYX_1000:
         numbers = [numbers[1], numbers[0], numbers[3], numbers[2]]
-    x1, y1, x2, y2 = (min(max(float(n), 0.0), 1000.0) / 1000 for n in numbers)
+    x1, y1, x2, y2 = [_to_fraction(n) for n in numbers]
     left, right, top, bottom = min(x1, x2), max(x1, x2), min(y1, y2), max(y1, y2)
     if left == right or top == bottom:
         return None
     return Detection(label_key(label), Box(left, top, right, bottom))
+
+
+def _to_fraction(coordinate: float) -> float:
+    """0-1000 to 0-1. Models sometimes overshoot the edge, so clamp first."""
+    clamped = min(max(float(coordinate), 0.0), 1000.0)
+    return clamped / 1000

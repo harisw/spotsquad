@@ -58,7 +58,7 @@ class Theme(ThemeModel):
     scene_prompt: str = Field(min_length=1)  # uses {objects} and {style}
     aspect_ratio: str = Field(default="3:2", pattern=r"^\d+:\d+$")
     objects_per_level: int = Field(default=8, ge=1)
-    objects_to_request: int = Field(default=12, ge=1)  # more than we need: some won't make it
+    candidates_per_level: int = Field(default=12, ge=1)  # more than we need: some won't make it
     rules: Rules = Rules()
     objects: list[ObjectSpec]
 
@@ -68,13 +68,13 @@ class Theme(ThemeModel):
         labels = [label_key(o.label) for o in self.objects]
         if len(set(slugs)) != len(slugs) or len(set(labels)) != len(labels):
             raise ValueError("object slugs and labels must be unique within a theme")
-        if not self.objects_per_level <= self.objects_to_request <= len(self.objects):
-            raise ValueError("need objects_per_level <= objects_to_request <= number of objects")
+        if not self.objects_per_level <= self.candidates_per_level <= len(self.objects):
+            raise ValueError("need objects_per_level <= candidates_per_level <= number of objects")
         return self
 
     def request(self, seed: int) -> list[ObjectSpec]:
         """The objects one level asks the image model for. Same seed, same objects."""
-        return random.Random(seed).sample(self.objects, self.objects_to_request)
+        return random.Random(seed).sample(self.objects, self.candidates_per_level)
 
     def scene_text(self, requested: list[ObjectSpec]) -> str:
         listing = "\n".join(f"- {o.label}" for o in requested)

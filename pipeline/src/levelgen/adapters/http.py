@@ -27,14 +27,18 @@ class Throttle:
         clock: Callable[[], float] = time.monotonic,
         sleep: Callable[[float], None] = time.sleep,
     ) -> None:
-        self._interval, self._clock, self._sleep = interval, clock, sleep
+        self._interval = interval
+        self._clock = clock
+        self._sleep = sleep
         self._last: float | None = None
 
     def wait(self) -> None:
         now = self._clock()
-        if self._last is not None and (pause := self._last + self._interval - now) > 0:
-            self._sleep(pause)
-            now += pause
+        if self._last is not None:
+            pause = self._last + self._interval - now
+            if pause > 0:
+                self._sleep(pause)
+                now += pause
         self._last = now
 
 
