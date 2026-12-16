@@ -1,42 +1,28 @@
 import { useEffect, useState } from "react";
 import type { components } from "@/contracts/openapi";
-import { difficultyName } from "@/shared/difficulty";
 import { api, unwrap } from "./client";
 
-/** A daily puzzle as a choice the host can make. `date` is its id. */
-export type DailyOption = { date: string; name: string; hint: string };
+export type DailiesOfWeek = components["schemas"]["DailiesOfWeek"];
 
-/** This week's dailies, newest first. Empty while loading, and when there are none: a random level always works. */
-export function useDailies(): DailyOption[] {
-  const [dailies, setDailies] = useState<DailyOption[]>([]);
+export type Dailies = { status: "loading" } | { status: "failed" } | { status: "ready"; week: DailiesOfWeek };
+
+/** This week's dailies. Asked for again when `refreshKey` changes: a page can stay open past midnight. */
+export function useDailies(refreshKey: string): Dailies {
+  const [dailies, setDailies] = useState<Dailies>({ status: "loading" });
   useEffect(() => {
     let cancelled = false;
     unwrap(api.GET("/api/dailies"))
       .then((week) => {
-        if (!cancelled) setDailies(toOptions(week));
+        if (!cancelled) setDailies({ status: "ready", week });
       })
-      .catch((e: unknown) => console.error("Couldn't load the daily puzzles", e)); // extra choices, not worth an error
+      .catch((e: unknown) => {
+        console.error("Couldn't load the daily puzzles", e);
+        // An older answer is still better than none.
+        if (!cancelled) setDailies((known) => (known.status === "ready" ? known : { status: "failed" }));
+      });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [refreshKey]);
   return dailies;
-}
-
-function toOptions({ today, dailies }: components["schemas"]["DailiesOfWeek"]): DailyOption[] {
-  return dailies.map(({ date, difficulty, theme }) => ({
-    date,
-    name: date === today ? "Today's puzzle" : weekday(date),
-    hint: `${themeName(theme)} · ${difficultyName(difficulty)}`,
-  }));
-}
-
-/** "korean-village" -> "Korean village" */
-function themeName(slug: string): string {
-  return slug.charAt(0).toUpperCase() + slug.slice(1).replaceAll("-", " ");
-}
-
-/** Read and shown in UTC, so the browser's time zone can't move the date to the day before. */
-function weekday(date: string): string {
-  return new Intl.DateTimeFormat("en", { weekday: "long", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
 }

@@ -10,6 +10,7 @@
         <span th:text="'Theme ' + ${run.theme()} + ', ' + (${run.style().isEmpty()} ? 'random styles' : 'style ' + ${run.style()}) + ', difficulty ' + ${run.difficulty()} + ', seed ' + ${run.seed()} + '.'"></span>
         <a th:if="${traceLink}" th:href="${traceLink}" target="_blank" rel="noopener">Open trace</a>
     </p>
+    <form th:if="${run.canContinue()}" th:action="@{/admin/runs/{run}/continue(run=${run.id()})}" method="post"><button>Continue this run</button></form>
     <p class="notice" id="unavailable" role="status" hidden>The pipeline doesn't answer. This is the last state it saved.</p>
     <div id="status" th:data-events="@{/admin/runs/{run}/events(run=${run.id()})}">
         <th:block th:insert="~{admin/run-status}"></th:block>

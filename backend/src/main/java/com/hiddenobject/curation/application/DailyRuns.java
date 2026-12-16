@@ -48,7 +48,7 @@ public class DailyRuns {
         for (int ahead = 1; ahead <= settings.leadDays(); ahead++) {
             LocalDate date = today().plusDays(ahead);
             if (published.dailyTheme(date).isPresent() || !needsTheMachine(date)) continue;
-            if (!start(date)) return; // busy or down: the next tick tries again
+            if (!start(date)) return; // full or down: the next tick tries again
         }
     }
 
@@ -77,7 +77,7 @@ public class DailyRuns {
                 log.info("Daily run {} with theme {} is {}", run.id(), run.theme(), run.status());
                 yield true;
             }
-            case StartRunResult.Busy() -> false;
+            case StartRunResult.QueueFull(String reason) -> false;
             case StartRunResult.Unavailable() -> false;
             case StartRunResult.Refused(String reason) -> {
                 log.error("The pipeline refused the daily run for {}: {}", date, reason);

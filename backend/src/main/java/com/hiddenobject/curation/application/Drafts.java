@@ -26,6 +26,11 @@ public interface Drafts {
     /** Copies the bundle to where approved ones are kept. The preview stays behind. */
     void copyToApproved(String runId, String level);
 
+    /** The names of the levels kept there, whether or not they are in the game. */
+    Set<String> approved();
+
+    Optional<BundleFiles> approvedBundle(String level);
+
     /** Deletes the level's folder, and nothing else of the run. */
     void delete(String runId, String level);
 }

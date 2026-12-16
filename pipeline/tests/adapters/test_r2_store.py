@@ -28,6 +28,21 @@ def test_a_run_nobody_started_is_none_not_an_error() -> None:
         assert R2DraftStore(client, "drafts").load_run("daily-2026-12-19") is None
 
 
+def test_lists_the_runs_over_every_page() -> None:
+    client = fake_client()
+    asked = {"Bucket": "drafts", "Delimiter": "/"}
+    with Stubber(client) as stub:
+        first = {
+            "CommonPrefixes": [{"Prefix": "daily-2026-12-19/"}],
+            "IsTruncated": True,
+            "NextContinuationToken": "more",
+        }
+        stub.add_response("list_objects_v2", first, asked)
+        last = {"CommonPrefixes": [{"Prefix": "manual-1/"}], "IsTruncated": False}
+        stub.add_response("list_objects_v2", last, {**asked, "ContinuationToken": "more"})
+        assert R2DraftStore(client, "drafts").run_ids() == ["daily-2026-12-19", "manual-1"]
+
+
 def test_a_draft_goes_under_its_run_with_the_manifest_last(tmp_path: Path) -> None:
     names = ["preview.png", "scene.png", "answer.json", "manifest.json"]
     for name in names:

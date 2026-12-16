@@ -64,8 +64,9 @@ set_tag_if_changed() {
   fi
 }
 
+# Not `get --raw /readyz`: Git Bash would turn that path into C:/Program Files/Git/readyz.
 cluster_answers() {
-  kubectl get --raw /readyz --request-timeout=3s >/dev/null 2>&1
+  kubectl get namespace default --request-timeout=3s >/dev/null 2>&1
 }
 
 # The Kubernetes port is closed to the internet. A tunnel that's already open is used as it is.
@@ -75,11 +76,12 @@ open_tunnel() {
   echo "Opening the SSH tunnel..."
   ssh -N -o ExitOnForwardFailure=yes -L 6443:127.0.0.1:6443 "$SPOTSQUAD_SERVER" &
   tunnel_pid=$!
-  for _ in {1..30}; do
+  for _ in {1..60}; do # long enough to type a password
     if cluster_answers; then return; fi
     kill -0 "$tunnel_pid" 2>/dev/null || fail "the SSH tunnel closed"
     sleep 1
   done
+  kubectl get namespace default --request-timeout=3s || true # this time, show why
   fail "the cluster doesn't answer through the tunnel"
 }
 

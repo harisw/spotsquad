@@ -17,7 +17,7 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 from levelgen.application.ports import QuotaExhaustedError, Reply
 from levelgen.domain.style import load_styles
 from levelgen.domain.theme import ObjectSpec, Theme
-from levelgen.grpc_server import Runs, load_themes, make_server
+from levelgen.grpc_server import MAX_RUNS, Runs, load_themes, make_server
 from levelgen.pb import pipeline_pb2 as pb
 from levelgen.pb.pipeline_pb2_grpc import LevelPipelineServiceStub
 from tests.conftest import PIPELINE, FakeGenerator, seen
@@ -29,6 +29,9 @@ class MemoryDrafts:
     def __init__(self) -> None:
         self.runs: dict[str, str] = {}
         self.levels: list[str] = []
+
+    def run_ids(self) -> list[str]:
+        return sorted(self.runs)
 
     def load_run(self, run_id: str) -> str | None:
         return self.runs.get(run_id)
@@ -61,9 +64,11 @@ class Gate(FakeGenerator):
 
     def __init__(self) -> None:
         super().__init__()
+        self.asked = threading.Event()
         self.opened = threading.Event()
 
     def generate(self, prompt: str, aspect_ratio: str) -> Reply:
+        self.asked.set()
         assert self.opened.wait(SECONDS)
         return super().generate(prompt, aspect_ratio)
 
@@ -75,6 +80,7 @@ def serving(
     themes = load_themes(PIPELINE / "themes")
     styles = load_styles(PIPELINE / "styles.yaml")
     runs = Runs(drafts, themes, styles, generator, Eyes(themes["market"]), work, "test", None)
+    runs.restore()
     server = make_server(runs)
     port = server.add_insecure_port("localhost:0")
     server.start()
@@ -154,22 +160,83 @@ def test_levels_get_the_chosen_style_or_a_random_one_each(tmp_path: Path) -> Non
     assert len({level.style for level in surprise.levels}) > 1
 
 
-def test_the_same_id_is_the_same_run_and_another_has_to_wait(tmp_path: Path) -> None:
+def test_the_same_id_is_the_same_run(tmp_path: Path) -> None:
     gate = Gate()
     with serving(MemoryDrafts(), gate, tmp_path) as (stub, _):
         first = stub.StartRun(request(), timeout=SECONDS).run
         again = stub.StartRun(request(), timeout=SECONDS).run
         assert again.created_at == first.created_at
-        with pytest.raises(grpc.RpcError) as busy:
-            stub.StartRun(request("manual-1"), timeout=SECONDS)
-        assert busy.value.code() is grpc.StatusCode.RESOURCE_EXHAUSTED
-
         gate.opened.set()
         watch(stub)
         finished = stub.StartRun(request(), timeout=SECONDS).run
         assert finished.status == pb.RUN_STATUS_SUCCEEDED
         assert len(gate.prompts) == 1  # asking again for a finished run costs nothing
-        stub.StartRun(request("manual-1"), timeout=SECONDS)  # and the next one can start
+
+
+def test_runs_wait_for_their_turn_until_the_queue_is_full(tmp_path: Path) -> None:
+    drafts, gate = MemoryDrafts(), Gate()
+    ids = [f"manual-{number:02d}" for number in range(MAX_RUNS)]
+    with serving(drafts, gate, tmp_path) as (stub, _):
+        for run_id in ids:
+            run = stub.StartRun(request(run_id), timeout=SECONDS).run
+            assert run.status == pb.RUN_STATUS_QUEUED
+        with pytest.raises(grpc.RpcError) as full:
+            stub.StartRun(request("manual-99"), timeout=SECONDS)
+        assert full.value.code() is grpc.StatusCode.RESOURCE_EXHAUSTED
+        assert "manual-99" not in drafts.runs
+        stub.StartRun(request(ids[-1]), timeout=SECONDS)  # one that waits already is no extra one
+
+        gate.opened.set()
+        assert watch(stub, ids[-1])[-1].status == pb.RUN_STATUS_SUCCEEDED
+        stub.StartRun(request("manual-99"), timeout=SECONDS)  # now there is room
+        watch(stub, "manual-99")
+    assert drafts.levels == [f"{run_id}/{run_id}-001" for run_id in [*ids, "manual-99"]]
+
+
+def test_a_failed_run_does_not_hold_up_the_next(tmp_path: Path) -> None:
+    class NoQuotaAtFirst(Gate):
+        def generate(self, prompt: str, aspect_ratio: str) -> Reply:
+            reply = super().generate(prompt, aspect_ratio)
+            if len(self.prompts) == 1:
+                raise QuotaExhaustedError("all models are cooling down")
+            return reply
+
+    gate = NoQuotaAtFirst()
+    with serving(MemoryDrafts(), gate, tmp_path) as (stub, _):
+        stub.StartRun(request("manual-1"), timeout=SECONDS)
+        stub.StartRun(request("manual-2"), timeout=SECONDS)
+        gate.opened.set()
+        assert watch(stub, "manual-2")[-1].status == pb.RUN_STATUS_SUCCEEDED
+        assert watch(stub, "manual-1")[-1].status == pb.RUN_STATUS_FAILED
+
+
+def test_the_queue_survives_a_restart(tmp_path: Path) -> None:
+    drafts = MemoryDrafts()
+    themes = load_themes(PIPELINE / "themes")
+    styles = load_styles(PIPELINE / "styles.yaml")
+    gate = Gate()
+    eyes = Eyes(themes["market"])
+    before = Runs(drafts, themes, styles, gate, eyes, tmp_path / "pod-1", "test", None)
+    for run_id in ("manual-2", "manual-1"):  # not in the order of their names
+        before.start(request(run_id))
+    assert gate.asked.wait(SECONDS)
+    stopping = threading.Thread(target=before.stop)
+    stopping.start()
+    assert before._stopping.wait(SECONDS)
+    gate.opened.set()  # the picture in progress is finished, and nothing after it
+    stopping.join()
+    assert len(gate.prompts) == 1
+    for saved in drafts.runs.values():
+        assert json_format.Parse(saved, pb.Run()).status == pb.RUN_STATUS_QUEUED
+
+    crashed = pb.Run(run_id="manual-3", status=pb.RUN_STATUS_RUNNING, theme="market")
+    drafts.save_run("manual-3", json_format.MessageToJson(crashed))
+    with serving(drafts, FakeGenerator(), tmp_path / "pod-2") as (stub, _):
+        assert watch(stub, "manual-1")[-1].status == pb.RUN_STATUS_SUCCEEDED
+        assert watch(stub, "manual-2")[-1].status == pb.RUN_STATUS_SUCCEEDED
+        # It may be what crashed the process, so it isn't tried again by itself.
+        assert watch(stub, "manual-3")[-1].status == pb.RUN_STATUS_FAILED
+    assert drafts.levels == ["manual-2/manual-2-001", "manual-1/manual-1-001"]
 
 
 def test_a_run_that_lost_its_process_continues_with_what_is_left(tmp_path: Path) -> None:

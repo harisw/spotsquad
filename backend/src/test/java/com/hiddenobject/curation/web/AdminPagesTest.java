@@ -1,6 +1,7 @@
 package com.hiddenobject.curation.web;
 
 import com.hiddenobject.TestcontainersConfiguration;
+import com.hiddenobject.catalog.importer.BundleFiles;
 import com.hiddenobject.curation.application.DraftManifest;
 import com.hiddenobject.curation.application.Drafts;
 import com.hiddenobject.curation.application.Drafts.SavedRun;
@@ -13,6 +14,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.core.authority.FactorGrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -57,11 +59,13 @@ class AdminPagesTest {
     private static final String LEVEL = ID + "-001";
 
     @Autowired MockMvc mvc;
+    @Autowired JdbcClient jdbc;
     @MockitoBean Pipeline pipeline;
     @MockitoBean Drafts drafts;
 
     @BeforeEach
     void oneRunningRunWithADraft() {
+        jdbc.sql("delete from levels").update();
         var saved = new SavedRun(run(Run.Status.RUNNING), Set.of(LEVEL));
         when(drafts.runs()).thenReturn(List.of(saved));
         when(drafts.run(ID)).thenReturn(Optional.of(saved));
@@ -89,13 +93,75 @@ class AdminPagesTest {
     }
 
     @Test
+    void saysHowManyRunsAreInTheQueue() throws Exception {
+        mvc.perform(get("/admin").with(admin())).andExpect(content().string(containsString("1 waiting or running")));
+        when(drafts.runs()).thenReturn(List.of(new SavedRun(run(Run.Status.SUCCEEDED), Set.of())));
+        mvc.perform(get("/admin").with(admin())).andExpect(content().string(not(containsString("waiting or running"))));
+    }
+
+    @Test
+    void aRunThatStoppedEarlyCanContinue() throws Exception {
+        mvc.perform(get("/admin/runs/" + ID).with(admin())).andExpect(content().string(not(containsString("/continue"))));
+        var missing = new Run.Level(LEVEL, "ghibli", Run.LevelStatus.PENDING, "", List.of());
+        var stopped = new Run(ID, Run.Status.FAILED, "market", "", 2, 7, List.of(missing), "no credits", "", Instant.EPOCH);
+        when(drafts.run(ID)).thenReturn(Optional.of(new SavedRun(stopped, Set.of())));
+        when(pipeline.start(any())).thenReturn(new StartRunResult.Started(run(Run.Status.QUEUED)));
+        mvc.perform(get("/admin/runs/" + ID).with(admin())).andExpect(content().string(containsString("/continue")));
+        mvc.perform(post("/admin/runs/" + ID + "/continue").with(admin()).with(csrf()))
+                .andExpect(redirectedUrl("/admin/runs/" + ID));
+        verify(pipeline).start(new Pipeline.RunRequest(ID, "market", "", 1, 7, 2));
+    }
+
+    @Test
+    void showsDraftsAndPublishedLevelsWithTheirAnswers() throws Exception {
+        jdbc.sql("""
+                insert into levels (slug, image_url, width, height, difficulty, featured_on)
+                values ('old-market', 'https://scenes.example/old.png', 1000, 500, 3, '2026-12-01')""").update();
+        jdbc.sql("insert into objects (slug, prompt_label) values ('test-broom', 'a broom'), ('test-coin', 'a coin')").update();
+        jdbc.sql("insert into object_names (object_id, locale, name) select id, 'en', 'Broom' from objects where slug = 'test-broom'").update();
+        jdbc.sql("""
+                insert into level_objects (level_id, object_id, shape, x, y, w, h)
+                select l.id, o.id, case o.slug when 'test-broom' then 'RECT' else 'ELLIPSE' end, 0.5, 0.5, 0.1, 0.2
+                from levels l, objects o where l.slug = 'old-market' and o.slug like 'test-%'""").update();
+
+        mvc.perform(get("/admin/levels").with(admin())).andExpect(status().isOk())
+                .andExpect(content().string(containsString("/levels/" + LEVEL + "/preview.png")))
+                .andExpect(content().string(containsString("https://scenes.example/old.png")))
+                .andExpect(content().string(containsString("difficulty 3, daily of 2026-12-01")))
+                .andExpect(content().string(not(containsString("<text"))));
+        mvc.perform(get("/admin/levels/old-market").with(admin())).andExpect(status().isOk())
+                .andExpect(content().string(containsString("viewBox=\"0 0 1000 500\"")))
+                .andExpect(content().string(containsString("<rect x=\"500.0\" y=\"250.0\" width=\"100.0\" height=\"100.0\">")))
+                .andExpect(content().string(containsString("<ellipse cx=\"550.0\" cy=\"300.0\" rx=\"50.0\" ry=\"50.0\">")))
+                .andExpect(content().string(containsString(">Broom</text>")))
+                .andExpect(content().string(containsString(">test-coin</text>"))); // it has no English name
+        mvc.perform(get("/admin/levels/nowhere").with(admin())).andExpect(status().isNotFound());
+        mvc.perform(get("/admin/levels")).andExpect(status().is3xxRedirection()); // to the login
+    }
+
+    @Test
+    void offersToImportApprovedLevelsThatAreNotInTheGame() throws Exception {
+        mvc.perform(get("/admin/levels").with(admin())).andExpect(content().string(not(containsString("/levels/import"))));
+        when(drafts.approved()).thenReturn(Set.of("park-001"));
+        when(drafts.approvedBundle("park-001")).thenReturn(Optional.of(new BundleFiles(
+                """
+                {"schemaVersion": 1, "level": "park-002", "objects": []}""".getBytes(), new byte[0], new byte[0])));
+        mvc.perform(get("/admin/levels").with(admin()))
+                .andExpect(content().string(containsString("value=\"park-001\" checked")));
+        mvc.perform(post("/admin/levels/import").with(admin()).with(csrf()).param("level", "park-001"))
+                .andExpect(redirectedUrl("/admin/levels"))
+                .andExpect(flash().attribute("problem", "Not imported: park-001: the manifest is for park-002"));
+        mvc.perform(post("/admin/levels/import").with(admin()).with(csrf())).andExpect(redirectedUrl("/admin/levels"));
+    }
+
+    @Test
     void startsARunOrSaysWhyNot() throws Exception {
         when(pipeline.start(any())).thenReturn(new StartRunResult.Started(run(Run.Status.QUEUED)));
-        mvc.perform(start()).andExpect(redirectedUrl("/admin/runs/" + ID));
+        mvc.perform(start()).andExpect(redirectedUrl("/admin")).andExpect(flash().attribute("done", containsString(ID)));
         verify(pipeline).start(argThat(request -> request.theme().equals("market") && request.style().equals("pixar")));
-        when(pipeline.start(any())).thenReturn(new StartRunResult.Busy());
+        when(pipeline.start(any())).thenReturn(new StartRunResult.QueueFull("10 runs are waiting or running"));
         mvc.perform(start()).andExpect(redirectedUrl("/admin"))
-                .andExpect(flash().attribute("problem", startsWith("Another run")));
+                .andExpect(flash().attribute("problem", startsWith("The queue is full: 10 runs")));
     }
 
     @Test

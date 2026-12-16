@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{admin/layout :: head('Levels')}"></head>
+<body>
+<th:block th:replace="~{admin/layout :: top}"></th:block>
+<main>
+    <h1>Levels</h1>
+    <h2>Waiting for review</h2>
+    <p class="muted">Open a level and approve it to put it in the game.</p>
+    <p th:if="${runs.isEmpty()}">Nothing to review.</p>
+    <ul class="levels" th:unless="${runs.isEmpty()}">
+        <th:block th:each="review : ${runs}">
+        <li th:each="entry : ${review.levels()}" th:if="${entry.state().name() == 'WAITING'}" th:with="run=${review.run()}, level=${entry.level()}">
+            <a th:href="@{/admin/runs/{run}/levels/{level}(run=${run.id()},level=${level.name()})}">
+                <img loading="lazy" th:src="@{/admin/runs/{run}/levels/{level}/preview.png(run=${run.id()},level=${level.name()})}"
+                     alt="The scene, with every hidden object outlined">
+                <span th:text="${level.name()}"></span>
+            </a>
+            <small th:text="${run.theme()} + ', ' + ${level.style()} + ', difficulty ' + ${run.difficulty()}"></small>
+        </li>
+        </th:block>
+    </ul>
+
+    <th:block th:unless="${notImported.isEmpty()}">
+    <h2>Approved, but not in the game</h2>
+    <form th:action="@{/admin/levels/import}" method="post">
+        <p><label class="tick" th:each="level : ${notImported}"><input type="checkbox" name="level" th:value="${level}" checked> <span th:text="${level}"></span></label></p>
+        <button>Import into the game</button>
+    </form>
+    </th:block>
+
+    <h2>In the game</h2>
+    <p th:if="${published.isEmpty()}">No levels yet.</p>
+    <ul class="levels" th:unless="${published.isEmpty()}">
+        <li th:each="solved : ${published}" th:with="level=${solved.level()}">
+            <a th:href="@{/admin/levels/{slug}(slug=${level.slug()})}">
+                <th:block th:replace="~{admin/scene :: scene(${solved}, false)}"></th:block>
+                <span th:text="${level.slug()}"></span>
+            </a>
+            <small th:text="${level.theme()} + ', difficulty ' + ${level.difficulty()} + (${level.featuredOn()} ? ', daily of ' + ${level.featuredOn()} : '')"></small>
+        </li>
+    </ul>
+</main>
+</body>
+</html>

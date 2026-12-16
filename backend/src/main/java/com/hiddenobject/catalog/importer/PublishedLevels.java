@@ -1,20 +1,68 @@
 package com.hiddenobject.catalog.importer;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
 /** What curation may know and decide about levels in the catalog: which are there, and which is a day's puzzle. */
 @Service
 public class PublishedLevels {
+    /** @param theme the slug for a level from before manifests were kept */
+    public record PublishedLevel(String slug, String imageUrl, int width, int height, int difficulty, String theme,
+                                 @Nullable LocalDate featuredOn) {}
+
+    /** Where an object is: the box around it, in fractions of the picture. An ellipse fills its box. */
+    public record Answer(String name, boolean ellipse, double x, double y, double w, double h) {}
+
+    public record SolvedLevel(PublishedLevel level, List<Answer> answers) {}
+
     private final JdbcClient jdbc;
 
     PublishedLevels(JdbcClient jdbc) {
         this.jdbc = jdbc;
+    }
+
+    /** Every level with its answers, the newest first. */
+    public List<SolvedLevel> all() {
+        return solved("true", Map.of());
+    }
+
+    public Optional<SolvedLevel> find(String slug) {
+        return solved("l.slug = :slug", Map.of("slug", slug)).stream().findFirst();
+    }
+
+    private List<SolvedLevel> solved(String condition, Map<String, ?> params) {
+        Map<PublishedLevel, List<Answer>> answers = new LinkedHashMap<>();
+        jdbc.sql("""
+                        select l.slug, l.image_url, l.width, l.height, l.difficulty, l.featured_on,
+                               coalesce(l.manifest ->> 'theme', l.slug) as theme,
+                               coalesce(n.name, o.slug) as name, lo.shape, lo.x, lo.y, lo.w, lo.h
+                        from levels l
+                        join level_objects lo on lo.level_id = l.id
+                        join objects o on o.id = lo.object_id
+                        left join object_names n on n.object_id = o.id and n.locale = 'en'
+                        where %s
+                        order by l.id desc, name
+                        """.formatted(condition))
+                .params(params)
+                .query(row -> {
+                    var level = new PublishedLevel(row.getString("slug"), row.getString("image_url"),
+                            row.getInt("width"), row.getInt("height"), row.getInt("difficulty"), row.getString("theme"),
+                            row.getObject("featured_on", LocalDate.class));
+                    answers.computeIfAbsent(level, added -> new ArrayList<>()).add(new Answer(row.getString("name"),
+                            row.getString("shape").equals("ELLIPSE"), row.getDouble("x"), row.getDouble("y"),
+                            row.getDouble("w"), row.getDouble("h")));
+                });
+        return answers.entrySet().stream().map(entry -> new SolvedLevel(entry.getKey(), entry.getValue())).toList();
     }
 
     /** Those of the slugs that are in the catalog. */

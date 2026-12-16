@@ -116,7 +116,8 @@ importer copies the scene to the public bucket. `preview.png` stays local.
 
 `levelgen-server` serves [`contracts/pipeline/v1/pipeline.proto`](../contracts/pipeline/v1/pipeline.proto) on port 9090.
 
-- **One run at a time.** `StartRun` answers at once; a second run gets `RESOURCE_EXHAUSTED` until the first one ends.
+- **One run at a time, the others wait.** `StartRun` answers at once. Up to 10 runs can be waiting or running; one more gets
+  `RESOURCE_EXHAUSTED`. After a restart the queue goes on. Only a run that was cut off by a crash fails, because it may be the cause.
 - **The caller picks the run id**, so asking twice is harmless. The same id continues an unfinished run: built and
   rejected levels stay as they are.
 - **Everything it keeps is in the drafts bucket** (`R2_DRAFTS_BUCKET`): `<run>/run.json` after every change, and

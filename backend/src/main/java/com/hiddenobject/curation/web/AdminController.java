@@ -30,7 +30,7 @@ import java.util.UUID;
 import java.util.function.Supplier;
 import java.util.concurrent.ThreadLocalRandom;
 
-/** The three admin pages. Names in a path only allow what the pipeline makes: they become keys in a bucket. */
+/** Runs, and reviewing what they made. Names in a path only allow what the pipeline makes: they become keys in a bucket. */
 @Controller
 @RequestMapping("/admin")
 class AdminController {
@@ -56,7 +56,9 @@ class AdminController {
 
     @GetMapping
     String runs(Model model) {
-        model.addAttribute("runs", curation.runs());
+        List<RunReview> runs = curation.runs();
+        model.addAttribute("runs", runs);
+        model.addAttribute("queued", runs.stream().filter(review -> !review.run().isOver()).count());
         List<String> themes = orNone(pipeline::themes);
         model.addAttribute("themes", themes);
         model.addAttribute("styles", themes.isEmpty() ? themes : orNone(pipeline::styles)); // don't wait for it twice
@@ -78,17 +80,28 @@ class AdminController {
     @PostMapping("/runs")
     String start(@RequestParam String theme, @RequestParam String style, @RequestParam int levels, @RequestParam int difficulty, @RequestParam long seed, RedirectAttributes flash) {
         String runId = "manual-" + UUID.randomUUID();
-        return switch (pipeline.start(new Pipeline.RunRequest(runId, theme, style, levels, seed, difficulty))) {
-            case StartRunResult.Started(Run run) -> "redirect:/admin/runs/" + run.id();
-            case StartRunResult.Busy() -> back(flash, "Another run is still going on. Try again when it's done.");
-            case StartRunResult.Refused(String reason) -> back(flash, "The pipeline refused: " + reason);
-            case StartRunResult.Unavailable() -> back(flash, "The pipeline doesn't answer.");
-        };
+        queue(new Pipeline.RunRequest(runId, theme, style, levels, seed, difficulty), flash);
+        return "redirect:/admin"; // not to the run: the next one can be added right away
     }
 
-    private static String back(RedirectAttributes flash, String problem) {
-        flash.addFlashAttribute("problem", problem);
-        return "redirect:/admin";
+    /** For a run that stopped early, for example when the credits were used up. */
+    @PostMapping(RUN + "/continue")
+    String proceed(@PathVariable String run, RedirectAttributes flash) {
+        Run stopped = drafts.run(run).orElseThrow(AdminController::notFound).run();
+        queue(new Pipeline.RunRequest(stopped.id(), stopped.theme(), stopped.style(), stopped.levels().size(),
+                stopped.seed(), stopped.difficulty()), flash);
+        return "redirect:/admin/runs/" + run;
+    }
+
+    private void queue(Pipeline.RunRequest request, RedirectAttributes flash) {
+        switch (pipeline.start(request)) {
+            case StartRunResult.Started(Run run) -> flash.addFlashAttribute("done", "Added " + run.id() + " to the queue.");
+            case StartRunResult.QueueFull(String reason) ->
+                    flash.addFlashAttribute("problem", "The queue is full: " + reason + ". Try again when one is done.");
+            case StartRunResult.Refused(String reason) ->
+                    flash.addFlashAttribute("problem", "The pipeline refused: " + reason);
+            case StartRunResult.Unavailable() -> flash.addFlashAttribute("problem", "The pipeline doesn't answer.");
+        }
     }
 
     @GetMapping(RUN)

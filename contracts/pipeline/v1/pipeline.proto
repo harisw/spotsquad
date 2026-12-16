@@ -14,8 +14,8 @@ service LevelPipelineService {
   rpc ListThemes(ListThemesRequest) returns (ListThemesResponse);
   // The styles a level can be drawn in: the pipeline's styles.yaml.
   rpc ListStyles(ListStylesRequest) returns (ListStylesResponse);
-  // Returns at once; the run goes on by itself. The same run_id gives the same run, and continues it if it is
-  // unfinished. RESOURCE_EXHAUSTED while another run is busy: try again later.
+  // Returns at once; the run waits for its turn and goes on by itself. The same run_id gives the same run, and
+  // continues it if it is unfinished. RESOURCE_EXHAUSTED when the queue is full: try again later.
   rpc StartRun(StartRunRequest) returns (StartRunResponse);
   // NOT_FOUND when there is no run with that id.
   rpc GetRun(GetRunRequest) returns (GetRunResponse);
@@ -87,6 +87,7 @@ message Run {
 
 enum RunStatus {
   RUN_STATUS_UNSPECIFIED = 0;
+  // Waiting for its turn: one run is made at a time.
   RUN_STATUS_QUEUED = 1;
   RUN_STATUS_RUNNING = 2;
   // At least one level was built, and none is pending.
