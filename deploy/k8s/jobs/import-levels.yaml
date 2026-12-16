@@ -29,11 +29,6 @@ spec:
                 name: backend
             - secretRef:
                 name: backend
-          env:
-            - name: CATALOG_SCENES_STORE
-              value: r2
-            - name: CATALOG_SCENES_BASE_URL # `terraform output -raw scenes_public_base_url`, from infra/
-              value: https://pub-dd354fad2f2049af9933ef8ad99bf903.r2.dev
           resources:
             requests:
               cpu: 250m

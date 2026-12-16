@@ -1,0 +1,55 @@
+slug: italian-restaurant
+# The style goes first: some models only read the beginning of a long prompt.
+scene_prompt: >-
+  {style}
+
+  A wide, distant view of a large, busy Italian restaurant, seen from high above, as from an
+  inner balcony. The camera is far enough away that a whole dining table is at most
+  {landmark_size} of the picture's shorter side. Brick arches, a wood-fired pizza oven and
+  shelves of bottles fill only the top fifth; below them a broad terracotta floor is crowded with
+  tables with checked cloths, chairs, pizzas, bowls of pasta, bread baskets, crates of tomatoes
+  and lemons, potted basil, waiters and guests.
+
+  Hidden among the clutter on the floor, draw each of these exactly once, with no second copy
+  or look-alike anywhere. Each is fully visible, recognisable and drawn at the size given,
+  even where that is smaller than in real life. None is in the foreground, on a wall or in the
+  top quarter of the picture:
+
+  {objects}
+
+  No text, no logos, no known characters.
+aspect_ratio: "3:2"
+# Every size below is at scale 1.0; the difficulty multiplies them (see difficulty.py).
+landmark_size: 0.14 # a dining table
+rules:
+  area: { left: 0.02, top: 0.22, right: 0.95, bottom: 0.98 } # the play area. Edges from the top-left corner, not margins
+  min_side: 0.03
+  max_side: 0.15
+  gap: 0.01
+  min_iou: 0.5
+# size: the long side to ask for. Models tend to draw bigger, so stay well under max_side.
+objects:
+  - { slug: coffee-pot, label: silver stovetop coffee pot, name: Coffee pot, size: 0.07 }
+  - { slug: accordion, label: red accordion, name: Accordion, size: 0.09 }
+  - { slug: carnival-mask, label: white carnival mask with purple feathers, name: Carnival mask, size: 0.08 }
+  - { slug: toy-scooter, label: red toy motor scooter, name: Toy scooter, size: 0.09 }
+  - { slug: mandolin, label: mandolin, name: Mandolin, size: 0.11 }
+  - { slug: football, label: black and white football, name: Football, size: 0.06, shape: ELLIPSE }
+  - { slug: gondola, label: black model gondola, name: Gondola, size: 0.11 }
+  - { slug: opera-glasses, label: golden opera glasses, name: Opera glasses, size: 0.07 }
+  - { slug: cuckoo-clock, label: wooden cuckoo clock, name: Cuckoo clock, size: 0.09 }
+  - { slug: anchor, label: iron anchor, name: Anchor, size: 0.11 }
+  - { slug: rolling-pin, label: wooden rolling pin, name: Rolling pin, size: 0.09 }
+  - { slug: boxing-glove, label: red boxing glove, name: Boxing glove, size: 0.07 }
+  - { slug: globe, label: desk globe on a stand, name: Globe, size: 0.09 }
+  - { slug: alarm-clock, label: red alarm clock, name: Alarm clock, size: 0.07, shape: ELLIPSE }
+  - { slug: cowboy-boot, label: brown cowboy boot, name: Cowboy boot, size: 0.09 }
+  - { slug: marble-bust, label: white marble bust, name: Marble bust, size: 0.09 }
+  - { slug: game-controller, label: grey game controller, name: Game controller, size: 0.07 }
+  - { slug: magic-lamp, label: golden magic lamp, name: Magic lamp, size: 0.08 }
+  - { slug: roller-skate, label: blue roller skate, name: Roller skate, size: 0.08 }
+  - { slug: snow-globe, label: snow globe, name: Snow globe, size: 0.07, shape: ELLIPSE }
+  - { slug: garden-gnome, label: garden gnome with a red hat, name: Garden gnome, size: 0.10 }
+  - { slug: crown, label: golden crown, name: Crown, size: 0.07 }
+  - { slug: watering-can, label: watering can, name: Watering can, size: 0.10 }
+  - { slug: dinosaur, label: green toy dinosaur, name: Dinosaur, size: 0.10 }

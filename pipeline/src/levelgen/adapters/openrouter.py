@@ -1,32 +1,28 @@
-"""OpenRouter adapters for both ports, on free models unless told otherwise.
+"""OpenRouter adapters for both ports. Each instance serves one model: fallback.py picks one.
 
 Free models (ids ending in ":free") cost nothing per token but are limited by requests: about 20
 a minute and 50 a day on an account that never bought credits.
 """
 
 import base64
+import io
+from collections.abc import Sequence
+
+from PIL import Image
 
 from levelgen.adapters.http import ApiClient, ProviderError
 from levelgen.application.ports import Reply
-from levelgen.domain.detection import BoxFormat
+from levelgen.domain.detection import BoxFormat, detection_prompt
 
 BASE_URL = "https://openrouter.ai/api/v1/"
-
-
-class PaidModelError(ValueError):
-    """A model id without ":free" was configured, and paid models weren't allowed."""
 
 
 def openrouter_client(api_key: str) -> ApiClient:
     return ApiClient(BASE_URL, api_key, interval=3.1)  # 3.1 s apart: under 20 a minute
 
 
-def require_free(models: tuple[str, ...], allow_paid: bool) -> None:
-    if allow_paid:
-        return
-    paid = [m for m in models if not m.endswith(":free")]
-    if paid:
-        raise PaidModelError(f"not free: {paid}. Pass --allow-paid if you mean it.")
+def is_free(model: str) -> bool:
+    return model.endswith(":free")
 
 
 def available_models(api: ApiClient) -> dict[str, list[str]]:
@@ -41,7 +37,7 @@ def available_models(api: ApiClient) -> dict[str, list[str]]:
         architecture = model.get("architecture", {})
         reads_images = "image" in architecture.get("input_modalities", [])
         writes_text = "text" in architecture.get("output_modalities", [])
-        if model["id"].endswith(":free") and reads_images and writes_text:
+        if is_free(model["id"]) and reads_images and writes_text:
             free_vision.append(model["id"])
 
     return {"image": sorted(image_models), "vision": sorted(free_vision)}
@@ -52,8 +48,7 @@ class OpenRouterImages:
 
     provider = "openrouter"
 
-    def __init__(self, api: ApiClient, model: str, *, allow_paid: bool = False) -> None:
-        require_free((model,), allow_paid)
+    def __init__(self, api: ApiClient, model: str) -> None:
         self._api = api
         self.model = model
 
@@ -64,16 +59,25 @@ class OpenRouterImages:
                 "model": self.model,
                 "prompt": prompt,
                 "aspect_ratio": aspect_ratio,
-                "n": 1,
-                "output_format": "png",
+                "n": 1,  # no output_format: not every model supports it
             },
         )
         return Reply(
-            data=base64.b64decode(data["data"][0]["b64_json"]),
+            data=_as_png(base64.b64decode(data["data"][0]["b64_json"])),
+            provider=self.provider,
             model=self.model,
+            prompt=prompt,
             request_id=data.get("id"),
             cost_micros=_micros(data.get("usage")),
         )
+
+
+def _as_png(raw: bytes) -> bytes:
+    """The port promises PNG; some models send JPEG. Convert once, here, at the edge."""
+    with Image.open(io.BytesIO(raw)) as image:
+        buffer = io.BytesIO()
+        image.save(buffer, format="PNG")
+    return buffer.getvalue()
 
 
 class OpenRouterVision:
@@ -81,31 +85,18 @@ class OpenRouterVision:
 
     provider = "openrouter"
 
-    def __init__(
-        self,
-        api: ApiClient,
-        models: tuple[str, ...],
-        box_format: BoxFormat,
-        *,
-        allow_paid: bool = False,
-    ) -> None:
-        if not models:
-            raise ValueError("configure at least one vision model")
-        require_free(models, allow_paid)
+    def __init__(self, api: ApiClient, model: str, box_format: BoxFormat) -> None:
         self._api = api
-        self._models = models
-        self.box_format = box_format
+        self.model = model
+        self._box_format = box_format
 
-    @property
-    def model(self) -> str:
-        return ",".join(self._models)
-
-    def detect(self, png: bytes, prompt: str) -> Reply:
+    def detect(self, png: bytes, labels: Sequence[str]) -> Reply:
+        prompt = detection_prompt(labels, self._box_format)
         image_url = "data:image/png;base64," + base64.b64encode(png).decode("ascii")
         data = self._api.post(
             "chat/completions",
             {
-                "models": list(self._models),  # OpenRouter tries them in order
+                "model": self.model,
                 "messages": [
                     {
                         "role": "user",
@@ -119,12 +110,15 @@ class OpenRouterVision:
         )
         content = data["choices"][0]["message"].get("content")
         if not isinstance(content, str):
-            raise ProviderError(f"no text in the reply from {data.get('model')}")
+            raise ProviderError(f"no text in the reply from {self.model}")
         return Reply(
             data=content.encode("utf-8"),
-            model=data.get("model", self._models[0]),  # which fallback actually answered
+            provider=self.provider,
+            model=self.model,
+            prompt=prompt,
             request_id=data.get("id"),
             cost_micros=_micros(data.get("usage")),
+            box_format=self._box_format,
         )
 
 

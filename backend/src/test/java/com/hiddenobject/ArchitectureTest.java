@@ -1,12 +1,18 @@
 package com.hiddenobject;
 
+import com.hiddenobject.catalog.importer.BundleFiles;
+import com.hiddenobject.catalog.importer.InvalidBundleException;
+import com.hiddenobject.catalog.importer.LevelImporter;
+import com.hiddenobject.catalog.importer.PublishedLevels;
 import com.hiddenobject.game.application.LevelCatalog;
+import com.hiddenobject.game.domain.Difficulty;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import org.junit.jupiter.api.Test;
 
 import static com.tngtech.archunit.base.DescribedPredicate.not;
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.belongToAnyOf;
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.equivalentTo;
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPackage;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
@@ -53,9 +59,11 @@ class ArchitectureTest {
                 .layer("WebSocket").definedBy("..game.ws..")
                 .layer("Catalog").definedBy("..catalog..")
                 .layer("Session").definedBy("..session..")
+                .layer("Curation").definedBy("..curation..")
                 .whereLayer("Web").mayNotBeAccessedByAnyLayer()
                 .whereLayer("WebSocket").mayNotBeAccessedByAnyLayer()
-                .whereLayer("Catalog").mayNotBeAccessedByAnyLayer()
+                .whereLayer("Catalog").mayOnlyBeAccessedByLayers("Curation") // approving is importing
+                .whereLayer("Curation").mayNotBeAccessedByAnyLayer()
                 .whereLayer("Session").mayOnlyBeAccessedByLayers("Web", "WebSocket") // they read who the player is
                 .because("an adapter is a replaceable detail: removing the REST API, the socket "
                         + "or Postgres must not break the core or another adapter")
@@ -70,6 +78,35 @@ class ArchitectureTest {
                         .and(not(equivalentTo(LevelCatalog.class))))
                 .because("the catalog only supplies levels; the game's port is the whole contract "
                         + "between the two contexts")
+                .check(CLASSES);
+    }
+
+    @Test
+    void curationSeesTheCatalogOnlyThroughItsImporterAndPublishedLevels() {
+        noClasses().that().resideInAPackage("com.hiddenobject.curation..")
+                .should().dependOnClassesThat(resideInAPackage("com.hiddenobject.catalog..")
+                        .and(not(belongToAnyOf(LevelImporter.class, BundleFiles.class, InvalidBundleException.class,
+                                PublishedLevels.class))))
+                .because("curation decides what gets published; how the catalog stores it is the catalog's business")
+                .check(CLASSES);
+    }
+
+    @Test
+    void curationKnowsNothingOfTheGameButItsDifficulties() {
+        noClasses().that().resideInAPackage("com.hiddenobject.curation..")
+                .should().dependOnClassesThat(resideInAPackage("com.hiddenobject.game..")
+                        .and(not(equivalentTo(Difficulty.class))))
+                .because("making levels and playing them meet only in the catalog")
+                .check(CLASSES);
+    }
+
+    @Test
+    void curationsUseCasesDoNotKnowHowThePipelineIsReached() {
+        noClasses().that().resideInAPackage("..curation.application..")
+                .should().dependOnClassesThat().resideInAnyPackage(
+                        "..curation.web..", "..curation.pipeline..", "com.hiddenobject.pipeline..", "io.grpc..",
+                        "com.google.protobuf..", "software.amazon..", "org.springframework.web..", "jakarta.servlet..")
+                .because("gRPC, the bucket and the pages are details the adapters hide")
                 .check(CLASSES);
     }
 

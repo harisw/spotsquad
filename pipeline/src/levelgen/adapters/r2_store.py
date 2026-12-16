@@ -1,4 +1,4 @@
-"""The BundleStore port as a private Cloudflare R2 bucket: the hand-off to the Spring importer.
+"""The BundleStore and DraftStore ports as private Cloudflare R2 buckets.
 
 R2 speaks the S3 API, so this is boto3 with R2's endpoint. The settings follow Cloudflare's boto3
 example: the account's endpoint and region "auto" (boto3 requires a region; R2 ignores it).
@@ -31,11 +31,41 @@ class R2BundleStore:
 
     def publish(self, level: str, folder: Path) -> str:
         for name in BUNDLE_FILES:
-            path = folder / name
-            self._client.put_object(
-                Bucket=self._bucket,
-                Key=f"{level}/{name}",
-                Body=path.read_bytes(),
-                ContentType=CONTENT_TYPES[path.suffix],
-            )
+            _upload(self._client, self._bucket, f"{level}/{name}", folder / name)
         return f"r2://{self._bucket}/{level}/"
+
+
+class R2DraftStore:
+    """<run_id>/run.json, and <run_id>/<level>/ with the bundle and its preview."""
+
+    def __init__(self, client: BaseClient, bucket: str) -> None:
+        self._client = client
+        self._bucket = bucket
+
+    def load_run(self, run_id: str) -> str | None:
+        try:
+            found = self._client.get_object(Bucket=self._bucket, Key=f"{run_id}/run.json")
+        except self._client.exceptions.NoSuchKey:
+            return None
+        return found["Body"].read().decode("utf-8")
+
+    def save_run(self, run_id: str, json: str) -> None:
+        self._client.put_object(
+            Bucket=self._bucket,
+            Key=f"{run_id}/run.json",
+            Body=json.encode("utf-8"),
+            ContentType="application/json",
+        )
+
+    def save_level(self, run_id: str, level: str, folder: Path) -> None:
+        for name in ("preview.png", *BUNDLE_FILES):
+            _upload(self._client, self._bucket, f"{run_id}/{level}/{name}", folder / name)
+
+
+def _upload(client: BaseClient, bucket: str, key: str, file: Path) -> None:
+    client.put_object(
+        Bucket=bucket,
+        Key=key,
+        Body=file.read_bytes(),
+        ContentType=CONTENT_TYPES[file.suffix],
+    )

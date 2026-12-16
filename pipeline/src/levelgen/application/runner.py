@@ -15,28 +15,32 @@ from pydantic import BaseModel, ConfigDict
 from structlog.contextvars import bound_contextvars
 
 from levelgen.application.bundle import LevelInfo, RunInfo
-from levelgen.application.level import Built, Rejected, build_level
-from levelgen.application.ports import Detector, ImageGenerator, QuotaExhaustedError
-from levelgen.domain.detection import BoxFormat
+from levelgen.application.level import Built, LevelOutcome, Rejected, build_level
+from levelgen.application.ports import (
+    Detector,
+    ImageGenerator,
+    QuotaExhaustedError,
+    RunStoppedError,
+)
 from levelgen.domain.difficulty import Difficulty
+from levelgen.domain.style import Style, random_style
 from levelgen.domain.theme import Theme
 from levelgen.log import log
+from levelgen.tracing import tracer
 
 
 class RunSettings(BaseModel):
     """Everything a run was started with, saved as run.json so a resume uses the same values."""
 
-    model_config = ConfigDict(frozen=True, extra="forbid")
+    # ignore: a run.json from before models.yaml also names its models, which no longer matter.
+    model_config = ConfigDict(frozen=True, extra="ignore")
 
     run_id: str
     theme_file: Path
     difficulty: int  # a row of DIFFICULTIES
     levels: int
     seed: int
-    image_provider: str  # which adapter draws: "cloudflare" or "openrouter" (see cli.py)
-    image_model: str
-    vision_models: tuple[str, ...]
-    box_format: BoxFormat
+    style: str | None = None  # None: a random one for each level
     allow_paid: bool
     git_sha: str | None
     started_at: datetime
@@ -51,14 +55,53 @@ class RunReport:
     stopped_early: bool = False
 
 
+@dataclass(frozen=True, slots=True)
+class Failed:
+    """The level broke on an error nobody expected. The log has its traceback."""
+
+    error: str
+
+
 def level_seed(run_seed: int, index: int) -> int:
     """A stable seed per level: level 3 gets the same objects whether or not 1 and 2 ran."""
     return int.from_bytes(hashlib.sha256(f"{run_seed}:{index}".encode()).digest()[:8])
 
 
+def run_level(
+    info: LevelInfo,
+    folder: Path,
+    theme: Theme,
+    style: Style,
+    difficulty: Difficulty,
+    generator: ImageGenerator,
+    detector: Detector,
+    run: RunInfo,
+) -> LevelOutcome | Failed:
+    """Build one level. Only what stops the whole run is raised."""
+    with (
+        bound_contextvars(level_slug=info.level),
+        tracer.start_as_current_span(f"level {info.level}", attributes={"style": style.slug}),
+    ):
+        try:
+            outcome = build_level(info, folder, theme, style, difficulty, generator, detector, run)
+        except QuotaExhaustedError, RunStoppedError:
+            raise
+        except Exception as error:
+            # One broken level must not cost the others: log it with its traceback.
+            log.exception("level.failed")
+            return Failed(f"{type(error).__name__}: {error}")
+        match outcome:
+            case Built(attempts=attempts):
+                log.info("level.built", attempts=attempts, style=style.slug)
+            case Rejected(reasons=reasons):
+                log.warning("level.rejected", reasons=reasons)
+        return outcome
+
+
 def run_levels(
     settings: RunSettings,
     theme: Theme,
+    styles: Mapping[str, Style],
     difficulty: Difficulty,
     generator: ImageGenerator,
     detector: Detector,
@@ -78,29 +121,24 @@ def run_levels(
                 difficulty=difficulty.number,
                 seed=level_seed(settings.seed, index),
             )
+            style = styles[settings.style] if settings.style else random_style(styles, info.seed)
             level_folder = folder / info.level
             if (level_folder / "bundle" / "manifest.json").exists():
                 report.skipped.append(info.level)
                 continue
-            with bound_contextvars(level_slug=info.level):
-                try:
-                    outcome = build_level(
-                        info, level_folder, theme, difficulty, generator, detector, run
-                    )
-                except QuotaExhaustedError:
-                    log.error("run.quota_exhausted", built=len(report.built))
-                    report.stopped_early = True
-                    break
-                except Exception:
-                    # One broken level must not cost the others: log it with its traceback.
-                    log.exception("level.failed")
+            try:
+                outcome = run_level(
+                    info, level_folder, theme, style, difficulty, generator, detector, run
+                )
+            except QuotaExhaustedError:
+                log.error("run.quota_exhausted", built=len(report.built))
+                report.stopped_early = True
+                break
+            match outcome:
+                case Built():
+                    report.built.append(info.level)
+                case Rejected(reasons=reasons):
+                    report.rejected[info.level] = reasons
+                case Failed():
                     report.failed.append(info.level)
-                    continue
-                match outcome:
-                    case Built(attempts=attempts):
-                        log.info("level.built", attempts=attempts)
-                        report.built.append(info.level)
-                    case Rejected(reasons=reasons):
-                        log.warning("level.rejected", reasons=reasons)
-                        report.rejected[info.level] = reasons
     return report

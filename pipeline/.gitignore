@@ -2,6 +2,8 @@
 __pycache__/
 work/
 approved/
+# generated from contracts/ by scripts/generate_proto.py
+src/levelgen/pb/
 spikes/out/
 # local run logs
 *.log

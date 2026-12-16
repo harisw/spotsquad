@@ -3,6 +3,11 @@ output "bundles_bucket" {
   value       = cloudflare_r2_bucket.bundles.name
 }
 
+output "drafts_bucket" {
+  description = "Where the pipeline service leaves levels for review."
+  value       = cloudflare_r2_bucket.drafts.name
+}
+
 output "scenes_bucket" {
   description = "Where the importer publishes scene pictures."
   value       = cloudflare_r2_bucket.scenes.name

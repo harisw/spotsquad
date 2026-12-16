@@ -1,20 +1,37 @@
-import { DIFFICULTIES, MODES, type RoundSettings } from "../model/settings";
+import type { DailyOption } from "@/shared/api/dailies";
+import { DIFFICULTIES } from "@/shared/difficulty";
+import { MODES, type RoundSettings } from "../model/settings";
 import styles from "./hud.module.css";
 
+const RANDOM = { value: "random", name: "Random", hint: "Any scene" };
+
 /** The host's choices for the next round. Native radios: arrow keys and screen readers work for free. */
-export function SettingsPicker({ settings, onChange }: {
+export function SettingsPicker({ settings, dailies, onChange }: {
   settings: RoundSettings;
+  dailies: DailyOption[];
   onChange: (settings: RoundSettings) => void;
 }) {
+  const puzzles = [RANDOM, ...dailies.map(({ date, name, hint }) => ({ value: date, name, hint }))];
   return (
     <div className={styles.settings}>
-      <Choice
-        legend="Difficulty"
-        name="difficulty"
-        options={DIFFICULTIES}
-        selected={settings.difficulty}
-        onSelect={(difficulty) => onChange({ ...settings, difficulty })}
-      />
+      {dailies.length > 0 && (
+        <Choice
+          legend="Puzzle"
+          name="puzzle"
+          options={puzzles}
+          selected={settings.daily ?? RANDOM.value}
+          onSelect={(value) => onChange({ ...settings, daily: value === RANDOM.value ? null : value })}
+        />
+      )}
+      {settings.daily === null && (
+        <Choice
+          legend="Difficulty"
+          name="difficulty"
+          options={DIFFICULTIES}
+          selected={settings.difficulty}
+          onSelect={(difficulty) => onChange({ ...settings, difficulty })}
+        />
+      )}
       <Choice
         legend="Mode"
         name="mode"

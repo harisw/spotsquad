@@ -12,7 +12,18 @@ from pathlib import Path
 
 from levelgen.application.ports import Reply
 from levelgen.contract import Step
+from levelgen.domain.detection import BoxFormat
 from levelgen.log import log
+from levelgen.tracing import tracer
+
+
+class StepRecord(Step):
+    """What is kept on disk about a step: the bundle's record, plus how to read the data again."""
+
+    box_format: BoxFormat | None = None
+
+    def as_step(self) -> Step:
+        return Step(**self.model_dump(exclude={"box_format"}))
 
 
 def fingerprint(**inputs: str | int) -> str:
@@ -37,33 +48,33 @@ class StepStore:
         name: str,
         *,
         key: str,
-        provider: str,
-        prompt: str,
         attempt: int,
         call: Callable[[], Reply],
-    ) -> tuple[bytes, Step]:
+    ) -> tuple[bytes, StepRecord]:
         """Load the step from disk, or make the call once and store what came back."""
         data_path = self._folder / name
         record_path = self._folder / f"{name}.step.json"
         if record_path.exists() and data_path.exists():
-            record = Step.model_validate_json(record_path.read_text(encoding="utf-8"))
+            record = StepRecord.model_validate_json(record_path.read_text(encoding="utf-8"))
             if record.fingerprint == key:
                 log.info("step.cached", step=name)
                 return data_path.read_bytes(), record
 
         started = time.perf_counter()
-        reply = call()
+        with tracer.start_as_current_span(f"step {name}"):
+            reply = call()
         duration_ms = round((time.perf_counter() - started) * 1000)
-        record = Step(
+        record = StepRecord(
             name=name,
-            provider=provider,
+            provider=reply.provider,
             model=reply.model,
-            prompt=prompt,
+            prompt=reply.prompt,
             attempt=attempt,
             fingerprint=key,
             cost_micros=reply.cost_micros,
             duration_ms=duration_ms,
             request_id=reply.request_id,
+            box_format=reply.box_format,
         )
         log.info("step.done", step=name, model=reply.model, ms=duration_ms)
         _write_atomically(data_path, reply.data)

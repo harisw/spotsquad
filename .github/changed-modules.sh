@@ -26,4 +26,5 @@ check pipeline contracts
 
 echo "modules=[$(IFS=,; echo "${changed[*]}")]"
 echo "unchanged_modules=${unchanged[*]}"
+echo "contracts=$(has_changed contracts && echo true || echo false)"
 echo "manifests=$(has_changed deploy && echo true || echo false)"

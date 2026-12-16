@@ -1,0 +1,55 @@
+slug: german-village
+# The style goes first: some models only read the beginning of a long prompt.
+scene_prompt: >-
+  {style}
+
+  A wide, distant view of a busy German village square on a summer day, seen from high above,
+  as from a church tower. The camera is far enough away that a whole hay cart is at most
+  {landmark_size} of the picture's shorter side. Half-timbered houses with steep red roofs and
+  flower boxes fill only the top fifth; below them a wide cobbled square is crowded with wooden
+  tables and benches, barrels, hay bales, flower tubs, apple crates, milk churns, geese, a stone
+  fountain and villagers.
+
+  Hidden among the clutter on the ground, draw each of these exactly once, with no second copy
+  or look-alike anywhere. Each is fully visible, recognisable and drawn at the size given,
+  even where that is smaller than in real life. None is in the foreground, on a wall or in the
+  top quarter of the picture:
+
+  {objects}
+
+  No text, no logos, no known characters.
+aspect_ratio: "3:2"
+# Every size below is at scale 1.0; the difficulty multiplies them (see difficulty.py).
+landmark_size: 0.16 # a hay cart
+rules:
+  area: { left: 0.02, top: 0.22, right: 0.95, bottom: 0.98 } # the play area. Edges from the top-left corner, not margins
+  min_side: 0.03
+  max_side: 0.15
+  gap: 0.01
+  min_iou: 0.5
+# size: the long side to ask for. Models tend to draw bigger, so stay well under max_side.
+objects:
+  - { slug: cuckoo-clock, label: wooden cuckoo clock, name: Cuckoo clock, size: 0.09 }
+  - { slug: pretzel, label: large soft pretzel, name: Pretzel, size: 0.07 }
+  - { slug: beer-mug, label: grey stoneware beer mug with a lid, name: Beer mug, size: 0.07 }
+  - { slug: nutcracker, label: wooden nutcracker soldier, name: Nutcracker, size: 0.10 }
+  - { slug: alpine-hat, label: green felt hat with a feather, name: Alpine hat, size: 0.08 }
+  - { slug: accordion, label: red accordion, name: Accordion, size: 0.09 }
+  - { slug: garden-gnome, label: garden gnome with a red hat, name: Garden gnome, size: 0.10 }
+  - { slug: hiking-boot, label: brown hiking boot with red laces, name: Hiking boot, size: 0.08 }
+  - { slug: cowbell, label: brass cowbell with a leather strap, name: Cowbell, size: 0.07 }
+  - { slug: toy-train, label: wooden toy train, name: Toy train, size: 0.10 }
+  - { slug: gingerbread-heart, label: gingerbread heart with white icing, name: Gingerbread heart, size: 0.07 }
+  - { slug: trumpet, label: brass trumpet, name: Trumpet, size: 0.10 }
+  - { slug: typewriter, label: old black typewriter, name: Typewriter, size: 0.09 }
+  - { slug: telescope, label: telescope on a tripod, name: Telescope, size: 0.12 }
+  - { slug: pirate-hat, label: black pirate hat, name: Pirate hat, size: 0.08 }
+  - { slug: sailing-boat, label: toy sailing boat, name: Sailing boat, size: 0.10 }
+  - { slug: cactus, label: cactus in a pot, name: Cactus, size: 0.09 }
+  - { slug: toy-robot, label: tin toy robot, name: Toy robot, size: 0.09 }
+  - { slug: anchor, label: iron anchor, name: Anchor, size: 0.11 }
+  - { slug: rubber-duck, label: yellow rubber duck, name: Rubber duck, size: 0.06 }
+  - { slug: kite, label: diamond-shaped kite, name: Kite, size: 0.11 }
+  - { slug: camera, label: vintage camera, name: Camera, size: 0.07 }
+  - { slug: beach-ball, label: striped beach ball, name: Beach ball, size: 0.07, shape: ELLIPSE }
+  - { slug: sewing-machine, label: vintage sewing machine, name: Sewing machine, size: 0.09 }

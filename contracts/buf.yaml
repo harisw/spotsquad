@@ -1,0 +1,8 @@
+# The contracts between our own services. CI runs `buf lint` and `buf breaking` against main.
+version: v2
+lint:
+  use:
+    - STANDARD
+breaking:
+  use:
+    - FILE

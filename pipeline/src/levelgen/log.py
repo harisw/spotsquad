@@ -26,5 +26,4 @@ def configure_logging(*, json: bool | None = None, level: int = logging.INFO) ->
         ],
         wrapper_class=structlog.make_filtering_bound_logger(level),
         logger_factory=structlog.PrintLoggerFactory(file=sys.stderr),
-        cache_logger_on_first_use=True,
     )

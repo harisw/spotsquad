@@ -1,0 +1,55 @@
+slug: mall
+# The style goes first: some models only read the beginning of a long prompt.
+scene_prompt: >-
+  {style}
+
+  A wide, distant view of the atrium of a busy modern shopping mall, seen from high above, as
+  from the top floor. The camera is far enough away that a whole kiosk is at most {landmark_size}
+  of the picture's shorter side. Bright shop fronts with blank signs, glass railings and
+  escalators fill only the top fifth; below them a wide shiny floor is crowded with kiosks,
+  benches, potted palms, plain shopping bags, gift boxes, trolleys, café tables, clothes racks
+  and shoppers.
+
+  Hidden among the clutter on the floor, draw each of these exactly once, with no second copy
+  or look-alike anywhere. Each is fully visible, recognisable and drawn at the size given,
+  even where that is smaller than in real life. None is in the foreground, on a wall or in the
+  top quarter of the picture:
+
+  {objects}
+
+  No text, no logos, no known characters.
+aspect_ratio: "3:2"
+# Every size below is at scale 1.0; the difficulty multiplies them (see difficulty.py).
+landmark_size: 0.14 # a kiosk
+rules:
+  area: { left: 0.02, top: 0.22, right: 0.95, bottom: 0.98 } # the play area. Edges from the top-left corner, not margins
+  min_side: 0.03
+  max_side: 0.15
+  gap: 0.01
+  min_iou: 0.5
+# size: the long side to ask for. Models tend to draw bigger, so stay well under max_side.
+objects:
+  - { slug: anchor, label: iron anchor, name: Anchor, size: 0.11 }
+  - { slug: pepper-mill, label: tall wooden pepper mill, name: Pepper mill, size: 0.08 }
+  - { slug: oil-lantern, label: old oil lantern, name: Oil lantern, size: 0.08 }
+  - { slug: treasure-chest, label: small treasure chest, name: Treasure chest, size: 0.09 }
+  - { slug: gramophone, label: gramophone, name: Gramophone, size: 0.11 }
+  - { slug: sewing-machine, label: vintage sewing machine, name: Sewing machine, size: 0.09 }
+  - { slug: cello, label: cello, name: Cello, size: 0.12 }
+  - { slug: milk-can, label: old metal milk can, name: Milk can, size: 0.09 }
+  - { slug: beehive, label: woven straw beehive, name: Beehive, size: 0.08 }
+  - { slug: accordion, label: red accordion, name: Accordion, size: 0.09 }
+  - { slug: hourglass, label: hourglass, name: Hourglass, size: 0.08 }
+  - { slug: candelabra, label: silver candelabra, name: Candelabra, size: 0.10 }
+  - { slug: pirate-hat, label: black pirate hat, name: Pirate hat, size: 0.08 }
+  - { slug: picnic-basket, label: wicker picnic basket with a checked cloth, name: Picnic basket, size: 0.09 }
+  - { slug: kite, label: diamond-shaped kite, name: Kite, size: 0.11 }
+  - { slug: ladder, label: wooden ladder, name: Ladder, size: 0.12 }
+  - { slug: telescope, label: telescope on a tripod, name: Telescope, size: 0.12 }
+  - { slug: rocking-horse, label: wooden rocking horse, name: Rocking horse, size: 0.11 }
+  - { slug: toy-capsule, label: "round toy capsule, half red and half clear", name: Toy capsule, size: 0.06, shape: ELLIPSE }
+  - { slug: magic-lamp, label: golden magic lamp, name: Magic lamp, size: 0.08 }
+  - { slug: typewriter, label: old black typewriter, name: Typewriter, size: 0.09 }
+  - { slug: snow-globe, label: snow globe, name: Snow globe, size: 0.07, shape: ELLIPSE }
+  - { slug: watering-can, label: watering can, name: Watering can, size: 0.10 }
+  - { slug: wagon-wheel, label: wooden wagon wheel, name: Wagon wheel, size: 0.10, shape: ELLIPSE }

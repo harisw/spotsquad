@@ -1,0 +1,20 @@
+/* The game's palette (frontend/src/app/globals.css), and nothing else of it. */
+:root { --navy: #0e213f; --muted: #4b5873; --cream: #f7f2e8; --sand: #fae4c2; --peach: #f4bf98; --line: rgba(14, 33, 63, 0.14); }
+* { box-sizing: border-box; }
+body { max-width: 960px; margin: 0 auto; padding: 24px; color: var(--navy); background: var(--cream); font: 16px/1.5 system-ui, sans-serif; }
+header { display: flex; gap: 16px; align-items: center; border-bottom: 1px solid var(--line); padding-bottom: 12px; }
+header form { margin-left: auto; }
+a { color: inherit; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; vertical-align: top; padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); }
+small, .muted { color: var(--muted); }
+.notice { background: var(--sand); padding: 10px 14px; border-radius: 10px; }
+.alarm { background: #b3261e; color: #fff; padding: 10px 14px; border-radius: 10px; }
+.actions, .fields { display: flex; flex-wrap: wrap; gap: 16px; align-items: end; }
+.fields label { display: grid; gap: 4px; }
+input, select, button { font: inherit; padding: 8px 12px; border: 1px solid var(--navy); border-radius: 10px; background: #fff; color: inherit; }
+button { background: var(--peach); cursor: pointer; }
+button.quiet { background: transparent; }
+:focus-visible { outline: 3px solid var(--navy); outline-offset: 2px; }
+img { max-width: 100%; border-radius: 10px; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #fff; padding: 12px; border-radius: 10px; }

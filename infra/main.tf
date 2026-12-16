@@ -1,4 +1,4 @@
-# Two buckets, because the answer key must never be public. A bucket is public or it isn't:
+# Separate buckets, because the answer key must never be public. A bucket is public or it isn't:
 # one bucket with a public scenes/ folder would be one setting away from leaking every answer.
 resource "cloudflare_r2_bucket" "bundles" {
   account_id = var.account_id
@@ -8,6 +8,29 @@ resource "cloudflare_r2_bucket" "bundles" {
 resource "cloudflare_r2_bucket" "scenes" {
   account_id = var.account_id
   name       = var.scenes_bucket_name
+}
+
+# Generated levels that nobody has approved yet, with their answer keys: private, like the bundles.
+resource "cloudflare_r2_bucket" "drafts" {
+  account_id = var.account_id
+  name       = var.drafts_bucket_name
+}
+
+# A reviewed draft is deleted at once. This removes the ones nobody looked at.
+resource "cloudflare_r2_bucket_lifecycle" "drafts" {
+  account_id  = var.account_id
+  bucket_name = cloudflare_r2_bucket.drafts.name
+  rules = [{
+    id         = "delete-old-drafts"
+    enabled    = true
+    conditions = { prefix = "" }
+    delete_objects_transition = {
+      condition = {
+        type    = "Age"
+        max_age = 14 * 24 * 60 * 60 # seconds
+      }
+    }
+  }]
 }
 
 # Public read access for the scenes only, on a Cloudflare-managed r2.dev domain. r2.dev is

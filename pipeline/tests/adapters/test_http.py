@@ -5,7 +5,7 @@ from collections.abc import Callable
 import httpx
 import pytest
 
-from levelgen.adapters.http import ApiClient, ProviderError, Throttle
+from levelgen.adapters.http import ApiClient, ProviderDownError, ProviderError, Throttle
 from levelgen.application.ports import QuotaExhaustedError
 
 Handler = Callable[[httpx.Request], httpx.Response]
@@ -37,9 +37,41 @@ def test_sends_the_token_to_the_right_path() -> None:
 def test_429_is_retried_with_its_retry_after_then_stops_the_run() -> None:
     sleeps: list[float] = []
     api = client(lambda _: httpx.Response(429, headers={"retry-after": "7"}), sleeps)
-    with pytest.raises(QuotaExhaustedError):
+    with pytest.raises(QuotaExhaustedError) as stopped:
         api.post("images", {})
+    assert stopped.value.retry_after == 7.0
     assert sleeps == [7.0, 7.0]  # two retries, then give up: each try spends quota
+
+
+def test_a_long_retry_after_is_not_slept_through() -> None:
+    sleeps: list[float] = []
+    api = client(lambda _: httpx.Response(429, headers={"retry-after": "3600"}), sleeps)
+    with pytest.raises(QuotaExhaustedError) as stopped:
+        api.post("images", {})
+    assert stopped.value.retry_after == 3600
+    assert sleeps == []
+
+
+def test_a_server_error_that_stays_means_the_provider_is_down() -> None:
+    with pytest.raises(ProviderDownError):
+        client(lambda _: httpx.Response(503)).post("images", {})
+
+
+def test_no_credits_left_counts_as_a_used_up_quota_and_is_not_retried() -> None:
+    sleeps: list[float] = []
+    with pytest.raises(QuotaExhaustedError, match="credits"):
+        client(lambda _: httpx.Response(402), sleeps).post("images", {})
+    assert sleeps == []
+
+
+@pytest.mark.parametrize(
+    ("code", "error"),
+    [(402, QuotaExhaustedError), (429, QuotaExhaustedError), (502, ProviderDownError)],
+)
+def test_a_status_inside_a_200_counts_like_a_real_one(code: int, error: type[Exception]) -> None:
+    body = {"error": {"code": code, "message": "upstream"}}
+    with pytest.raises(error):
+        client(lambda _: httpx.Response(200, json=body)).post("images", {})
 
 
 def test_a_server_error_that_clears_is_retried() -> None:

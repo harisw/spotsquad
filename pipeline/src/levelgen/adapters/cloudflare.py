@@ -47,7 +47,11 @@ class CloudflareImages:
         if not data.get("success") or not isinstance(result, dict) or "image" not in result:
             raise ProviderError(f"no image in the reply: {data.get('errors')}")
         return Reply(
-            data=_as_png(base64.b64decode(result["image"])), model=self.model, request_id=None
+            data=_as_png(base64.b64decode(result["image"])),
+            provider=self.provider,
+            model=self.model,
+            prompt=prompt,
+            request_id=None,
         )
 
 

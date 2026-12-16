@@ -16,15 +16,15 @@ from levelgen.contract import Step, sha256_of
 from levelgen.domain.detection import (
     Detection,
     DetectionParseError,
-    detection_prompt,
     parse_detections,
 )
 from levelgen.domain.difficulty import Difficulty
 from levelgen.domain.selection import Selection, select_answers
+from levelgen.domain.style import Style
 from levelgen.domain.theme import Theme
 from levelgen.log import log
 
-STEP_VERSION = 1  # bump when a step's code changes what it makes: old cache entries go stale
+STEP_VERSION = 2  # bump when a step's code changes what it makes: old cache entries go stale
 DETECTION_PASSES = 2
 MAX_ATTEMPTS = 2
 
@@ -47,11 +47,13 @@ type LevelOutcome = Built | Rejected
 
 
 # Each step's file name says which slot it fills (attempt 2, detection pass 1); its fingerprint
-# says what went into it. A slot whose inputs changed is made again; an unchanged one is reused.
+# says what went into it. A slot whose inputs changed is made again; an unchanged one is reused,
+# whichever model made it: which one answers depends on the day's quotas, so it is not an input.
 def build_level(
     info: LevelInfo,
     folder: Path,
     theme: Theme,
+    style: Style,
     difficulty: Difficulty,
     generator: ImageGenerator,
     detector: Detector,
@@ -59,7 +61,7 @@ def build_level(
 ) -> LevelOutcome:
     store = StepStore(folder / "steps")
     requested = theme.request(info.seed, difficulty)
-    scene_prompt = theme.scene_text(requested, difficulty.scale)
+    scene_prompt = theme.scene_text(requested, difficulty.scale, style.look)
     rules = theme.rules.scaled(difficulty.scale)
     steps: list[Step] = []
     selection = Selection(picks=())
@@ -70,17 +72,14 @@ def build_level(
             key=fingerprint(
                 step="scene",
                 version=STEP_VERSION,
-                model=generator.model,
                 prompt=scene_prompt,
                 aspect_ratio=theme.aspect_ratio,
                 level=info.level,
             ),
-            provider=generator.provider,
-            prompt=scene_prompt,
             attempt=attempt,
             call=partial(generator.generate, scene_prompt, theme.aspect_ratio),
         )
-        steps.append(record)
+        steps.append(record.as_step())
         scene = Image.open(io.BytesIO(scene_png))
         scene.load()
 
@@ -112,7 +111,6 @@ def _detect(
     attempt: int,
 ) -> tuple[list[list[Detection]], list[Step]]:
     """Ask the detector DETECTION_PASSES times. Returns what each pass saw, and the step records."""
-    prompt = detection_prompt(labels, detector.box_format)
     passes: list[list[Detection]] = []
     records: list[Step] = []
     for number in range(1, DETECTION_PASSES + 1):
@@ -121,18 +119,17 @@ def _detect(
             key=fingerprint(
                 step="detect",
                 version=STEP_VERSION,
-                model=detector.model,
-                prompt=prompt,
+                labels="\n".join(labels),
                 scene=sha256_of(scene_png),
             ),
-            provider=detector.provider,
-            prompt=prompt,
             attempt=attempt,
-            call=partial(detector.detect, scene_png, prompt),
+            call=partial(detector.detect, scene_png, labels),
         )
-        records.append(record)
+        records.append(record.as_step())
+        if record.box_format is None:
+            raise ValueError(f"{record.model} didn't say how it writes a box")
         try:
-            passes.append(parse_detections(text.decode("utf-8"), detector.box_format))
+            passes.append(parse_detections(text.decode("utf-8"), record.box_format))
         except DetectionParseError as error:
             # Counts as "saw nothing": this attempt fails its checks and the next one redraws.
             log.warning("detect.unreadable", pass_number=number, error=str(error))

@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:fragment="head(title)">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${title} + ' · SpotSquad admin'">Admin</title>
+    <link rel="stylesheet" th:href="@{/admin/admin.css}">
+</head>
+<body>
+<th:block th:fragment="top">
+    <header>
+        <a th:href="@{/admin}">Runs</a>
+        <a th:href="@{/webauthn/register}">Passkeys</a>
+        <form th:action="@{/logout}" method="post"><button class="quiet">Log out</button></form>
+    </header>
+    <p class="alarm" role="alert" th:if="${problem}" th:text="${problem}"></p>
+    <p class="notice" role="status" th:if="${done}" th:text="${done}"></p>
+</th:block>
+</body>
+</html>

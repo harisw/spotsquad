@@ -3,8 +3,9 @@
 | Resource | Why |
 | --- | --- |
 | `hidden-object-bundles` (private) | Approved bundles: `<level>/manifest.json`, `answer.json`, `scene.png`. The pipeline writes, the importer reads. Holds the answer keys, so it is never public. |
+| `hidden-object-drafts` (private) | Levels waiting for review: `<run>/run.json` and `<run>/<level>/`. The pipeline service writes, the backend reads and deletes. A lifecycle rule deletes everything after 14 days. Holds answer keys, so it is never public. |
 | `hidden-object-scenes` (public, r2.dev) | Scene pictures only, as `<level>-<sha8>.png`. Only the importer writes here. A CORS rule lets the game's origins (`game_origins`) draw them with WebGL. |
-| R2 read/write token (made by hand, not by Terraform) | Read, write and list objects in those two buckets, and nothing else. Used by the pipeline and the backend. |
+| R2 read/write token (made by hand, not by Terraform) | Read, write and list objects in those three buckets, and nothing else. Used by the pipeline and the backend. |
 
 Terraform: `>= 1.9`, Cloudflare provider `~> 5.29` (pinned by `.terraform.lock.hcl`).
 
@@ -22,13 +23,14 @@ Terraform: `>= 1.9`, Cloudflare provider `~> 5.29` (pinned by `.terraform.lock.h
 4. **Init, plan, apply:**
    ```bash
    terraform init
-   terraform plan      # read it: 2 buckets, 1 managed domain, 1 CORS rule, nothing destroyed
+   terraform plan      # read it: 3 buckets, 1 managed domain, 1 CORS rule, 1 lifecycle rule, nothing destroyed
    terraform apply
    ```
 5. **Create the R2 read/write token by hand**, now that the buckets exist. In the dashboard:
    Storage & databases > R2 > Overview > API Tokens: Manage > Create Account API token, with:
    - Permissions: **Object Read & Write**
-   - **Apply to specific buckets only**: `hidden-object-bundles` and `hidden-object-scenes`
+   - **Apply to specific buckets only**: `hidden-object-bundles`, `hidden-object-drafts` and
+     `hidden-object-scenes`. A token made before the drafts bucket existed can be edited: add the bucket to it
 
    Create it, then copy the **Access Key ID** and **Secret Access Key** straight away: Cloudflare
    never shows the secret again. If you lose it, delete the token and make a new one.
@@ -71,7 +73,7 @@ it's lost, repeat step 5 by hand.
 **Follow-up: move state into R2.** When a second person or a CI job applies, local state stops
 working: two copies drift, and a lost laptop loses the record of what exists. R2 speaks S3, so the plan is:
 
-1. Create a third, private bucket by hand, e.g. `hidden-object-tfstate`. State can't live in a bucket
+1. Create another private bucket by hand, e.g. `hidden-object-tfstate`. State can't live in a bucket
    this configuration manages, or a `destroy` would delete its own record.
 2. Add a `backend "s3"` block to `versions.tf` that points `endpoints.s3` at
    `https://<account_id>.r2.cloudflarestorage.com`, with `region = "auto"` and the skip-validation

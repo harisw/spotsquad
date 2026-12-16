@@ -25,7 +25,7 @@ import static com.hiddenobject.catalog.importer.LevelBundle.*;
 
 /** Imports approved level bundles. Importing the same bundle twice leaves the same rows. */
 @Service
-class LevelImporter {
+public class LevelImporter {
     private static final Logger log = LoggerFactory.getLogger(LevelImporter.class);
 
     private final JdbcClient jdbc;
@@ -40,7 +40,14 @@ class LevelImporter {
         this.transaction = transaction;
     }
 
-    void importBundle(BundleFiles files) throws IOException {
+    /** Refuses a bundle that can't be imported, or that is another level than expected. Changes nothing. */
+    public void check(String level, BundleFiles files) throws IOException {
+        Manifest manifest = json.readValue(files.manifest(), Manifest.class);
+        require(manifest.level().equals(level), "the manifest is for " + manifest.level());
+        check(manifest, json.readValue(files.answer(), Answer.class), files.scene());
+    }
+
+    public void importBundle(BundleFiles files) throws IOException {
         String manifestJson = new String(files.manifest(), StandardCharsets.UTF_8);
         Manifest manifest = json.readValue(manifestJson, Manifest.class);
         Answer answer = json.readValue(files.answer(), Answer.class);

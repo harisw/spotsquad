@@ -1,13 +1,12 @@
 """The levelgen command line. Thin on purpose: it reads options, wires adapters, calls modules.
 
-This is the composition root: the only module that knows which adapters exist.
+With gateway.py this is the composition root: only they know which adapters exist.
 """
 
 import json
 import subprocess
 import uuid
 from contextlib import ExitStack
-from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
 from importlib.metadata import version
@@ -16,31 +15,20 @@ from typing import Annotated
 
 import typer
 
-from levelgen.adapters.cloudflare import FLUX_SCHNELL, CloudflareImages, cloudflare_client
-from levelgen.adapters.http import ApiClient
 from levelgen.adapters.local_store import LocalBundleStore
-from levelgen.adapters.openrouter import (
-    OpenRouterImages,
-    OpenRouterVision,
-    available_models,
-    openrouter_client,
-)
+from levelgen.adapters.openrouter import available_models, openrouter_client
 from levelgen.adapters.r2_store import R2BundleStore, r2_client
 from levelgen.application.bundle import approve as approve_bundle
-from levelgen.application.ports import BundleStore, ImageGenerator
+from levelgen.application.ports import BundleStore
 from levelgen.application.runner import RunSettings, run_levels
 from levelgen.contract import json_schemas
-from levelgen.domain.detection import BoxFormat
 from levelgen.domain.difficulty import DIFFICULTIES
+from levelgen.domain.style import load_styles
 from levelgen.domain.theme import load_theme
+from levelgen.gateway import ConfigError, Keys, load_models, open_models
 from levelgen.log import configure_logging
 
 app = typer.Typer(no_args_is_help=True, help="Generate hidden-object level bundles.")
-
-
-class ImageProvider(StrEnum):
-    CLOUDFLARE = "cloudflare"
-    OPENROUTER = "openrouter"
 
 
 class BundleStoreKind(StrEnum):
@@ -52,18 +40,15 @@ class BundleStoreKind(StrEnum):
 OpenRouterKey = Annotated[str, typer.Option(envvar="OPENROUTER_API_KEY", show_default=False)]
 CloudflareAccount = Annotated[str, typer.Option(envvar="CLOUDFLARE_ACCOUNT_ID", show_default=False)]
 CloudflareToken = Annotated[str, typer.Option(envvar="CLOUDFLARE_API_TOKEN", show_default=False)]
+ModelsFile = Annotated[
+    Path, typer.Option(envvar="LEVELGEN_MODELS", help="Which models to use, best first.")
+]
+StylesFile = Annotated[Path, typer.Option(help="The styles a level can be drawn in.")]
 Work = Annotated[Path, typer.Option(help="Where runs are kept (git-ignored).")]
 R2AccessKey = Annotated[str, typer.Option(envvar="R2_ACCESS_KEY_ID", show_default=False)]
 R2SecretKey = Annotated[str, typer.Option(envvar="R2_SECRET_ACCESS_KEY", show_default=False)]
 R2BundlesBucket = Annotated[str, typer.Option(envvar="R2_BUNDLES_BUCKET")]
 ApprovedFolder = Annotated[Path, typer.Option(help="The folder, for --bundle-store local.")]
-
-
-@dataclass(frozen=True, slots=True)
-class Keys:
-    openrouter: str
-    cloudflare_account: str
-    cloudflare_token: str
 
 
 @app.callback()
@@ -79,12 +64,7 @@ def _setup(
 @app.command()
 def run(
     openrouter_key: OpenRouterKey,
-    vision_model: Annotated[list[str], typer.Option(envvar="LEVELGEN_VISION_MODELS")],
-    box_format: Annotated[BoxFormat, typer.Option(envvar="LEVELGEN_BOX_FORMAT")],
-    image_provider: Annotated[
-        ImageProvider, typer.Option(envvar="LEVELGEN_IMAGE_PROVIDER")
-    ] = ImageProvider.CLOUDFLARE,
-    image_model: Annotated[str | None, typer.Option(envvar="LEVELGEN_IMAGE_MODEL")] = None,
+    models: ModelsFile = Path("models.yaml"),
     cloudflare_account: CloudflareAccount = "",
     cloudflare_token: CloudflareToken = "",
     theme: Path = Path("themes/market.yaml"),
@@ -93,43 +73,44 @@ def run(
     ] = 2,
     levels: int = 3,
     seed: int = 1,
+    style: Annotated[
+        str | None, typer.Option(help="One from styles.yaml. Default: a random one for each level.")
+    ] = None,
+    styles: StylesFile = Path("styles.yaml"),
     allow_paid: bool = False,
     work: Work = Path("work"),
 ) -> None:
-    """Start a new run. Repeat --vision-model to give fallbacks, best first."""
-    if image_model is None:
-        if image_provider is not ImageProvider.CLOUDFLARE:
-            raise typer.BadParameter("set --image-model for OpenRouter")
-        image_model = FLUX_SCHNELL
+    """Start a new run."""
     settings = RunSettings(
         run_id=str(uuid.uuid7()),
         theme_file=theme,
         difficulty=difficulty,
         levels=levels,
         seed=seed,
-        image_provider=image_provider.value,
-        image_model=image_model,
-        vision_models=tuple(vision_model),
-        box_format=box_format,
+        style=style,
         allow_paid=allow_paid,
         git_sha=_git_sha(),
         started_at=datetime.now(UTC),
     )
-    _execute(settings, Keys(openrouter_key, cloudflare_account, cloudflare_token), work)
+    keys = Keys(openrouter_key, cloudflare_account, cloudflare_token)
+    _execute(settings, models, styles, keys, work)
 
 
 @app.command()
 def resume(
     run_id: str,
     openrouter_key: OpenRouterKey,
+    models: ModelsFile = Path("models.yaml"),
     cloudflare_account: CloudflareAccount = "",
     cloudflare_token: CloudflareToken = "",
+    styles: StylesFile = Path("styles.yaml"),
     work: Work = Path("work"),
 ) -> None:
     """Finish a run with its saved settings. Built levels and finished steps are skipped."""
     settings_file = work / run_id / "run.json"
     settings = RunSettings.model_validate_json(settings_file.read_text(encoding="utf-8"))
-    _execute(settings, Keys(openrouter_key, cloudflare_account, cloudflare_token), work)
+    keys = Keys(openrouter_key, cloudflare_account, cloudflare_token)
+    _execute(settings, models, styles, keys, work)
 
 
 @app.command()
@@ -162,8 +143,8 @@ def approve(
     typer.echo(f"approved {target}")
 
 
-@app.command()
-def models(openrouter_key: OpenRouterKey) -> None:
+@app.command("models")
+def list_models(openrouter_key: OpenRouterKey) -> None:
     """List OpenRouter's image models (free and paid) and free vision models right now."""
     with openrouter_client(openrouter_key) as api:
         typer.echo(json.dumps(available_models(api), indent=2))
@@ -180,18 +161,26 @@ def schemas(out: Annotated[Path, typer.Argument(file_okay=False)]) -> None:
     typer.echo(f"wrote {out}")
 
 
-def _execute(settings: RunSettings, keys: Keys, work: Path) -> None:
+def _execute(
+    settings: RunSettings, models: Path, styles_file: Path, keys: Keys, work: Path
+) -> None:
     # An ExitStack closes every client opened inside it, however many and whatever goes wrong.
     with ExitStack() as clients:
-        openrouter = clients.enter_context(openrouter_client(keys.openrouter))
-        detector = OpenRouterVision(
-            openrouter, settings.vision_models, settings.box_format, allow_paid=settings.allow_paid
-        )
+        try:
+            generator, detector = open_models(
+                load_models(models), keys, clients, allow_paid=settings.allow_paid
+            )
+            styles = load_styles(styles_file)
+            if settings.style and settings.style not in styles:
+                raise ConfigError(f"no style {settings.style!r}: choose from {', '.join(styles)}")
+        except (OSError, ValueError) as error:
+            raise typer.BadParameter(str(error)) from error
         report = run_levels(
             settings,
             load_theme(settings.theme_file),
+            styles,
             DIFFICULTIES[settings.difficulty],
-            _generator(settings, keys, clients, openrouter),
+            generator,
             detector,
             work / settings.run_id,
             generator_name=f"levelgen {version('levelgen')}",
@@ -206,24 +195,6 @@ def _execute(settings: RunSettings, keys: Keys, work: Path) -> None:
         typer.echo(f"  uv run --env-file .env levelgen resume {settings.run_id}")
         # Exit codes are an API: a script or CI job can tell "done" from "come back tomorrow".
         raise typer.Exit(1)
-
-
-def _generator(
-    settings: RunSettings, keys: Keys, clients: ExitStack, openrouter: ApiClient
-) -> ImageGenerator:
-    match ImageProvider(settings.image_provider):
-        case ImageProvider.CLOUDFLARE:
-            if not (keys.cloudflare_account and keys.cloudflare_token):
-                raise typer.BadParameter("set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN")
-            api = clients.enter_context(
-                cloudflare_client(keys.cloudflare_account, keys.cloudflare_token)
-            )
-            return CloudflareImages(api, settings.image_model)
-        case ImageProvider.OPENROUTER:
-            # The same client as the detector: one account, so one throttle for both.
-            return OpenRouterImages(
-                openrouter, settings.image_model, allow_paid=settings.allow_paid
-            )
 
 
 def _git_sha() -> str | None:

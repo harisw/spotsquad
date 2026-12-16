@@ -1,14 +1,18 @@
 # levelgen
 
-A Python CLI that turns a theme (`themes/market.yaml`) into hidden-object level bundles
-(`scene.png`, `manifest.json`, `answer.json`) for the Spring backend to import.
+Turns a theme (`themes/market.yaml`) into hidden-object level bundles (`scene.png`, `manifest.json`,
+`answer.json`) for the Spring backend to import. It runs as a command line, and as a gRPC service in the cluster.
 
 ## Layout
 
 ```
 src/levelgen/
-├── cli.py            composition root: the only module that knows the vendors
+├── cli.py            the command line
+├── grpc_server.py    the gRPC service: runs in the background, drafts to R2
+├── gateway.py        models.yaml -> the two model ports. With the two above, the only code that knows the vendors
 ├── log.py            structlog setup; any layer may import `log`
+├── tracing.py        the OpenTelemetry `tracer`; any layer may import it
+├── pb/               generated from contracts/pipeline/v1 (git-ignored)
 ├── contract.py       bundle schema v1. Imports nothing of ours
 ├── domain/           pure: no network, no disk, no clock
 │   ├── difficulty.py Difficulty, DIFFICULTIES: how many objects, how big
@@ -17,30 +21,31 @@ src/levelgen/
 │   ├── detection.py  Detection, BoxFormat, detection_prompt, parse_detections
 │   └── selection.py  select_answers, Pick, Selection
 ├── application/      use cases and the ports they need
-│   ├── ports.py      ImageGenerator, Detector, BundleStore, Reply, QuotaExhaustedError
+│   ├── ports.py      ImageGenerator, Detector, BundleStore, DraftStore, Reply, QuotaExhaustedError
 │   ├── steps.py      StepStore, fingerprint
 │   ├── bundle.py     write_bundle, preview, to_region, approve
 │   ├── level.py      build_level
-│   └── runner.py     run_levels
+│   └── runner.py     run_level, run_levels
 └── adapters/         the outside world
-    ├── http.py       ApiClient, Throttle, ProviderError
+    ├── http.py       ApiClient, Throttle, ProviderError, ProviderDownError
+    ├── fallback.py   FallbackImageGenerator, FallbackDetector: the next model when one is unavailable
     ├── cloudflare.py
     ├── openrouter.py
     ├── local_store.py  LocalBundleStore: a folder
-    └── r2_store.py     R2BundleStore: the private R2 bucket
+    └── r2_store.py     R2BundleStore, R2DraftStore: the private R2 buckets
 tests/                mirrors src: tests/domain/, tests/application/, tests/adapters/
 ```
 
 ## The dependency rule
 
-`contract` ← `domain` ← `application` ← `adapters` ← `cli`: a module may import from the layers
-to its left, never from the right. Nothing imports `cli`, and adapters don't import each other
+`contract` ← `domain` ← `application` ← `adapters` ← `gateway` ← `cli`, `grpc_server`: a module may import from the layers
+to its left, never from the right. Nothing imports `cli` or `grpc_server`, and adapters don't import each other
 except the shared `http.py`.
 
 Why: the selection rules are the valuable part, and they must not change because a vendor did.
 Keeping `domain/` pure makes it fast to test and easy to read. `application/` talks to the outside
-only through the Protocols in `ports.py`, so the tests swap in fakes. Only `cli.py` knows which
-vendors are real. `uv run lint-imports` enforces this (see `[tool.importlinter]` in
+only through the Protocols in `ports.py`, so the tests swap in fakes. Only `gateway.py`, `cli.py`
+and `grpc_server.py` know which vendors are real. `uv run lint-imports` enforces this (see `[tool.importlinter]` in
 `pyproject.toml`), like the backend's ArchUnit test.
 
 ## Configuration
@@ -68,6 +73,17 @@ uv run --env-file .env levelgen approve <run-id> market-d2-001 --bundle-store r2
 uv run --env-file .env levelgen --log-json run ...        # JSON log lines, e.g. for jq or Loki
 ```
 
+### Models
+
+[`models.yaml`](models.yaml) lists the models for images and for vision, best first. When one's limit is used up (429)
+or its provider is down (5xx), it rests for as long as the provider says, or an hour, and the next one answers. The run
+stops only when all of them are resting. A bad answer never changes the model: the level is simply tried again.
+
+- `free: false` models are skipped without `--allow-paid`.
+- `box_format` says how a vision model writes a box. Each model has its own, so a fallback is read correctly.
+- The manifest's provenance and the log (`step.done`, `model.cooldown`) say which model answered.
+- `--models <file>` uses another list.
+
 ### Difficulty
 
 | Difficulty | Objects to find | Objects drawn | Scale |
@@ -88,10 +104,29 @@ Approved bundles don't go in Git. `--bundle-store r2` uploads `scene.png`, `answ
 `R2_BUNDLES_BUCKET`, where the Spring importer reads them. The answer key is never public: only the
 importer copies the scene to the public bucket. `preview.png` stays local.
 
+## The service
+
+`levelgen-server` serves [`contracts/pipeline/v1/pipeline.proto`](../contracts/pipeline/v1/pipeline.proto) on port 9090.
+
+- **One run at a time.** `StartRun` answers at once; a second run gets `RESOURCE_EXHAUSTED` until the first one ends.
+- **The caller picks the run id**, so asking twice is harmless. The same id continues an unfinished run: built and
+  rejected levels stay as they are.
+- **Everything it keeps is in the drafts bucket** (`R2_DRAFTS_BUCKET`): `<run>/run.json` after every change, and
+  `<run>/<level>/` with the bundle and its preview. Its own disk is scratch space.
+- **Levels are named `<run>-<number>`**, because the name becomes the slug in the catalog and must stay unique there.
+- **One trace per run**, when `OTEL_EXPORTER_OTLP_ENDPOINT` is set: each level, step and model asked is a span.
+- It has no login. In the cluster, a NetworkPolicy lets only the backend in.
+
+```bash
+uv run --env-file .env levelgen-server
+docker build --build-context contracts=contracts pipeline    # from the repo root: the contract is outside this folder
+```
+
 ## Commands
 
 ```bash
 uv sync                      # creates .venv and installs everything from uv.lock
+uv run scripts/generate_proto.py    # the gRPC code: after the first sync, and when the contract changes
 uv run pytest
 uv run ruff check .
 uv run ruff format --check .

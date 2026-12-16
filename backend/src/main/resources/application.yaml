@@ -8,9 +8,21 @@ spring:
   mvc:
     problemdetails:
       enabled: true          # errors come back as RFC 9457 JSON
+  grpc:
+    client:
+      channels:
+        pipeline:
+          address: static://localhost:9090
   threads:
     virtual:
       enabled: true          # requests mostly wait on I/O, so give each one a cheap virtual thread (ADR-7)
+server:
+  servlet:
+    session:
+      timeout: 30m           # of doing nothing; also how long an admin stays logged in
+      cookie:
+        http-only: true
+        same-site: lax
 management:
   tracing:
     sampling:
@@ -23,6 +35,7 @@ management:
       exposure:
         include: health, metrics # public because there is no auth: fine locally, not in production
 springdoc:
+  paths-to-match: /api/**    # the contract with the browser game; the admin pages are no API
   writer-with-order-by-keys: true # sorted keys: the committed file changes only when the API does
 logging:
   level:
@@ -31,6 +44,25 @@ game:
   allowed-origins:
     - http://localhost:3000
   default-locale: en
+  daily:
+    zone: UTC                # whose midnight starts a new daily puzzle
+curation:
+  admin:
+    # Both from the environment. Without them, nobody can log in.
+    username: ${ADMIN_USERNAME:}
+    password-hash: ${ADMIN_PASSWORD_HASH:}   # bcrypt
+    rp-id: localhost         # the domain the passkeys belong to
+    origin: http://localhost:8080
+  daily:
+    enabled: false           # true in production: the runs spend the models' quota
+    zone: ${game.daily.zone}
+    lead-days: 3             # how far ahead there should be something to review
+    difficulty: 2
+    style: ""                # one of pipeline/styles.yaml. Empty: a random one for each level
+    levels-per-run: 3        # to pick the best one from
+  drafts-bucket: hidden-object-drafts      # Terraform's drafts_bucket output
+  bundles-bucket: hidden-object-bundles    # Terraform's bundles_bucket output
+  trace-url: ""              # the "Open trace" link, with {traceId} in it
 catalog:
   # import-from: unset, the server runs as usual. Set (on the command line), it imports and exits:
   #   a folder of bundles (../pipeline/approved), or r2://hidden-object-bundles

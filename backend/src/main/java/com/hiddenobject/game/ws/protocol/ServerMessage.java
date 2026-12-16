@@ -52,6 +52,7 @@ public interface ServerMessage {
         @JsonProperty("not_host") NOT_HOST,
         @JsonProperty("already_playing") ALREADY_PLAYING,
         @JsonProperty("no_level") NO_LEVEL,
+        @JsonProperty("no_daily") NO_DAILY,
         @JsonProperty("bad_click") BAD_CLICK,
         @JsonProperty("cooling_down") COOLING_DOWN,
     }

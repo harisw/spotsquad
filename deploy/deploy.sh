@@ -49,7 +49,10 @@ current_tag() {
 # An unchanged module keeps its tag, so Kubernetes doesn't restart it.
 set_tag_if_changed() {
   local module="$1" sha="$2"
-  if git diff --quiet "$(current_tag "$module")" "$sha" -- "$module"; then
+  local paths=("$module")
+  # Their images contain code generated from the gRPC contract.
+  if [[ "$module" != frontend ]]; then paths+=(contracts/pipeline); fi
+  if git diff --quiet "$(current_tag "$module")" "$sha" -- "${paths[@]}"; then
     echo "$module: unchanged"
     return
   fi
@@ -99,7 +102,7 @@ confirm_changes() {
 roll_out() {
   applied=true # even a half-finished apply may have changed the cluster
   kubectl apply -k deploy/k8s
-  for module in backend frontend; do
+  for module in backend frontend pipeline; do
     kubectl -n spotsquad rollout status "deployment/$module" --timeout=300s ||
       fail "$module didn't come up. See 'When something is wrong' in deploy/README.md.
 To go back: git restore deploy/k8s, then deploy/deploy.sh <commit of the last 'deploy' in git log>"
@@ -119,6 +122,7 @@ require_green_ci "$sha"
 open_tunnel
 set_tag_if_changed backend "$sha"
 set_tag_if_changed frontend "$sha"
+set_tag_if_changed pipeline "$sha"
 confirm_changes
 roll_out
 record "$sha"

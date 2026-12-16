@@ -10,10 +10,18 @@ A co-op hidden-object game for 1–4 players: a Spring Boot backend that owns ev
  │  (generic)   │  HTTP session attrs,   │           (core)             │   implemented by         │  (supporting)  │
  │ who you are  │ read via SessionPlayer │  rooms, rounds, clicks       │   JpaLevelCatalog        │ levels in PG   │
  └──────────────┘                        └──────────────────────────────┘                         └────────────────┘
+                                                                                                          ▲
+                                         ┌──────────────────────────────┐   LevelImporter,                │
+ ┌──────────────┐   gRPC: pipeline.proto │          Curation            │   PublishedLevels               │
+ │   Pipeline   │ ◀───────────────────── │        (supporting)          │ ────────────────────────────────┘
+ │   (Python)   │   drafts bucket        │  runs, review, approval      │
+ └──────────────┘ ─────────────────────▶ └──────────────────────────────┘
 ```
 
 - **Game** is the core domain: rooms, the host, rounds, finds, misses and cooldowns. It defines the language and owns the `LevelCatalog` port.
 - **Catalog** stores levels, hidden objects, regions and localized names in Postgres. It conforms to Game: it implements Game's port and translates rows into Game's `Level`, so Game never sees a table.
+- **Curation** decides which generated levels get published: it starts runs, shows drafts to the admin, and approves by calling Catalog's importer. Nothing depends on it, and the game runs without it.
+- **Pipeline** is a separate Python service that generates levels. It knows runs and drafts, but nothing of players, publishing or days.
 - **Session** answers "who is this player?": a UUID and a nickname kept in the HTTP session. Game's adapters read it with `SessionPlayer.from(attributes)`. That's the whole contract.
 
 ## 2. Layers and dependency rules
@@ -23,6 +31,8 @@ game.domain        pure Java: Room, value objects, sealed results         depend
 game.application   GameService (use cases), RoomRegistry, LevelCatalog    depends on: domain
 game.web, game.ws  REST and WebSocket adapters, the wire protocol         depend on: application, domain, session
 catalog.persistence  JPA entities, repositories, JpaLevelCatalog          depends on: the port + domain types
+curation.application  CurationService, DailyRuns, ports Pipeline, Drafts  depends on: Catalog's importer, Difficulty
+curation.web, .pipeline, .schedule  pages, gRPC and R2 adapters, the tick  depend on: curation.application
 session            SessionController, SessionKeys, SessionPlayer (flat)   depends on: nothing of ours
 ```
 
@@ -32,6 +42,8 @@ session            SessionController, SessionKeys, SessionPlayer (flat)   depend
 | The application layer has no web, JPA, transaction or JSON types | A use case says *what* happens. How the request arrived and where data lives are details. |
 | Adapters depend inward, never on each other | Any adapter (REST, socket, Postgres) can be replaced without touching the core or a sibling. |
 | Catalog sees Game only through the port and domain types | The port is the entire contract between the two contexts. |
+| Curation sees Catalog only through `LevelImporter`, `PublishedLevels` and the bundle types | Approving *is* importing. How levels are stored stays Catalog's business. |
+| Curation's application layer has no gRPC, AWS or web types | Approval is tested without a pipeline, and the generated classes stay in one mapper. |
 | No package cycles | A cycle turns two packages into one unit in disguise. |
 
 `ArchitectureTest` (ArchUnit) fails the build on any violation, one test per rule. The frontend mirrors this in `eslint.config.mjs`: `app/` → `features/` → `shared/`, features don't import each other, and `features/*/model/` is pure TypeScript with no React and no network.
@@ -57,7 +69,7 @@ Each room has its own lock, so rooms never contend with each other. Locks are pe
 
 **ADR-2: Levels come through a `LevelCatalog` port.** *Context:* the core needs levels; Postgres is a detail. *Decision:* the one interface in the core, implemented by `JpaLevelCatalog`. *Trade-off:* one extra type. In return, `GameServiceTest` runs with a fake in milliseconds, with no Spring and no Docker. `GameService` and `RoomRegistry` stay concrete because each has exactly one implementation.
 
-**ADR-3: The backend is the single source of contracts.** *Context:* hand-written TypeScript drifts from Java silently. *Decision:* springdoc writes OpenAPI and victools writes JSON Schema into `frontend/src/contracts/`; the `.json` is committed and the `.d.ts` is generated. `OpenApiContractTest` and `ProtocolSchemaTest` fail when the committed contract is stale, and the browser validates every frame with ajv against the same schema. *Trade-off:* a generation step, and the generator's annotations (`@Nullable`, `@Schema`) become part of the API.
+**ADR-3: The backend is the single source of the browser's contracts.** *Context:* hand-written TypeScript drifts from Java silently. *Decision:* springdoc writes OpenAPI and victools writes JSON Schema into `frontend/src/contracts/`; the `.json` is committed and the `.d.ts` is generated. `OpenApiContractTest` and `ProtocolSchemaTest` fail when the committed contract is stale, and the browser validates every frame with ajv against the same schema. *Trade-off:* a generation step, and the generator's annotations (`@Nullable`, `@Schema`) become part of the API. *Update:* a contract between our own services is written by hand, as a `.proto` file in `contracts/`, and both sides generate their code from it. Neither side owns it, and CI checks it with buf for breaking changes.
 
 **ADR-4: WebSocket, not SSE.** *Context:* players send clicks continuously, and the server pushes events to every player in a room. *Decision:* one WebSocket per player. *Trade-off:* SSE plus POST would be simpler to proxy, but it splits one conversation into two channels with no ordering between them. A socket also needs explicit back-pressure (`ConcurrentWebSocketSessionDecorator`) and an origin check (`setAllowedOrigins`).
 
@@ -73,6 +85,16 @@ Each room has its own lock, so rooms never contend with each other. Locks are pe
 
 **ADR-10: Deployment on single-node k3s, with plain manifests.** *Context:* the game needs a public home, and the project should show real container and Kubernetes work, cheaply. *Decision:* one server with k3s. Three Deployments with one container each (the backend, the frontend and, later, the pipeline), and Postgres as a StatefulSet. Kustomize, not Helm. CI scans every image with Trivy and fails on a fixable high or critical vulnerability, and third-party actions are pinned to a commit. CI tests and builds only the modules that changed, and `deploy/deploy.sh` restarts only those. *Trade-off:* one node is a single point of failure, which is accepted. The backend runs one replica with the `Recreate` strategy, so a deploy ends live games until rooms move to Redis, which will supersede ADR-1.
 
+**ADR-11: Curation in Spring, generation in a Python service.** *Context:* publishing a level took a laptop, two command lines and an import job. *Decision:* the pipeline runs as a gRPC service. A run takes minutes, so `StartRun` returns at once and `WatchRun` streams its progress. The caller chooses the run's id, so a repeated start returns the same run. Drafts and `run.json` live in their own bucket, which makes the pipeline stateless apart from the run in progress; Spring approves by importing and deletes the draft last. *Trade-off:* one run at a time, because the models' quotas are the limit, not the CPU. A restart fails the current run, and starting the same id continues it. What became of a draft is worked out from where its files are, so there's no status table to get out of step, but also no history of who rejected what.
+
+**ADR-12: The admin logs in with a password and a passkey.** *Context:* the admin pages are on the public internet and can publish images and spend quota. *Decision:* Spring Security's own multi-factor support, with one admin from the environment. Both factors are needed for every page. Only a password is needed to enrol the first passkey, and only while there is none. Not TOTP: it needs another library and a code can be phished, while a passkey is bound to the domain. *Trade-off:* between setting the password and enrolling, the password alone is enough, so enrol right away. Losing every passkey means deleting their rows in Postgres; hence two passkeys.
+
+**ADR-13: A daily puzzle is a decision of the catalog.** *Context:* each day needs its own level, and a bad one can't be taken back from the players. *Decision:* `levels.featured_on`, unique, set on approval. It isn't in the bundle, because a level doesn't know its day. The lobby offers seven days, and a daily joins the random pool after that. An hourly check starts a run for each of the next three days that lacks one. Nothing is approved automatically. *Trade-off:* someone has to look at least every three days; otherwise the lobby shows the newest puzzle it has, and the admin page shows a warning. The date lives only in Postgres, so a rebuilt database loses it.
+
+**ADR-14: The model gateway is an adapter.** *Context:* free quotas run out in the middle of a run. *Decision:* `models.yaml` lists the models per capability, and `FallbackDetector` and `FallbackImageGenerator` try them in order. It's our own code, not a library or a proxy: the ports already existed, and the rule fits on one page. It falls back on availability (quota or credits used up, 5xx), never on the quality of an answer: that is the selection's job. The format of the boxes is set per model, because models disagree on it. *Trade-off:* cooldowns live in memory, so a restart may try an exhausted model once more.
+
+**ADR-15: A style belongs to the pipeline, not to the level.** *Context:* scenes should come in different looks. *Decision:* `pipeline/styles.yaml` lists them, apart from the themes, so every theme works in every style. The pipeline picks the random one, because it owns the list; Spring only passes a choice on. The gRPC contract gained fields, and the bundle contract didn't change: players never see a style's name, and the full prompt is in the provenance anyway. *Trade-off:* the catalog can't be searched by style.
+
 ## 5. Patterns, and where they live
 
 Paths are relative to `backend/src/main/java/com/hiddenobject/` and `frontend/src/`.
@@ -80,8 +102,8 @@ Paths are relative to `backend/src/main/java/com/hiddenobject/` and `frontend/sr
 | Pattern | Where | Why it's there |
 | --- | --- | --- |
 | Dependency injection / IoC | Every bean's constructor; `Clock` in `game/domain/Room` | Swap real for fake in tests without changing code |
-| Port and adapter | `game/application/LevelCatalog` ← `catalog/persistence/JpaLevelCatalog` | The core names what it needs; infrastructure supplies it |
-| Application service | `game/application/GameService` | Use cases in one place; adapters only translate |
+| Port and adapter | `game/application/LevelCatalog` ← `catalog/persistence/JpaLevelCatalog`; `curation/application/Pipeline` ← `curation/pipeline/GrpcPipeline` | The core names what it needs; infrastructure supplies it |
+| Application service | `game/application/GameService`, `curation/application/CurationService` | Use cases in one place; adapters only translate |
 | Static factory method | `Region.of(shape, …)` in `game/domain/Region` | One named place to build the right subtype |
 | Result type (sealed) | `game/domain/ClickOutcome`, `JoinResult`, `StartResult`, `GiveUpResult` | Expected outcomes are values; the compiler checks every case is handled |
 | Monitor | `game/domain/Room`'s `synchronized` methods | One lock protects one invariant |

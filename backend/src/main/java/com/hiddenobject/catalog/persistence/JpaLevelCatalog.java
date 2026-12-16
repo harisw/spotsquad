@@ -1,6 +1,8 @@
 package com.hiddenobject.catalog.persistence;
 
 import com.hiddenobject.game.application.LevelCatalog;
+import com.hiddenobject.game.domain.DailySummary;
+import com.hiddenobject.game.domain.DailyWeek;
 import com.hiddenobject.game.domain.Difficulty;
 import com.hiddenobject.game.domain.HiddenObject;
 import com.hiddenobject.game.domain.Level;
@@ -9,6 +11,7 @@ import io.micrometer.observation.annotation.Observed;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -29,10 +32,28 @@ class JpaLevelCatalog implements LevelCatalog {
     @Override
     @Observed(name = "level.load", contextualName = "load random level") // a proxy, like @Transactional
     @Transactional(readOnly = true)
-    public Optional<Level> randomLevel(Difficulty difficulty, String locale) {
-        List<Long> ids = levels.findIdsByDifficulty(difficulty.number());
+    public Optional<Level> randomLevel(Difficulty difficulty, LocalDate today, String locale) {
+        List<Long> ids = levels.findRandomPool(difficulty.number(), new DailyWeek(today).firstDay());
         if (ids.isEmpty()) return Optional.empty();
         Long id = ids.get(ThreadLocalRandom.current().nextInt(ids.size()));
+        return Optional.of(load(id, locale));
+    }
+
+    @Override
+    @Observed(name = "level.load", contextualName = "load daily level")
+    @Transactional(readOnly = true)
+    public Optional<Level> dailyLevel(LocalDate date, String locale) {
+        return levels.findIdByFeaturedOn(date).map(id -> load(id, locale));
+    }
+
+    @Override
+    public List<DailySummary> dailiesOfWeek(LocalDate today) {
+        return levels.findDailies(new DailyWeek(today).firstDay(), today).stream()
+                .map(row -> new DailySummary(row.getDate(), new Difficulty(row.getDifficulty()), row.getTheme()))
+                .toList();
+    }
+
+    private Level load(Long id, String locale) {
         LevelEntity entity = levels.findWithObjectsById(id).orElseThrow();
 
         List<Long> objectIds = entity.getObjects().stream().map(lo -> lo.getObject().getId()).toList();
@@ -44,7 +65,7 @@ class JpaLevelCatalog implements LevelCatalog {
                 nameById.putIfAbsent(n.getObjectId(), n.getName());
             }
         }
-        return Optional.of(toDomain(entity, nameById));
+        return toDomain(entity, nameById);
     }
 
     private static Level toDomain(LevelEntity e, Map<Long, String> nameById) {

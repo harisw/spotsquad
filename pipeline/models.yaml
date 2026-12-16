@@ -1,0 +1,13 @@
+# Which models make a level, best first. When one's limit is used up, or its provider is down, the next one answers.
+# Entries with `free: false` are skipped unless paid models are allowed (--allow-paid). Every image model here costs money:
+# the free one (FLUX schnell) ignored the sizes and left out objects.
+# The free ones change often: `levelgen models` lists what OpenRouter has today.
+image:
+  - { provider: openrouter, model: openai/gpt-image-2.6-sunburst, free: false }
+  - { provider: openrouter, model: openai/gpt-image-2.6-flare, free: false }
+  - { provider: openrouter, model: google/gemini-3.1-flash-image, free: false }
+# box_format: how the model writes a box. Find out with spikes/spike.py: a wrong one puts every answer in the wrong place.
+vision:
+  - { provider: openrouter, model: "nvidia/nemotron-3.5-super-vl:free", free: true, box_format: xyxy-1000 }
+  - { provider: openrouter, model: "google/gemma-4-31b-it:free", free: true, box_format: yxyx-1000 }
+  - { provider: openrouter, model: "meta/muse-ember-1.1:free", free: true, box_format: xyxy-1000 }

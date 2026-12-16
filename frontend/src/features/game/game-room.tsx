@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useGameSocket } from "./connection/use-game-socket";
 import { SceneView } from "./scene/scene-view";
 import type { Answer, ErrorCode } from "./model/messages";
-import { DEFAULT_SETTINGS, type RoundSettings } from "./model/settings";
+import { useDailies } from "@/shared/api/dailies";
+import { DEFAULT_SETTINGS, startMessage, type RoundSettings } from "./model/settings";
 import type { RoomState } from "./model/state";
 import { Players } from "./hud/players";
 import { ObjectList } from "./hud/object-list";
@@ -21,11 +22,13 @@ const NOTICE_TEXT: Record<ErrorCode, string> = {
   not_host: "Only the host can do that.",
   already_playing: "A round is already running.",
   no_level: "There are no levels of that difficulty yet. Pick another one.",
+  no_daily: "That puzzle isn't available any more. Pick another one.",
   bad_click: "That click was outside the picture.",
   cooling_down: "Easy, still cooling down from the last miss.",
 };
 
-export function GameRoom({ code }: { code: string }) {
+/** @param firstDaily the daily puzzle picked in the lobby, if any */
+export function GameRoom({ code, firstDaily }: { code: string; firstDaily: string | null }) {
   const { state, send } = useGameSocket(code);
 
   if (state.status === "connecting") {
@@ -58,7 +61,8 @@ export function GameRoom({ code }: { code: string }) {
   return (
     <Room
       room={state.room}
-      onStart={(settings) => send({ type: "start", ...settings })}
+      firstDaily={firstDaily}
+      onStart={(settings) => send(startMessage(settings))}
       onGiveUp={() => send({ type: "give_up" })}
       onPick={(x, y) => send({ type: "click", x, y })}
     />
@@ -67,8 +71,9 @@ export function GameRoom({ code }: { code: string }) {
 
 const NO_ANSWERS: readonly Answer[] = []; // one constant, so the scene doesn't redraw on every render
 
-function Room({ room, onStart, onGiveUp, onPick }: {
+function Room({ room, firstDaily, onStart, onGiveUp, onPick }: {
   room: RoomState;
+  firstDaily: string | null;
   onStart: (settings: RoundSettings) => void;
   onGiveUp: () => void;
   onPick: (x: number, y: number) => void;
@@ -84,9 +89,14 @@ function Room({ room, onStart, onGiveUp, onPick }: {
   const settings = picked ?? {
     difficulty: room.level?.difficulty ?? DEFAULT_SETTINGS.difficulty,
     mode: room.mode ?? DEFAULT_SETTINGS.mode,
+    daily: room.level ? null : firstDaily,
   };
-  const settingsPicker = <SettingsPicker settings={settings} onChange={setPicked} />;
-  const start = () => onStart(settings);
+  const dailies = useDailies();
+  const settingsPicker = <SettingsPicker settings={settings} dailies={dailies} onChange={setPicked} />;
+  const start = () => {
+    onStart(settings);
+    if (settings.daily !== null) setPicked({ ...settings, daily: null }); // "next level" shouldn't replay the same puzzle
+  };
   const result = room.phase === "FINISHED" && room.result && (
     <RoundResult room={room} result={room.result} isHost={isHost} onNext={start}>
       {settingsPicker}
@@ -248,7 +258,7 @@ function InviteButton({ code }: { code: string }) {
 
   async function copyInvite() {
     try {
-      await navigator.clipboard.writeText(window.location.href);
+      await navigator.clipboard.writeText(window.location.origin + window.location.pathname);
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     } catch {

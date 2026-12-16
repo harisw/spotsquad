@@ -1,0 +1,128 @@
+syntax = "proto3";
+
+package pipeline.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option java_multiple_files = true;
+option java_package = "com.hiddenobject.pipeline.v1";
+
+// The level pipeline as a service. The backend is its only client.
+// Fields are only ever added: run.json in the drafts bucket is a Run too, as protobuf JSON.
+service LevelPipelineService {
+  // The themes a run can use: one per valid file in the pipeline's themes folder.
+  rpc ListThemes(ListThemesRequest) returns (ListThemesResponse);
+  // The styles a level can be drawn in: the pipeline's styles.yaml.
+  rpc ListStyles(ListStylesRequest) returns (ListStylesResponse);
+  // Returns at once; the run goes on by itself. The same run_id gives the same run, and continues it if it is
+  // unfinished. RESOURCE_EXHAUSTED while another run is busy: try again later.
+  rpc StartRun(StartRunRequest) returns (StartRunResponse);
+  // NOT_FOUND when there is no run with that id.
+  rpc GetRun(GetRunRequest) returns (GetRunResponse);
+  // The current state first, then each change. Ends when the run ends.
+  rpc WatchRun(WatchRunRequest) returns (stream WatchRunResponse);
+}
+
+message ListThemesRequest {}
+
+message ListThemesResponse {
+  repeated string themes = 1;
+}
+
+message ListStylesRequest {}
+
+message ListStylesResponse {
+  repeated string styles = 1;
+}
+
+message StartRunRequest {
+  // Chosen by the caller, which makes a repeated call harmless: daily-2026-12-19, manual-<uuid>.
+  string run_id = 1;
+  // One of ListThemes.
+  string theme = 2;
+  int32 levels = 3;
+  int64 seed = 4;
+  // 1 is the easiest.
+  int32 difficulty = 5;
+  // One of ListStyles. Empty: the pipeline picks a random one for each level.
+  string style = 6;
+}
+
+message StartRunResponse {
+  Run run = 1;
+}
+
+message GetRunRequest {
+  string run_id = 1;
+}
+
+message GetRunResponse {
+  Run run = 1;
+}
+
+message WatchRunRequest {
+  string run_id = 1;
+}
+
+message WatchRunResponse {
+  Run run = 1;
+}
+
+message Run {
+  string run_id = 1;
+  RunStatus status = 2;
+  string theme = 3;
+  int32 difficulty = 4;
+  int64 seed = 5;
+  repeated Level levels = 6;
+  // Why it failed or stopped early. Empty otherwise.
+  string error = 7;
+  // The trace that shows the whole run. Empty when tracing is off.
+  string trace_id = 8;
+  google.protobuf.Timestamp created_at = 9;
+  google.protobuf.Timestamp updated_at = 10;
+  // As asked for: empty means random. Each level says which one it got.
+  string style = 11;
+}
+
+enum RunStatus {
+  RUN_STATUS_UNSPECIFIED = 0;
+  RUN_STATUS_QUEUED = 1;
+  RUN_STATUS_RUNNING = 2;
+  // At least one level was built, and none is pending.
+  RUN_STATUS_SUCCEEDED = 3;
+  // No level was built, or it stopped early. Starting the same run_id again continues with the levels that are
+  // pending or failed.
+  RUN_STATUS_FAILED = 4;
+}
+
+message Level {
+  // Also its folder in the drafts bucket.
+  string name = 1;
+  LevelStatus status = 2;
+  // Why it was rejected or failed. Empty otherwise.
+  string error = 3;
+  // In the order they were made, so a fallback to another model shows.
+  repeated ModelCall calls = 4;
+  string style = 5;
+}
+
+enum LevelStatus {
+  LEVEL_STATUS_UNSPECIFIED = 0;
+  LEVEL_STATUS_PENDING = 1;
+  LEVEL_STATUS_RUNNING = 2;
+  // The draft is in the bucket, waiting for review.
+  LEVEL_STATUS_BUILT = 3;
+  // Every picture left too few fair answers.
+  LEVEL_STATUS_REJECTED = 4;
+  LEVEL_STATUS_FAILED = 5;
+}
+
+message ModelCall {
+  // "image" or "vision", as in the pipeline's models.yaml.
+  string capability = 1;
+  string provider = 2;
+  // The model that answered.
+  string model = 3;
+  int64 duration_ms = 4;
+}

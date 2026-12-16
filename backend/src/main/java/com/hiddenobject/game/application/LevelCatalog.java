@@ -1,8 +1,11 @@
 package com.hiddenobject.game.application;
 
+import com.hiddenobject.game.domain.DailySummary;
 import com.hiddenobject.game.domain.Difficulty;
 import com.hiddenobject.game.domain.Level;
 
+import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -10,6 +13,12 @@ import java.util.Optional;
  * The catalog module implements it with Postgres; tests use a fake.
  */
 public interface LevelCatalog {
-    /** Empty when there is no level of that difficulty. */
-    Optional<Level> randomLevel(Difficulty difficulty, String locale);
+    /** Any level that isn't a daily puzzle of this week or of a day to come. Empty when no level is left. */
+    Optional<Level> randomLevel(Difficulty difficulty, LocalDate today, String locale);
+
+    /** Empty when that day has no puzzle. Doesn't check whether the day is in the current week. */
+    Optional<Level> dailyLevel(LocalDate date, String locale);
+
+    /** The puzzles of the {@link com.hiddenobject.game.domain.DailyWeek} of {@code today}, newest first. */
+    List<DailySummary> dailiesOfWeek(LocalDate today);
 }

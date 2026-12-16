@@ -1,6 +1,9 @@
+# The pipeline's gRPC contract lives outside this folder, so the build needs a second context. From the repo root:
+#   docker build --build-context contracts=contracts backend
 FROM eclipse-temurin:25-jdk AS build
 WORKDIR /src
 COPY . .
+COPY --from=contracts pipeline /contracts/pipeline
 # CI runs the tests before it builds the image.
 RUN ./gradlew --no-daemon bootJar -x test
 RUN java -Djarmode=tools -jar build/libs/*.jar extract --layers --application-filename app.jar --destination /layers

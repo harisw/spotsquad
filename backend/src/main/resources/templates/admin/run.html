@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{admin/layout :: head(${review.run().id()})}"></head>
+<body>
+<th:block th:replace="~{admin/layout :: top}"></th:block>
+<main th:with="run=${review.run()}">
+    <h1 th:text="${run.id()}"></h1>
+    <p>
+        <span th:if="${run.dailyDate().isPresent()}" th:text="'The daily puzzle for ' + ${run.dailyDate().get()} + '.'"></span>
+        <span th:text="'Theme ' + ${run.theme()} + ', ' + (${run.style().isEmpty()} ? 'random styles' : 'style ' + ${run.style()}) + ', difficulty ' + ${run.difficulty()} + ', seed ' + ${run.seed()} + '.'"></span>
+        <a th:if="${traceLink}" th:href="${traceLink}" target="_blank" rel="noopener">Open trace</a>
+    </p>
+    <p class="notice" id="unavailable" role="status" hidden>The pipeline doesn't answer. This is the last state it saved.</p>
+    <div id="status" th:data-events="@{/admin/runs/{run}/events(run=${run.id()})}">
+        <th:block th:insert="~{admin/run-status}"></th:block>
+    </div>
+</main>
+<script th:unless="${review.run().over}" th:src="@{/admin/run.js}" type="module"></script>
+</body>
+</html>
