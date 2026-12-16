@@ -42,13 +42,7 @@ objects:
       name: Telescope,
       size: 0.12,
     }
-  - {
-      slug: alarm-clock,
-      label: red alarm clock,
-      name: Alarm clock,
-      size: 0.07,
-      shape: ELLIPSE,
-    }
+  - { slug: frisbee, label: orange frisbee, name: Frisbee, size: 0.06, shape: ELLIPSE }
   - {
       slug: rocking-horse,
       label: wooden rocking horse,
@@ -63,26 +57,15 @@ objects:
     }
   - { slug: birdcage, label: empty golden birdcage, name: Birdcage, size: 0.10 }
   - { slug: toy-robot, label: tin toy robot, name: Toy robot, size: 0.09 }
-  - { slug: accordion, label: red accordion, name: Accordion, size: 0.09 }
-  - {
-      slug: typewriter,
-      label: old black typewriter,
-      name: Typewriter,
-      size: 0.09,
-    }
+  - { slug: butterfly-net, label: butterfly net with a long handle, name: Butterfly net, size: 0.12 }
+  - { slug: boomerang, label: painted wooden boomerang, name: Boomerang, size: 0.08 }
   - {
       slug: treasure-chest,
       label: small treasure chest,
       name: Treasure chest,
       size: 0.09,
     }
-  - {
-      slug: snow-globe,
-      label: snow globe,
-      name: Snow globe,
-      size: 0.07,
-      shape: ELLIPSE,
-    }
+  - { slug: chef-hat, label: tall white chef's hat, name: Chef's hat, size: 0.08 }
   - { slug: pineapple, label: pineapple, name: Pineapple, size: 0.09 }
   - {
       slug: roller-skate,

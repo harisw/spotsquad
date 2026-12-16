@@ -27,8 +27,13 @@ function toOptions({ today, dailies }: components["schemas"]["DailiesOfWeek"]): 
   return dailies.map(({ date, difficulty, theme }) => ({
     date,
     name: date === today ? "Today's puzzle" : weekday(date),
-    hint: `${theme.charAt(0).toUpperCase()}${theme.slice(1)} · ${difficultyName(difficulty)}`,
+    hint: `${themeName(theme)} · ${difficultyName(difficulty)}`,
   }));
+}
+
+/** "korean-village" -> "Korean village" */
+function themeName(slug: string): string {
+  return slug.charAt(0).toUpperCase() + slug.slice(1).replaceAll("-", " ");
 }
 
 /** Read and shown in UTC, so the browser's time zone can't move the date to the day before. */

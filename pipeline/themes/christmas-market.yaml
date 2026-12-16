@@ -1,0 +1,55 @@
+slug: christmas-market
+# The style goes first: some models only read the beginning of a long prompt.
+scene_prompt: >-
+  {style}
+
+  A wide, distant view of a busy Christmas market on a snowy town square at dusk, seen from
+  high above, as from a bell tower. The camera is far enough away that a whole wooden market hut
+  is at most {landmark_size} of the picture's shorter side. Snowy old houses, a tall decorated
+  fir tree and strings of lights fill only the top fifth; below them a wide, brightly lit square
+  is crowded with small wooden huts, barrels, wrapped presents, wreaths, candles, small fir
+  trees, steaming mugs, snowmen and people in scarves.
+
+  Hidden among the clutter on the ground, draw each of these exactly once, with no second copy
+  or look-alike anywhere. Each is fully visible, recognisable and drawn at the size given,
+  even where that is smaller than in real life. None is in the foreground, on a wall or in the
+  top quarter of the picture:
+
+  {objects}
+
+  No text, no logos, no known characters.
+aspect_ratio: "3:2"
+# Every size below is at scale 1.0; the difficulty multiplies them (see difficulty.py).
+landmark_size: 0.18 # a wooden market hut
+rules:
+  area: { left: 0.02, top: 0.22, right: 0.95, bottom: 0.98 } # the play area. Edges from the top-left corner, not margins
+  min_side: 0.03
+  max_side: 0.15
+  gap: 0.01
+  min_iou: 0.5
+# size: the long side to ask for. Models tend to draw bigger, so stay well under max_side.
+objects:
+  - { slug: nutcracker, label: wooden nutcracker soldier, name: Nutcracker, size: 0.10 }
+  - { slug: toy-train, label: wooden toy train, name: Toy train, size: 0.10 }
+  - { slug: sled, label: wooden sled, name: Sled, size: 0.11 }
+  - { slug: ice-skates, label: pair of white ice skates, name: Ice skates, size: 0.08 }
+  - { slug: violin, label: violin, name: Violin, size: 0.11 }
+  - { slug: beach-ball, label: striped beach ball, name: Beach ball, size: 0.07, shape: ELLIPSE }
+  - { slug: flamingo, label: pink plastic flamingo, name: Flamingo, size: 0.10 }
+  - { slug: pineapple, label: pineapple, name: Pineapple, size: 0.09 }
+  - { slug: surfboard, label: short blue surfboard, name: Surfboard, size: 0.12 }
+  - { slug: penguin, label: toy penguin, name: Penguin, size: 0.08 }
+  - { slug: cactus, label: cactus in a pot, name: Cactus, size: 0.09 }
+  - { slug: telescope, label: telescope on a tripod, name: Telescope, size: 0.12 }
+  - { slug: reindeer, label: reindeer figurine, name: Reindeer, size: 0.10 }
+  - { slug: typewriter, label: old black typewriter, name: Typewriter, size: 0.09 }
+  - { slug: teapot, label: blue teapot, name: Teapot, size: 0.08 }
+  - { slug: pirate-hat, label: black pirate hat, name: Pirate hat, size: 0.08 }
+  - { slug: umbrella, label: closed red umbrella, name: Umbrella, size: 0.12 }
+  - { slug: toy-bucket, label: red toy bucket with a yellow spade, name: Toy bucket, size: 0.07 }
+  - { slug: alarm-clock, label: red alarm clock, name: Alarm clock, size: 0.07, shape: ELLIPSE }
+  - { slug: music-box, label: open music box with a tiny ballerina, name: Music box, size: 0.07 }
+  - { slug: sailing-boat, label: toy sailing boat, name: Sailing boat, size: 0.10 }
+  - { slug: trumpet, label: brass trumpet, name: Trumpet, size: 0.10 }
+  - { slug: dinosaur, label: green toy dinosaur, name: Dinosaur, size: 0.10 }
+  - { slug: birdcage, label: empty golden birdcage, name: Birdcage, size: 0.10 }

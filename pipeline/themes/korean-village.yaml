@@ -1,0 +1,55 @@
+slug: korean-village
+# The style goes first: some models only read the beginning of a long prompt.
+scene_prompt: >-
+  {style}
+
+  A wide, distant view of a busy traditional Korean village, seen from high above, as from a
+  hilltop. The camera is far enough away that a whole low wooden sitting platform is at most
+  {landmark_size} of the picture's shorter side. Hanok houses with curved grey tiled roofs,
+  thatched cottages and pine trees fill only the top fifth; below them a wide earthen yard with
+  low stone walls is crowded with brown clay jars, straw baskets, firewood, vegetable patches,
+  persimmons drying on racks, hens and villagers in hanbok.
+
+  Hidden among the clutter on the ground, draw each of these exactly once, with no second copy
+  or look-alike anywhere. Each is fully visible, recognisable and drawn at the size given,
+  even where that is smaller than in real life. None is in the foreground, on a wall or in the
+  top quarter of the picture:
+
+  {objects}
+
+  No text, no logos, no known characters.
+aspect_ratio: "3:2"
+# Every size below is at scale 1.0; the difficulty multiplies them (see difficulty.py).
+landmark_size: 0.16 # a low wooden sitting platform
+rules:
+  area: { left: 0.02, top: 0.22, right: 0.95, bottom: 0.98 } # the play area. Edges from the top-left corner, not margins
+  min_side: 0.03
+  max_side: 0.15
+  gap: 0.01
+  min_iou: 0.5
+# size: the long side to ask for. Models tend to draw bigger, so stay well under max_side.
+objects:
+  - { slug: hourglass-drum, label: hourglass-shaped drum with red and blue ends, name: Hourglass drum, size: 0.09 }
+  - { slug: wide-brimmed-hat, label: black wide-brimmed horsehair hat with a tall crown, name: Wide-brimmed hat, size: 0.09 }
+  - { slug: paper-kite, label: rectangular paper kite with a round hole in the middle, name: Paper kite, size: 0.10 }
+  - { slug: wooden-mask, label: painted wooden Korean mask with a wide smile, name: Wooden mask, size: 0.08 }
+  - { slug: straw-shoes, label: pair of woven straw shoes, name: Straw shoes, size: 0.08 }
+  - { slug: lotus-lantern, label: pink paper lotus lantern, name: Lotus lantern, size: 0.08, shape: ELLIPSE }
+  - { slug: green-vase, label: pale green porcelain vase, name: Green vase, size: 0.09 }
+  - { slug: wooden-duck, label: painted wooden duck, name: Wooden duck, size: 0.07 }
+  - { slug: tiger-figurine, label: small tiger figurine, name: Tiger, size: 0.08 }
+  - { slug: spinning-top, label: striped wooden spinning top, name: Spinning top, size: 0.06 }
+  - { slug: abacus, label: wooden abacus, name: Abacus, size: 0.09 }
+  - { slug: folding-fan, label: open paper folding fan, name: Folding fan, size: 0.09 }
+  - { slug: bicycle, label: small red bicycle, name: Bicycle, size: 0.12 }
+  - { slug: radio, label: old portable radio with an antenna, name: Radio, size: 0.08 }
+  - { slug: camera, label: vintage camera, name: Camera, size: 0.07 }
+  - { slug: rubber-duck, label: yellow rubber duck, name: Rubber duck, size: 0.06 }
+  - { slug: alarm-clock, label: red alarm clock, name: Alarm clock, size: 0.07, shape: ELLIPSE }
+  - { slug: stone-statue, label: small grey stone statue of a grandfather with a round hat, name: Stone statue, size: 0.10 }
+  - { slug: globe, label: desk globe on a stand, name: Globe, size: 0.09 }
+  - { slug: megaphone, label: red and white megaphone, name: Megaphone, size: 0.08 }
+  - { slug: roller-skate, label: blue roller skate, name: Roller skate, size: 0.08 }
+  - { slug: toy-robot, label: tin toy robot, name: Toy robot, size: 0.09 }
+  - { slug: trumpet, label: brass trumpet, name: Trumpet, size: 0.10 }
+  - { slug: umbrella, label: closed red umbrella, name: Umbrella, size: 0.12 }

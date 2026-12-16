@@ -1,0 +1,55 @@
+slug: austrian-theater
+# The style goes first: some models only read the beginning of a long prompt.
+scene_prompt: >-
+  {style}
+
+  A wide, distant view of the huge stage of an old Viennese theatre while a show is being
+  prepared, seen from high above, as from the top balcony. The camera is far enough away that a
+  whole red velvet armchair is at most {landmark_size} of the picture's shorter side. Red
+  curtains, golden balconies and painted scenery fill only the top fifth; below them a broad
+  wooden stage floor is crowded with costume racks, hat boxes, rolled carpets, painted trees,
+  ropes, music stands, wooden crates, stagehands and actors in costume.
+
+  Hidden among the clutter on the floor, draw each of these exactly once, with no second copy
+  or look-alike anywhere. Each is fully visible, recognisable and drawn at the size given,
+  even where that is smaller than in real life. None is in the foreground, on a wall or in the
+  top quarter of the picture:
+
+  {objects}
+
+  No text, no logos, no known characters.
+aspect_ratio: "3:2"
+# Every size below is at scale 1.0; the difficulty multiplies them (see difficulty.py).
+landmark_size: 0.12 # a red velvet armchair
+rules:
+  area: { left: 0.02, top: 0.22, right: 0.95, bottom: 0.98 } # the play area. Edges from the top-left corner, not margins
+  min_side: 0.03
+  max_side: 0.15
+  gap: 0.01
+  min_iou: 0.5
+# size: the long side to ask for. Models tend to draw bigger, so stay well under max_side.
+objects:
+  - { slug: opera-glasses, label: golden opera glasses, name: Opera glasses, size: 0.07 }
+  - { slug: top-hat, label: black top hat, name: Top hat, size: 0.08 }
+  - { slug: carnival-mask, label: white carnival mask with purple feathers, name: Carnival mask, size: 0.08 }
+  - { slug: ballet-shoes, label: pair of pink ballet shoes, name: Ballet shoes, size: 0.07 }
+  - { slug: crown, label: golden crown, name: Crown, size: 0.07 }
+  - { slug: candelabra, label: silver candelabra, name: Candelabra, size: 0.10 }
+  - { slug: rocking-horse, label: wooden rocking horse, name: Rocking horse, size: 0.11 }
+  - { slug: bouquet, label: bouquet of red roses, name: Bouquet, size: 0.08 }
+  - { slug: metronome, label: wooden metronome, name: Metronome, size: 0.07 }
+  - { slug: treasure-chest, label: small treasure chest, name: Treasure chest, size: 0.09 }
+  - { slug: birdcage, label: empty golden birdcage, name: Birdcage, size: 0.10 }
+  - { slug: globe, label: desk globe on a stand, name: Globe, size: 0.09 }
+  - { slug: umbrella, label: closed red umbrella, name: Umbrella, size: 0.12 }
+  - { slug: watering-can, label: watering can, name: Watering can, size: 0.10 }
+  - { slug: alarm-clock, label: red alarm clock, name: Alarm clock, size: 0.07, shape: ELLIPSE }
+  - { slug: knight-helmet, label: silver knight's helmet with a red plume, name: Knight's helmet, size: 0.08 }
+  - { slug: ventriloquist-dummy, label: ventriloquist dummy in a checked jacket, name: Ventriloquist dummy, size: 0.10 }
+  - { slug: harp, label: golden harp, name: Harp, size: 0.12 }
+  - { slug: football, label: black and white football, name: Football, size: 0.06, shape: ELLIPSE }
+  - { slug: pretzel, label: large soft pretzel, name: Pretzel, size: 0.07 }
+  - { slug: teapot, label: blue teapot, name: Teapot, size: 0.08 }
+  - { slug: skateboard, label: skateboard, name: Skateboard, size: 0.11 }
+  - { slug: dinosaur, label: green toy dinosaur, name: Dinosaur, size: 0.10 }
+  - { slug: traffic-cone, label: orange traffic cone, name: Traffic cone, size: 0.08 }

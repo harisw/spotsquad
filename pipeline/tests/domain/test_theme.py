@@ -1,3 +1,4 @@
+from collections import Counter
 from pathlib import Path
 
 import pytest
@@ -10,6 +11,22 @@ from tests.conftest import PIPELINE
 @pytest.mark.parametrize("path", sorted((PIPELINE / "themes").glob("*.yaml")), ids=lambda p: p.stem)
 def test_every_theme_in_the_repo_is_valid(path: Path) -> None:
     assert load_theme(path).slug == path.stem
+
+
+def test_an_object_has_the_same_name_in_every_theme() -> None:
+    """The catalog keeps one row per slug: a second name would replace the first everywhere."""
+    names: dict[str, str] = {}
+    for file in (PIPELINE / "themes").glob("*.yaml"):
+        for spec in load_theme(file).objects:
+            assert names.setdefault(spec.slug, spec.name) == spec.name, spec.slug
+
+
+def test_no_object_is_in_more_than_four_themes() -> None:
+    """Players would see the same few objects again and again."""
+    uses: Counter[str] = Counter()
+    for file in (PIPELINE / "themes").glob("*.yaml"):
+        uses.update(spec.slug for spec in load_theme(file).objects)
+    assert [slug for slug, count in uses.items() if count > 4] == []
 
 
 def test_the_scale_changes_every_size_in_the_prompt(theme: Theme) -> None:
