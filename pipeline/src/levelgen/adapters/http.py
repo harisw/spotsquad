@@ -109,6 +109,8 @@ class ApiClient:
                 raise QuotaExhaustedError(
                     f"still 429 after retries: {response.text[:300]}", retry_after=retry_after
                 )
+            if response.status_code == 402:
+                raise QuotaExhaustedError(f"out of credits: {response.text[:300]}")
             if response.status_code >= 500:
                 raise ProviderDownError(f"HTTP {response.status_code}: {response.text[:300]}")
             response.raise_for_status()
@@ -122,7 +124,7 @@ class ApiClient:
 def _error_in_body(error: object) -> Exception:
     """OpenRouter answers 200 with the model's own status in the body when the model fails late."""
     code = error.get("code") if isinstance(error, dict) else None
-    if code == 429:
+    if code in (402, 429):  # out of credits, or over the limit
         return QuotaExhaustedError(str(error))
     if isinstance(code, int) and 500 <= code < 600:
         return ProviderDownError(str(error))

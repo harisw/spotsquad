@@ -57,7 +57,17 @@ def test_a_server_error_that_stays_means_the_provider_is_down() -> None:
         client(lambda _: httpx.Response(503)).post("images", {})
 
 
-@pytest.mark.parametrize(("code", "error"), [(429, QuotaExhaustedError), (502, ProviderDownError)])
+def test_no_credits_left_counts_as_a_used_up_quota_and_is_not_retried() -> None:
+    sleeps: list[float] = []
+    with pytest.raises(QuotaExhaustedError, match="credits"):
+        client(lambda _: httpx.Response(402), sleeps).post("images", {})
+    assert sleeps == []
+
+
+@pytest.mark.parametrize(
+    ("code", "error"),
+    [(402, QuotaExhaustedError), (429, QuotaExhaustedError), (502, ProviderDownError)],
+)
 def test_a_status_inside_a_200_counts_like_a_real_one(code: int, error: type[Exception]) -> None:
     body = {"error": {"code": code, "message": "upstream"}}
     with pytest.raises(error):

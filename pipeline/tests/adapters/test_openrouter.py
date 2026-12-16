@@ -1,7 +1,9 @@
 import base64
+import io
 import json
 
 import httpx
+from PIL import Image
 
 from levelgen.adapters.http import ApiClient
 from levelgen.adapters.openrouter import (
@@ -17,19 +19,24 @@ def api(handler: httpx.MockTransport) -> ApiClient:
     return ApiClient(BASE_URL, "test-key", transport=handler)
 
 
-def test_generate_sends_the_prompt_and_decodes_the_image() -> None:
+def test_generate_sends_the_prompt_and_turns_the_image_into_a_png() -> None:
     seen: list[httpx.Request] = []
+    jpeg = io.BytesIO()
+    Image.new("RGB", (30, 20)).save(jpeg, format="JPEG")
 
     def handler(request: httpx.Request) -> httpx.Response:
         seen.append(request)
-        payload = {"data": [{"b64_json": base64.b64encode(b"PNG").decode()}], "usage": {"cost": 0}}
+        image = base64.b64encode(jpeg.getvalue()).decode()
+        payload = {"data": [{"b64_json": image}], "usage": {"cost": 0}}
         return httpx.Response(200, json=payload)
 
     images = OpenRouterImages(api(httpx.MockTransport(handler)), "acme/painter:free")
-    assert images.generate("a market", "3:2").data == b"PNG"
+    with Image.open(io.BytesIO(images.generate("a market", "3:2").data)) as picture:
+        assert (picture.format, picture.size) == ("PNG", (30, 20))
     assert seen[0].url.path == "/api/v1/images"
     body = json.loads(seen[0].content)
     assert (body["model"], body["aspect_ratio"]) == ("acme/painter:free", "3:2")
+    assert "output_format" not in body  # Nano Banana doesn't support it
 
 
 def test_detect_attaches_the_image_and_reports_who_answered() -> None:

@@ -59,6 +59,9 @@ spec:
           env:
             - name: OTEL_SERVICE_NAME
               value: pipeline
+            # Use the paid models in models.yaml too. They cost OpenRouter credits; without any left, the free ones answer.
+            - name: LEVELGEN_ALLOW_PAID
+              value: "true"
           envFrom:
             - secretRef:
                 name: pipeline

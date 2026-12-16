@@ -5,7 +5,10 @@ a minute and 50 a day on an account that never bought credits.
 """
 
 import base64
+import io
 from collections.abc import Sequence
+
+from PIL import Image
 
 from levelgen.adapters.http import ApiClient, ProviderError
 from levelgen.application.ports import Reply
@@ -56,18 +59,25 @@ class OpenRouterImages:
                 "model": self.model,
                 "prompt": prompt,
                 "aspect_ratio": aspect_ratio,
-                "n": 1,
-                "output_format": "png",
+                "n": 1,  # no output_format: not every model supports it
             },
         )
         return Reply(
-            data=base64.b64decode(data["data"][0]["b64_json"]),
+            data=_as_png(base64.b64decode(data["data"][0]["b64_json"])),
             provider=self.provider,
             model=self.model,
             prompt=prompt,
             request_id=data.get("id"),
             cost_micros=_micros(data.get("usage")),
         )
+
+
+def _as_png(raw: bytes) -> bytes:
+    """The port promises PNG; some models send JPEG. Convert once, here, at the edge."""
+    with Image.open(io.BytesIO(raw)) as image:
+        buffer = io.BytesIO()
+        image.save(buffer, format="PNG")
+    return buffer.getvalue()
 
 
 class OpenRouterVision:
