@@ -49,7 +49,10 @@ current_tag() {
 # An unchanged module keeps its tag, so Kubernetes doesn't restart it.
 set_tag_if_changed() {
   local module="$1" sha="$2"
-  if git diff --quiet "$(current_tag "$module")" "$sha" -- "$module"; then
+  local paths=("$module")
+  # Their images contain code generated from the gRPC contract.
+  if [[ "$module" != frontend ]]; then paths+=(contracts/pipeline); fi
+  if git diff --quiet "$(current_tag "$module")" "$sha" -- "${paths[@]}"; then
     echo "$module: unchanged"
     return
   fi
