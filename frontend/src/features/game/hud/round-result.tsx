@@ -12,6 +12,9 @@ const KICKER: Record<Result["end"], string> = {
   GIVEN_UP: "Gave up",
 };
 
+// Not autoFocus: that scrolls to the button, and the result above it out of view.
+const focusInPlace = (button: HTMLButtonElement | null) => button?.focus({ preventScroll: true });
+
 export function RoundResult({
   room,
   result,
@@ -22,7 +25,7 @@ export function RoundResult({
   room: RoomState;
   result: Result;
   isHost: boolean;
-  onNext: () => void;
+  onNext: (() => void) | null; // null: nothing is picked
   children: ReactNode; // the host's choices for the next round
 }) {
   const ranking = room.players
@@ -65,7 +68,7 @@ export function RoundResult({
       {isHost ? (
         <>
           {children}
-          <button className="btn btn--xl" onClick={onNext} autoFocus={cleared}>
+          <button className="btn btn--xl" onClick={onNext ?? undefined} disabled={!onNext} ref={cleared ? focusInPlace : undefined}>
             Play the next level
           </button>
         </>

@@ -15,7 +15,7 @@ Open a room, share the link, and search the same crowded scene together. Spot th
 - **No sign-up.** Pick a nickname, create a room, send the link.
 - **The server is the referee.** It judges every click, keeps the time, and never sends the answers to the browser before the round is over. If four players click the same object at once, exactly one gets the credit.
 - **Scenes drawn with WebGL2.** A fragment shader draws the picture and the rings around found objects.
-- **A puzzle of the day.** Each day has its own level, and the lobby offers the last seven.
+- **A puzzle of the day.** Each day has its own level, and a room offers the last seven on a calendar.
 - **A level generator.** A Python service asks an image model for a scene, has vision models find the objects in it, and picks the fair ones with plain code. It makes drafts for the coming days by itself. A human approves each level on a page behind a password and a passkey.
 
 ## Architecture

@@ -3,8 +3,6 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { api, unwrap } from "@/shared/api/client";
-import { useDailies } from "@/shared/api/dailies";
-import { PuzzlePicker } from "./puzzle-picker";
 import styles from "./lobby.module.css";
 
 export function StartForm({ joinCode }: { joinCode?: string }) {
@@ -12,10 +10,6 @@ export function StartForm({ joinCode }: { joinCode?: string }) {
   const [nickname, setNickname] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const dailies = useDailies();
-  // undefined: nothing picked yet, so offer the newest daily. null: a random level, on purpose.
-  const [picked, setPicked] = useState<string | null>();
-  const daily = picked === undefined ? (dailies[0]?.date ?? null) : picked;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -28,7 +22,7 @@ export function StartForm({ joinCode }: { joinCode?: string }) {
         return;
       }
       const { code } = await unwrap(api.POST("/api/rooms"));
-      router.push(daily ? `/room/${code}?daily=${daily}` : `/room/${code}`);
+      router.push(`/room/${code}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong");
       setPending(false);
@@ -63,7 +57,6 @@ export function StartForm({ joinCode }: { joinCode?: string }) {
           required
         />
       </div>
-      {!joinCode && dailies.length > 0 && <PuzzlePicker dailies={dailies} selected={daily} onSelect={setPicked} />}
       <button className="btn btn--xl" type="submit" disabled={pending}>
         {pending ? "Opening the room…" : joinCode ? `Join room ${joinCode}` : "Create a room"}
         <svg className={styles.arrow} width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">

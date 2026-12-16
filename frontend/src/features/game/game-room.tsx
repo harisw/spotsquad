@@ -1,13 +1,16 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { useGameSocket } from "./connection/use-game-socket";
 import { SceneView } from "./scene/scene-view";
 import type { Answer, ErrorCode } from "./model/messages";
 import { useDailies } from "@/shared/api/dailies";
-import { DEFAULT_SETTINGS, startMessage, type RoundSettings } from "./model/settings";
+import { nextDaily } from "./model/dailies";
+import { DEFAULT_SETTINGS, startMessage, type RoundSettings, type StartMessage } from "./model/settings";
 import type { RoomState } from "./model/state";
+import { markPlayed, usePlayedDailies } from "./played-dailies";
+import { DailyPicker } from "./hud/daily-picker";
 import { Players } from "./hud/players";
 import { ObjectList } from "./hud/object-list";
 import { RoundBar } from "./hud/round-bar";
@@ -27,8 +30,7 @@ const NOTICE_TEXT: Record<ErrorCode, string> = {
   cooling_down: "Easy, still cooling down from the last miss.",
 };
 
-/** @param firstDaily the daily puzzle picked in the lobby, if any */
-export function GameRoom({ code, firstDaily }: { code: string; firstDaily: string | null }) {
+export function GameRoom({ code }: { code: string }) {
   const { state, send } = useGameSocket(code);
 
   if (state.status === "connecting") {
@@ -61,8 +63,7 @@ export function GameRoom({ code, firstDaily }: { code: string; firstDaily: strin
   return (
     <Room
       room={state.room}
-      firstDaily={firstDaily}
-      onStart={(settings) => send(startMessage(settings))}
+      onStart={send}
       onGiveUp={() => send({ type: "give_up" })}
       onPick={(x, y) => send({ type: "click", x, y })}
     />
@@ -71,10 +72,9 @@ export function GameRoom({ code, firstDaily }: { code: string; firstDaily: strin
 
 const NO_ANSWERS: readonly Answer[] = []; // one constant, so the scene doesn't redraw on every render
 
-function Room({ room, firstDaily, onStart, onGiveUp, onPick }: {
+function Room({ room, onStart, onGiveUp, onPick }: {
   room: RoomState;
-  firstDaily: string | null;
-  onStart: (settings: RoundSettings) => void;
+  onStart: (message: StartMessage) => void;
   onGiveUp: () => void;
   onPick: (x: number, y: number) => void;
 }) {
@@ -84,19 +84,40 @@ function Room({ room, firstDaily, onStart, onGiveUp, onPick }: {
   const latestFound = room.found.at(-1);
   const unfound = room.result?.unfound ?? NO_ANSWERS;
 
-  // Until this player picks something, follow the last round: they may have just become the host.
-  const [picked, setPicked] = useState<RoundSettings | null>(null);
-  const settings = picked ?? {
-    difficulty: room.level?.difficulty ?? DEFAULT_SETTINGS.difficulty,
-    mode: room.mode ?? DEFAULT_SETTINGS.mode,
-    daily: room.level ? null : firstDaily,
+  const dailies = useDailies(room.phase);
+  const played = usePlayedDailies();
+  const noDailies = dailies.status === "failed" || (dailies.status === "ready" && dailies.week.dailies.length === 0);
+
+  // Until this player picks something: the newest daily puzzle that's left, and otherwise what the last round had,
+  // because they may have just become the host.
+  const [picked, setPicked] = useState<Partial<RoundSettings>>({});
+  const settings: RoundSettings = {
+    puzzle: picked.puzzle ?? (noDailies ? "random" : "daily"),
+    date: picked.date ?? (dailies.status === "ready" ? (nextDaily(dailies.week, played)?.date ?? null) : null),
+    difficulty: picked.difficulty ?? room.level?.difficulty ?? DEFAULT_SETTINGS.difficulty,
+    mode: picked.mode ?? room.mode ?? DEFAULT_SETTINGS.mode,
   };
-  const dailies = useDailies();
-  const settingsPicker = <SettingsPicker settings={settings} dailies={dailies} onChange={setPicked} />;
-  const start = () => {
-    onStart(settings);
-    if (settings.daily !== null) setPicked({ ...settings, daily: null }); // "next level" shouldn't replay the same puzzle
-  };
+  const change = (changed: Partial<RoundSettings>) => setPicked({ ...picked, ...changed });
+  const settingsPicker = (
+    <SettingsPicker settings={settings} onChange={change}>
+      <DailyPicker dailies={dailies} played={played} selected={settings.date} onSelect={(date) => change({ date })} />
+    </SettingsPicker>
+  );
+
+  const requestedDaily = useRef<string | null>(null);
+  const message = startMessage(settings);
+  const start = message && (() => {
+    requestedDaily.current = message.type === "start_daily" ? message.date : null;
+    onStart(message);
+    change({ date: undefined }); // "next level" shouldn't replay the same puzzle
+  });
+  // Played once the round runs, not once it's asked for: the server can refuse.
+  useEffect(() => {
+    if (room.phase !== "PLAYING" || requestedDaily.current === null) return;
+    markPlayed(requestedDaily.current);
+    requestedDaily.current = null;
+  }, [room.phase]);
+
   const result = room.phase === "FINISHED" && room.result && (
     <RoundResult room={room} result={room.result} isHost={isHost} onNext={start}>
       {settingsPicker}
@@ -226,7 +247,7 @@ function objectName(room: RoomState, slug: string): string {
 function WaitingRoom({ room, isHost, onStart, children }: {
   room: RoomState;
   isHost: boolean;
-  onStart: () => void;
+  onStart: (() => void) | null; // null: nothing is picked
   children: ReactNode; // the host's choices for the round
 }) {
   const others = room.players.length - 1;
@@ -242,7 +263,7 @@ function WaitingRoom({ room, isHost, onStart, children }: {
       {isHost ? (
         <>
           {children}
-          <button className="btn btn--xl" onClick={onStart}>
+          <button className="btn btn--xl" onClick={onStart ?? undefined} disabled={!onStart}>
             Start the round
           </button>
         </>

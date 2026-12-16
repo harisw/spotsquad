@@ -1,35 +1,32 @@
-import type { DailyOption } from "@/shared/api/dailies";
+import type { ReactNode } from "react";
 import { DIFFICULTIES } from "@/shared/difficulty";
-import { MODES, type RoundSettings } from "../model/settings";
+import { MODES, PUZZLES, type RoundSettings } from "../model/settings";
 import styles from "./hud.module.css";
 
-const RANDOM = { value: "random", name: "Random", hint: "Any scene" };
-
 /** The host's choices for the next round. Native radios: arrow keys and screen readers work for free. */
-export function SettingsPicker({ settings, dailies, onChange }: {
+export function SettingsPicker({ settings, onChange, children }: {
   settings: RoundSettings;
-  dailies: DailyOption[];
-  onChange: (settings: RoundSettings) => void;
+  onChange: (change: Partial<RoundSettings>) => void;
+  children: ReactNode; // the choice of a daily puzzle
 }) {
-  const puzzles = [RANDOM, ...dailies.map(({ date, name, hint }) => ({ value: date, name, hint }))];
   return (
     <div className={styles.settings}>
-      {dailies.length > 0 && (
-        <Choice
-          legend="Puzzle"
-          name="puzzle"
-          options={puzzles}
-          selected={settings.daily ?? RANDOM.value}
-          onSelect={(value) => onChange({ ...settings, daily: value === RANDOM.value ? null : value })}
-        />
-      )}
-      {settings.daily === null && (
+      <Choice
+        legend="Puzzle"
+        name="puzzle"
+        options={PUZZLES}
+        selected={settings.puzzle}
+        onSelect={(puzzle) => onChange({ puzzle })}
+      />
+      {settings.puzzle === "daily" ? (
+        children
+      ) : (
         <Choice
           legend="Difficulty"
           name="difficulty"
           options={DIFFICULTIES}
           selected={settings.difficulty}
-          onSelect={(difficulty) => onChange({ ...settings, difficulty })}
+          onSelect={(difficulty) => onChange({ difficulty })}
         />
       )}
       <Choice
@@ -37,7 +34,7 @@ export function SettingsPicker({ settings, dailies, onChange }: {
         name="mode"
         options={MODES}
         selected={settings.mode}
-        onSelect={(mode) => onChange({ ...settings, mode })}
+        onSelect={(mode) => onChange({ mode })}
       />
     </div>
   );
