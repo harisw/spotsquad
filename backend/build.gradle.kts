@@ -29,6 +29,10 @@ dependencyManagement {
     imports {
         mavenBom("org.springframework.grpc:spring-grpc-dependencies:1.0.3")
     }
+    dependencies {
+        // Only gRPC uses it, and asks for one with a known vulnerability (CVE-2026-102554). Remove it once gRPC catches up.
+        dependency("com.google.guava:guava:33.7.2-jre")
+    }
 }
 
 // The pipeline's gRPC contract. The Docker build puts it at the same place next to this folder.
