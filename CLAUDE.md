@@ -4,10 +4,10 @@ A co-op hidden-object game for 1–4 players. Keep it simple, readable and easy 
 
 - **backend/**: Java 25, Spring Boot 4 (Spring Framework 7, Jackson 3), Hibernate, Flyway, PostgreSQL, WebSocket, Gradle (Kotlin DSL). Base package `com.hiddenobject`.
 - **frontend/**: Next.js 16 (App Router), TypeScript (strict), WebGL2. No UI library.
-- **pipeline/**: Python 3.14 CLI that generates levels. It has its own `pipeline/CLAUDE.md`.
+- **pipeline/**: Python 3.14 service and CLI that generate levels. It has its own `pipeline/CLAUDE.md`.
 - **infra/**: Terraform for the Cloudflare R2 buckets.
 - **deploy/**: plain Kubernetes manifests (Kustomize) and the runbook. Never `kubectl apply` to a real cluster, and never run `deploy/deploy.sh`: it does that and pushes.
-- **contracts/**: the level bundle format, shared by the pipeline and the backend's importer.
+- **contracts/**: what the pipeline and the backend share: the level bundle format and the gRPC service (`pipeline.proto`).
 - **docs/architecture.md**: the design, the dependency rules and the decision records. Read it before changing structure.
 
 Shell commands must work in Git Bash on Windows.
@@ -41,7 +41,7 @@ A change is done when the checks for every module it touches pass.
 
 Room, host, player, round, level, difficulty, mode (cozy, time attack), hidden object, region, find, miss, cooldown, give up, unfound. Use these exact words in code and commits. A *miss* is a wrong click; an object nobody found is *unfound*.
 
-- **Bounded contexts:** Game (core: rooms, rounds, clicks), Catalog (levels, objects and localized names in Postgres), Session (who the player is).
+- **Bounded contexts:** Game (core: rooms, rounds, clicks), Catalog (levels, objects and localized names in Postgres), Session (who the player is), Curation (runs, drafts, review, approval).
 - **Aggregate:** `Room` is the root, and its `synchronized` methods are the consistency boundary. Everything that changes room state goes through it.
 - **Value objects** are records that validate themselves in their constructors.
 - **Expected outcomes are sealed result types** (`JoinResult`, `StartResult`, `ClickOutcome`, `GiveUpResult`, `DisconnectResult`). Exceptions are only for bugs and broken infrastructure.
@@ -56,7 +56,8 @@ Backend:
 2. `game.application` may use Spring stereotypes, but no web, WebSocket, JPA, transaction or Jackson types.
 3. Adapters (`game.web`, `game.ws`, `catalog.*`, `session`) depend inward. Nothing depends on an adapter, and adapters don't call each other, except that the game adapters read the session through `SessionPlayer`.
 4. `catalog` sees `game` only through the `LevelCatalog` port and the domain types. `game` never imports `catalog`.
-5. No package cycles.
+5. `curation` sees `catalog` only through `LevelImporter`, `PublishedLevels` and the bundle types, and `game` only through `Difficulty`. Nothing imports `curation`, and `curation.application` has no gRPC, AWS or web types.
+6. No package cycles.
 
 Decide under the room lock, and do I/O outside it. Micrometer stays at the boundaries, never in the domain.
 
