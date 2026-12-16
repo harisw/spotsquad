@@ -20,7 +20,7 @@
 
     <h2>How it was made</h2>
     <p th:with="made=${manifest.provenance()}"
-       th:text="'Theme ' + ${manifest.theme()} + ', difficulty ' + ${run.difficulty()} + ', seed ' + ${made.seed()} + ', ' + ${made.generator()} + ', commit ' + (${made.gitSha()} ?: 'unknown')"></p>
+       th:text="'Theme ' + ${manifest.theme()} + ', style ' + ${style} + ', difficulty ' + ${run.difficulty()} + ', seed ' + ${made.seed()} + ', ' + ${made.generator()} + ', commit ' + (${made.gitSha()} ?: 'unknown')"></p>
     <details th:each="step : ${manifest.provenance().steps()}">
         <summary th:text="${step.name()} + ': ' + ${step.model()} + ' (' + ${step.provider()} + ', ' + ${step.durationMs()} + ' ms)'"></summary>
         <pre th:text="${step.prompt()}"></pre>

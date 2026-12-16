@@ -1,4 +1,4 @@
-"""A theme: the art style, the scene prompt and the pool of objects its levels ask for."""
+"""A theme: the scene prompt and the pool of objects its levels ask for."""
 
 import random
 from pathlib import Path
@@ -62,7 +62,6 @@ class Rules(ThemeModel):
 
 class Theme(ThemeModel):
     slug: Slug
-    style: str = Field(min_length=1)
     scene_prompt: str = Field(min_length=1)  # uses {objects}, {style} and {landmark_size}
     aspect_ratio: str = Field(default="3:2", pattern=r"^\d+:\d+$")
     landmark_size: Extent  # a familiar thing in the scene at scale 1.0: sets the camera distance
@@ -88,13 +87,13 @@ class Theme(ThemeModel):
         """The objects one level asks the image model for. Same seed, same objects."""
         return random.Random(seed).sample(self.objects, difficulty.candidates)
 
-    def scene_text(self, requested: list[ObjectSpec], scale: float) -> str:
+    def scene_text(self, requested: list[ObjectSpec], scale: float, look: str) -> str:
         listing = "\n".join(
             f"- {o.label} (longest side about {o.size * scale:.0%} of the picture's shorter side)"
             for o in requested
         )
         return self.scene_prompt.format(
-            objects=listing, style=self.style, landmark_size=f"{self.landmark_size * scale:.0%}"
+            objects=listing, style=look, landmark_size=f"{self.landmark_size * scale:.0%}"
         )
 
 

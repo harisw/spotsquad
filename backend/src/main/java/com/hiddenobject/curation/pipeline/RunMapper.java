@@ -29,7 +29,8 @@ final class RunMapper {
     }
 
     static Run toRun(com.hiddenobject.pipeline.v1.Run run) {
-        return new Run(run.getRunId(), status(run.getStatus()), run.getTheme(), run.getDifficulty(), run.getSeed(),
+        return new Run(run.getRunId(), status(run.getStatus()), run.getTheme(), run.getStyle(),
+                run.getDifficulty(), run.getSeed(),
                 run.getLevelsList().stream().map(RunMapper::level).toList(),
                 run.getError(), run.getTraceId(), instant(run.getCreatedAt()));
     }
@@ -39,7 +40,7 @@ final class RunMapper {
                 .map(call -> new Run.ModelCall(call.getCapability(), call.getProvider(), call.getModel(),
                         Duration.ofMillis(call.getDurationMs())))
                 .toList();
-        return new Run.Level(level.getName(), status(level.getStatus()), level.getError(), calls);
+        return new Run.Level(level.getName(), level.getStyle(), status(level.getStatus()), level.getError(), calls);
     }
 
     private static Run.Status status(RunStatus status) {

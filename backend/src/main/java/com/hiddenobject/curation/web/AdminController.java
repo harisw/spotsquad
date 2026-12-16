@@ -27,6 +27,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Supplier;
 import java.util.concurrent.ThreadLocalRandom;
 
 /** The three admin pages. Names in a path only allow what the pipeline makes: they become keys in a bucket. */
@@ -56,7 +57,9 @@ class AdminController {
     @GetMapping
     String runs(Model model) {
         model.addAttribute("runs", curation.runs());
-        model.addAttribute("themes", themes());
+        List<String> themes = orNone(pipeline::themes);
+        model.addAttribute("themes", themes);
+        model.addAttribute("styles", themes.isEmpty() ? themes : orNone(pipeline::styles)); // don't wait for it twice
         dailies.todayWithoutPuzzle().ifPresent(today -> model.addAttribute("missingDaily", today));
         model.addAttribute("hardest", Difficulty.HARDEST);
         model.addAttribute("seed", ThreadLocalRandom.current().nextInt(1_000_000));
@@ -64,19 +67,18 @@ class AdminController {
     }
 
     /** Empty when the pipeline doesn't answer. The page then says so, and still shows the runs. */
-    private List<String> themes() {
+    private static List<String> orNone(Supplier<List<String>> answer) {
         try {
-            return pipeline.themes();
+            return answer.get();
         } catch (Pipeline.PipelineUnavailableException e) {
             return List.of();
         }
     }
 
     @PostMapping("/runs")
-    String start(@RequestParam String theme, @RequestParam int levels, @RequestParam int difficulty,
-                 @RequestParam long seed, RedirectAttributes flash) {
+    String start(@RequestParam String theme, @RequestParam String style, @RequestParam int levels, @RequestParam int difficulty, @RequestParam long seed, RedirectAttributes flash) {
         String runId = "manual-" + UUID.randomUUID();
-        return switch (pipeline.start(new Pipeline.RunRequest(runId, theme, levels, seed, difficulty))) {
+        return switch (pipeline.start(new Pipeline.RunRequest(runId, theme, style, levels, seed, difficulty))) {
             case StartRunResult.Started(Run run) -> "redirect:/admin/runs/" + run.id();
             case StartRunResult.Busy() -> back(flash, "Another run is still going on. Try again when it's done.");
             case StartRunResult.Refused(String reason) -> back(flash, "The pipeline refused: " + reason);
@@ -111,6 +113,8 @@ class AdminController {
         RunReview review = curation.run(run).orElseThrow(AdminController::notFound);
         model.addAttribute("run", review.run());
         model.addAttribute("level", level);
+        model.addAttribute("style", review.run().levels().stream()
+                .filter(made -> made.name().equals(level)).map(Run.Level::style).findFirst().orElse(""));
         model.addAttribute("manifest", manifest);
         review.run().dailyDate().ifPresent(date -> {
             model.addAttribute("date", date);

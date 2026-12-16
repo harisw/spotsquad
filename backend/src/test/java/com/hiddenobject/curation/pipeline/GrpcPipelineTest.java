@@ -7,6 +7,8 @@ import com.hiddenobject.curation.application.StartRunResult;
 import com.hiddenobject.pipeline.v1.Level;
 import com.hiddenobject.pipeline.v1.LevelPipelineServiceGrpc;
 import com.hiddenobject.pipeline.v1.LevelStatus;
+import com.hiddenobject.pipeline.v1.ListStylesRequest;
+import com.hiddenobject.pipeline.v1.ListStylesResponse;
 import com.hiddenobject.pipeline.v1.ListThemesRequest;
 import com.hiddenobject.pipeline.v1.ListThemesResponse;
 import com.hiddenobject.pipeline.v1.ModelCall;
@@ -61,12 +63,14 @@ class GrpcPipelineTest {
     @Test
     void readsThemesAndRuns() {
         assertThat(pipeline.themes()).containsExactly("market", "park");
+        assertThat(pipeline.styles()).containsExactly("pixar");
 
         var started = (StartRunResult.Started) start("daily-2026-12-19");
         assertThat(started.run().status()).isEqualTo(Run.Status.QUEUED);
         assertThat(started.run().dailyDate()).hasValueSatisfying(date -> assertThat(date).hasToString("2026-12-19"));
         assertThat(started.run().levels()).singleElement().satisfies(level -> {
             assertThat(level.status()).isEqualTo(Run.LevelStatus.BUILT);
+            assertThat(level.style()).isEqualTo("pixar"); // the service echoes what was asked
             assertThat(level.calls()).singleElement().extracting(Run.ModelCall::model).isEqualTo("flux");
         });
     }
@@ -93,7 +97,7 @@ class GrpcPipelineTest {
     void watchesUntilTheRunEnds() throws InterruptedException {
         var events = new Events();
         pipeline.watch("manual-1", events);
-        service.watcher().onNext(WatchRunResponse.newBuilder().setRun(run("manual-1", RunStatus.RUN_STATUS_RUNNING)).build());
+        service.watcher().onNext(WatchRunResponse.newBuilder().setRun(run("manual-1", RunStatus.RUN_STATUS_RUNNING, "")).build());
         service.watcher().onCompleted();
         assertThat(List.of(events.next(), events.next())).containsExactly("RUNNING", "ended");
     }
@@ -107,12 +111,12 @@ class GrpcPipelineTest {
     }
 
     private StartRunResult start(String runId) {
-        return pipeline.start(new RunRequest(runId, "market", 1, 7, 2));
+        return pipeline.start(new RunRequest(runId, "market", "pixar", 1, 7, 2));
     }
 
-    private static com.hiddenobject.pipeline.v1.Run run(String id, RunStatus status) {
+    private static com.hiddenobject.pipeline.v1.Run run(String id, RunStatus status, String style) {
         return com.hiddenobject.pipeline.v1.Run.newBuilder().setRunId(id).setStatus(status).setTheme("market")
-                .addLevels(Level.newBuilder().setName(id + "-001").setStatus(LevelStatus.LEVEL_STATUS_BUILT)
+                .addLevels(Level.newBuilder().setName(id + "-001").setStyle(style).setStatus(LevelStatus.LEVEL_STATUS_BUILT)
                         .addCalls(ModelCall.newBuilder().setCapability("image").setProvider("cloudflare").setModel("flux")))
                 .build();
     }
@@ -147,12 +151,18 @@ class GrpcPipelineTest {
         }
 
         @Override
+        public void listStyles(ListStylesRequest request, StreamObserver<ListStylesResponse> response) {
+            response.onNext(ListStylesResponse.newBuilder().addStyles("pixar").build());
+            response.onCompleted();
+        }
+
+        @Override
         public void startRun(StartRunRequest request, StreamObserver<StartRunResponse> response) {
             if (!failure.isOk()) {
                 response.onError(failure.asRuntimeException());
                 return;
             }
-            response.onNext(StartRunResponse.newBuilder().setRun(run(request.getRunId(), RunStatus.RUN_STATUS_QUEUED)).build());
+            response.onNext(StartRunResponse.newBuilder().setRun(run(request.getRunId(), RunStatus.RUN_STATUS_QUEUED, request.getStyle())).build());
             response.onCompleted();
         }
 

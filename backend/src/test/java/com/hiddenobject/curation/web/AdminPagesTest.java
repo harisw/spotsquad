@@ -33,6 +33,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.startsWith;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -65,6 +66,7 @@ class AdminPagesTest {
         when(drafts.runs()).thenReturn(List.of(saved));
         when(drafts.run(ID)).thenReturn(Optional.of(saved));
         when(pipeline.themes()).thenReturn(List.of("market", "park"));
+        when(pipeline.styles()).thenReturn(List.of("ghibli", "pixar"));
     }
 
     @Test
@@ -73,6 +75,8 @@ class AdminPagesTest {
                 .andExpect(content().string(containsString("/admin/runs/" + ID)))
                 .andExpect(content().string(containsString("2026-12-19</td>")))
                 .andExpect(content().string(containsString("<option value=\"park\">")))
+                .andExpect(content().string(containsString("<option value=\"pixar\">")))
+                .andExpect(content().string(containsString("market, random styles, difficulty 2")))
                 .andExpect(content().string(containsString("No daily approved for 20"))); // nothing is, in this database
     }
 
@@ -88,6 +92,7 @@ class AdminPagesTest {
     void startsARunOrSaysWhyNot() throws Exception {
         when(pipeline.start(any())).thenReturn(new StartRunResult.Started(run(Run.Status.QUEUED)));
         mvc.perform(start()).andExpect(redirectedUrl("/admin/runs/" + ID));
+        verify(pipeline).start(argThat(request -> request.theme().equals("market") && request.style().equals("pixar")));
         when(pipeline.start(any())).thenReturn(new StartRunResult.Busy());
         mvc.perform(start()).andExpect(redirectedUrl("/admin"))
                 .andExpect(flash().attribute("problem", startsWith("Another run")));
@@ -135,6 +140,7 @@ class AdminPagesTest {
                 .andExpect(content().string(containsString("Broom (a straw broom)")))
                 .andExpect(content().string(containsString("A &lt;busy&gt; market")))
                 .andExpect(content().string(containsString("the daily puzzle of 2026-12-19")))
+                .andExpect(content().string(containsString("Theme market, style ghibli, difficulty 2")))
                 .andExpect(content().string(containsString("commit unknown")));
     }
 
@@ -149,13 +155,13 @@ class AdminPagesTest {
 
     private static MockHttpServletRequestBuilder start() {
         return post("/admin/runs").with(admin()).with(csrf())
-                .param("theme", "market").param("levels", "3").param("difficulty", "2").param("seed", "7");
+                .param("theme", "market").param("style", "pixar").param("levels", "3").param("difficulty", "2").param("seed", "7");
     }
 
     private static Run run(Run.Status status) {
         var call = new Run.ModelCall("image", "cloudflare", "flux", Duration.ofSeconds(3));
-        return new Run(ID, status, "market", 2, 7,
-                List.of(new Run.Level(LEVEL, Run.LevelStatus.BUILT, "", List.of(call))), "", "abc",
+        return new Run(ID, status, "market", "", 2, 7,
+                List.of(new Run.Level(LEVEL, "ghibli", Run.LevelStatus.BUILT, "", List.of(call))), "", "abc",
                 Instant.parse("2026-12-16T03:00:00Z"));
     }
 

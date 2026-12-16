@@ -9,6 +9,7 @@
     <p class="notice" th:if="${themes.isEmpty()}">The pipeline doesn't answer, so no run can start right now.</p>
     <form class="fields" th:unless="${themes.isEmpty()}" th:action="@{/admin/runs}" method="post">
         <label>Theme <select name="theme"><option th:each="theme : ${themes}" th:value="${theme}" th:text="${theme}"></option></select></label>
+        <label>Style <select name="style"><option value="">Random for each level</option><option th:each="style : ${styles}" th:value="${style}" th:text="${style}"></option></select></label>
         <label>Levels <input type="number" name="levels" value="3" min="1" max="10" required></label>
         <label>Difficulty <input type="number" name="difficulty" value="2" min="1" th:max="${hardest}" required></label>
         <label>Seed <input type="number" name="seed" th:value="${seed}" required></label>
@@ -23,7 +24,7 @@
             <td><a th:href="@{/admin/runs/{run}(run=${run.id()})}" th:text="${run.id()}"></a><br>
                 <small th:text="${#temporals.format(run.createdAt(), 'yyyy-MM-dd HH:mm', 'UTC')} + ' UTC'"></small></td>
             <td th:text="${run.dailyDate().orElse(null)} ?: '–'"></td>
-            <td th:text="${run.theme()} + ', difficulty ' + ${run.difficulty()}"></td>
+            <td th:text="${run.theme()} + ', ' + (${run.style().isEmpty()} ? 'random styles' : ${run.style()}) + ', difficulty ' + ${run.difficulty()}"></td>
             <td th:text="${run.status()}"></td>
             <td th:text="${review.waiting()}"></td>
         </tr>

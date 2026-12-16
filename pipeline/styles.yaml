@@ -1,0 +1,24 @@
+# How a scene is drawn. Any style goes with any theme: the theme says what is in the scene, the style how it looks.
+# Without a chosen style, each level gets a random one from this list. To add one, add an entry.
+# look: describe what one would see, not whose style it is: models refuse or ignore names of studios, or copy their
+# characters. Keep it under 300 characters.
+- slug: ghibli
+  look: >-
+    Hand-painted Japanese animated film look: soft watercolour and gouache textures, lush greenery, gentle natural
+    light, thin clean ink lines, simple rounded people, warm nostalgic earthy palette, a calm sense of everyday wonder.
+- slug: disney
+  look: >-
+    Classic hand-drawn fairy-tale animated film look: flowing clean ink lines, rounded expressive shapes, smooth cel
+    shading, richly painted storybook scenery, golden light, jewel-bright colours, friendly big-eyed people.
+- slug: pixar
+  look: >-
+    Modern 3D computer-animated family film look: chunky, slightly exaggerated shapes, tactile wood, fabric and metal,
+    soft global illumination, warm rim light, saturated friendly colours, everything in sharp focus.
+- slug: comic-book
+  look: >-
+    Printed graphic novel look: bold black ink outlines of varied thickness, hatching and solid black shadows, halftone
+    dots, flat high-contrast colours, dramatic light. One single picture: no panels, speech bubbles or sound effects.
+- slug: adult-satire
+  look: >-
+    Adult animated satire sitcom look: flat solid colours, thin even black outlines, simple geometric shapes, deadpan
+    heavy-lidded people, garish suburban palette, absurd little scenes mocking daily life. Nothing sexual, gory or hateful.

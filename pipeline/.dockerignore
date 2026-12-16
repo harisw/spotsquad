@@ -8,4 +8,5 @@ src/levelgen/pb
 !scripts
 !themes
 !models.yaml
+!styles.yaml
 **/__pycache__

@@ -20,6 +20,7 @@ from levelgen.domain.detection import (
 )
 from levelgen.domain.difficulty import Difficulty
 from levelgen.domain.selection import Selection, select_answers
+from levelgen.domain.style import Style
 from levelgen.domain.theme import Theme
 from levelgen.log import log
 
@@ -52,6 +53,7 @@ def build_level(
     info: LevelInfo,
     folder: Path,
     theme: Theme,
+    style: Style,
     difficulty: Difficulty,
     generator: ImageGenerator,
     detector: Detector,
@@ -59,7 +61,7 @@ def build_level(
 ) -> LevelOutcome:
     store = StepStore(folder / "steps")
     requested = theme.request(info.seed, difficulty)
-    scene_prompt = theme.scene_text(requested, difficulty.scale)
+    scene_prompt = theme.scene_text(requested, difficulty.scale, style.look)
     rules = theme.rules.scaled(difficulty.scale)
     steps: list[Step] = []
     selection = Selection(picks=())

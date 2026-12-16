@@ -17,7 +17,7 @@ RUN pip uninstall --yes --root-user-action=ignore pip
 WORKDIR /app
 COPY --from=build /app/.venv ./.venv
 COPY themes ./themes
-COPY models.yaml ./
+COPY models.yaml styles.yaml ./
 ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1
 # Each level records the commit that made it.
 ARG GIT_SHA=""

@@ -15,6 +15,7 @@ from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
 from levelgen.application.ports import QuotaExhaustedError, Reply
+from levelgen.domain.style import load_styles
 from levelgen.domain.theme import ObjectSpec, Theme
 from levelgen.grpc_server import Runs, load_themes, make_server
 from levelgen.pb import pipeline_pb2 as pb
@@ -72,7 +73,8 @@ def serving(
     drafts: MemoryDrafts, generator: FakeGenerator, work: Path
 ) -> Generator[tuple[LevelPipelineServiceStub, grpc.Channel]]:
     themes = load_themes(PIPELINE / "themes")
-    runs = Runs(drafts, themes, generator, Eyes(themes["market"]), work, "test", None)
+    styles = load_styles(PIPELINE / "styles.yaml")
+    runs = Runs(drafts, themes, styles, generator, Eyes(themes["market"]), work, "test", None)
     server = make_server(runs)
     port = server.add_insecure_port("localhost:0")
     server.start()
@@ -85,10 +87,14 @@ def serving(
 
 
 def request(
-    run_id: str = "daily-2026-12-19", theme: str = "market", levels: int = 1, difficulty: int = 1
+    run_id: str = "daily-2026-12-19",
+    theme: str = "market",
+    levels: int = 1,
+    difficulty: int = 1,
+    style: str = "",
 ) -> pb.StartRunRequest:
     return pb.StartRunRequest(
-        run_id=run_id, theme=theme, levels=levels, seed=7, difficulty=difficulty
+        run_id=run_id, theme=theme, levels=levels, seed=7, difficulty=difficulty, style=style
     )
 
 
@@ -99,7 +105,10 @@ def watch(stub: LevelPipelineServiceStub, run_id: str = "daily-2026-12-19") -> l
 
 def test_lists_the_themes_and_is_healthy(tmp_path: Path) -> None:
     with serving(MemoryDrafts(), FakeGenerator(), tmp_path) as (stub, channel):
-        assert stub.ListThemes(pb.ListThemesRequest(), timeout=SECONDS).themes == ["market", "park"]
+        themes = stub.ListThemes(pb.ListThemesRequest(), timeout=SECONDS).themes
+        assert themes == sorted(file.stem for file in (PIPELINE / "themes").glob("*.yaml"))
+        styles = stub.ListStyles(pb.ListStylesRequest(), timeout=SECONDS).styles
+        assert styles == ["adult-satire", "comic-book", "disney", "ghibli", "pixar"]
         health = health_pb2_grpc.HealthStub(channel)
         answer = health.Check(health_pb2.HealthCheckRequest(), timeout=SECONDS)
         assert answer.status == health_pb2.HealthCheckResponse.SERVING
@@ -132,6 +141,17 @@ def test_a_run_is_watched_to_its_end_and_leaves_drafts(tmp_path: Path) -> None:
     assert drafts.levels == [f"daily-2026-12-19/{level.name}" for level in last.levels]
     saved = json_format.Parse(drafts.runs["daily-2026-12-19"], pb.Run())
     assert saved == last
+
+
+def test_levels_get_the_chosen_style_or_a_random_one_each(tmp_path: Path) -> None:
+    with serving(MemoryDrafts(), FakeGenerator(), tmp_path) as (stub, _):
+        stub.StartRun(request("manual-1", levels=2, style="pixar"), timeout=SECONDS)
+        chosen = watch(stub, "manual-1")[-1]
+        stub.StartRun(request("manual-2", levels=10), timeout=SECONDS)
+        surprise = watch(stub, "manual-2")[-1]
+    assert (chosen.style, [level.style for level in chosen.levels]) == ("pixar", ["pixar"] * 2)
+    assert surprise.style == ""
+    assert len({level.style for level in surprise.levels}) > 1
 
 
 def test_the_same_id_is_the_same_run_and_another_has_to_wait(tmp_path: Path) -> None:
@@ -193,6 +213,7 @@ def test_a_run_that_lost_its_process_continues_with_what_is_left(tmp_path: Path)
         request(levels=0),
         request(levels=1000),
         request(difficulty=9),
+        request(style="cubist"),
     ],
 )
 def test_a_wrong_request_starts_nothing(tmp_path: Path, wrong: pb.StartRunRequest) -> None:

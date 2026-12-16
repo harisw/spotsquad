@@ -141,7 +141,7 @@ class AdminSecurityTest {
     void withoutASecretNobodyIsTheAdmin() {
         var nobody = new AdminSecurityConfig().admin(
                 new CurationProperties(new CurationProperties.Admin("", "", "localhost", "http://localhost:8080"),
-                        new CurationProperties.Daily(false, ZoneOffset.UTC, 3, 2, 3), "", "", ""));
+                        new CurationProperties.Daily(false, ZoneOffset.UTC, 3, 2, "", 3), "", "", ""));
         assertThatThrownBy(() -> nobody.loadUserByUsername("")).isInstanceOf(UsernameNotFoundException.class);
     }
 

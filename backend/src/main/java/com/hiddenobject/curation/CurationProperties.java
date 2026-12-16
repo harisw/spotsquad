@@ -24,7 +24,8 @@ public record CurationProperties(Admin admin, Daily daily, String draftsBucket, 
      * @param enabled      whether runs for the coming days start by themselves
      * @param zone         whose midnight starts a new day: the game's
      * @param leadDays     how many days ahead there should be something to review
+     * @param style        one of the pipeline's styles. Empty: a random one for each level
      * @param levelsPerRun how many levels to pick the day's puzzle from
      */
-    public record Daily(boolean enabled, ZoneId zone, int leadDays, int difficulty, int levelsPerRun) {}
+    public record Daily(boolean enabled, ZoneId zone, int leadDays, int difficulty, String style, int levelsPerRun) {}
 }

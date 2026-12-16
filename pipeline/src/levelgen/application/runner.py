@@ -23,6 +23,7 @@ from levelgen.application.ports import (
     RunStoppedError,
 )
 from levelgen.domain.difficulty import Difficulty
+from levelgen.domain.style import Style, random_style
 from levelgen.domain.theme import Theme
 from levelgen.log import log
 from levelgen.tracing import tracer
@@ -39,6 +40,7 @@ class RunSettings(BaseModel):
     difficulty: int  # a row of DIFFICULTIES
     levels: int
     seed: int
+    style: str | None = None  # None: a random one for each level
     allow_paid: bool
     git_sha: str | None
     started_at: datetime
@@ -69,6 +71,7 @@ def run_level(
     info: LevelInfo,
     folder: Path,
     theme: Theme,
+    style: Style,
     difficulty: Difficulty,
     generator: ImageGenerator,
     detector: Detector,
@@ -77,10 +80,10 @@ def run_level(
     """Build one level. Only what stops the whole run is raised."""
     with (
         bound_contextvars(level_slug=info.level),
-        tracer.start_as_current_span(f"level {info.level}"),
+        tracer.start_as_current_span(f"level {info.level}", attributes={"style": style.slug}),
     ):
         try:
-            outcome = build_level(info, folder, theme, difficulty, generator, detector, run)
+            outcome = build_level(info, folder, theme, style, difficulty, generator, detector, run)
         except QuotaExhaustedError, RunStoppedError:
             raise
         except Exception as error:
@@ -89,7 +92,7 @@ def run_level(
             return Failed(f"{type(error).__name__}: {error}")
         match outcome:
             case Built(attempts=attempts):
-                log.info("level.built", attempts=attempts)
+                log.info("level.built", attempts=attempts, style=style.slug)
             case Rejected(reasons=reasons):
                 log.warning("level.rejected", reasons=reasons)
         return outcome
@@ -98,6 +101,7 @@ def run_level(
 def run_levels(
     settings: RunSettings,
     theme: Theme,
+    styles: Mapping[str, Style],
     difficulty: Difficulty,
     generator: ImageGenerator,
     detector: Detector,
@@ -117,12 +121,15 @@ def run_levels(
                 difficulty=difficulty.number,
                 seed=level_seed(settings.seed, index),
             )
+            style = styles[settings.style] if settings.style else random_style(styles, info.seed)
             level_folder = folder / info.level
             if (level_folder / "bundle" / "manifest.json").exists():
                 report.skipped.append(info.level)
                 continue
             try:
-                outcome = run_level(info, level_folder, theme, difficulty, generator, detector, run)
+                outcome = run_level(
+                    info, level_folder, theme, style, difficulty, generator, detector, run
+                )
             except QuotaExhaustedError:
                 log.error("run.quota_exhausted", built=len(report.built))
                 report.stopped_early = True

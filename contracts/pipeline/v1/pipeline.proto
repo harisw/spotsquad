@@ -12,6 +12,8 @@ option java_package = "com.hiddenobject.pipeline.v1";
 service LevelPipelineService {
   // The themes a run can use: one per valid file in the pipeline's themes folder.
   rpc ListThemes(ListThemesRequest) returns (ListThemesResponse);
+  // The styles a level can be drawn in: the pipeline's styles.yaml.
+  rpc ListStyles(ListStylesRequest) returns (ListStylesResponse);
   // Returns at once; the run goes on by itself. The same run_id gives the same run, and continues it if it is
   // unfinished. RESOURCE_EXHAUSTED while another run is busy: try again later.
   rpc StartRun(StartRunRequest) returns (StartRunResponse);
@@ -27,6 +29,12 @@ message ListThemesResponse {
   repeated string themes = 1;
 }
 
+message ListStylesRequest {}
+
+message ListStylesResponse {
+  repeated string styles = 1;
+}
+
 message StartRunRequest {
   // Chosen by the caller, which makes a repeated call harmless: daily-2026-12-19, manual-<uuid>.
   string run_id = 1;
@@ -36,6 +44,8 @@ message StartRunRequest {
   int64 seed = 4;
   // 1 is the easiest.
   int32 difficulty = 5;
+  // One of ListStyles. Empty: the pipeline picks a random one for each level.
+  string style = 6;
 }
 
 message StartRunResponse {
@@ -71,6 +81,8 @@ message Run {
   string trace_id = 8;
   google.protobuf.Timestamp created_at = 9;
   google.protobuf.Timestamp updated_at = 10;
+  // As asked for: empty means random. Each level says which one it got.
+  string style = 11;
 }
 
 enum RunStatus {
@@ -92,6 +104,7 @@ message Level {
   string error = 3;
   // In the order they were made, so a fallback to another model shows.
   repeated ModelCall calls = 4;
+  string style = 5;
 }
 
 enum LevelStatus {

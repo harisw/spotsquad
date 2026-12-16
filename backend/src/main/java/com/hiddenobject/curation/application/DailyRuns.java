@@ -70,8 +70,8 @@ public class DailyRuns {
             log.warn("No daily run for {}: the pipeline has no themes", date);
             return false;
         }
-        var request = new RunRequest(Run.dailyId(date), theme(date, themes), settings.levelsPerRun(),
-                date.toEpochDay(), settings.difficulty());
+        var request = new RunRequest(Run.dailyId(date), theme(date, themes), settings.style(),
+                settings.levelsPerRun(), date.toEpochDay(), settings.difficulty());
         return switch (pipeline.start(request)) {
             case StartRunResult.Started(Run run) -> {
                 log.info("Daily run {} with theme {} is {}", run.id(), run.theme(), run.status());

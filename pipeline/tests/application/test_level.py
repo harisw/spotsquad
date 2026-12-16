@@ -9,7 +9,7 @@ from levelgen.application.ports import Reply
 from levelgen.contract import read_bundle
 from levelgen.domain.detection import BoxFormat
 from levelgen.domain.theme import Theme
-from tests.conftest import SMALL, FakeDetector, FakeGenerator, seen, spread_out
+from tests.conftest import INK, SMALL, FakeDetector, FakeGenerator, seen, spread_out
 
 INFO = LevelInfo(level="market-001", theme="market", difficulty=SMALL.number, seed=42)
 RUN = RunInfo(run_id="test-run", generator="levelgen test", git_sha=None)
@@ -18,7 +18,7 @@ RUN = RunInfo(run_id="test-run", generator="levelgen test", git_sha=None)
 def build(
     tmp_path: Path, theme: Theme, generator: FakeGenerator, detector: FakeDetector
 ) -> LevelOutcome:
-    return build_level(INFO, tmp_path / "market-001", theme, SMALL, generator, detector, RUN)
+    return build_level(INFO, tmp_path / "market-001", theme, INK, SMALL, generator, detector, RUN)
 
 
 def test_builds_a_valid_bundle(tmp_path: Path, theme: Theme) -> None:

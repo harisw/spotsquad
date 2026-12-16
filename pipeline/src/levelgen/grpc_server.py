@@ -46,8 +46,9 @@ from levelgen.application.ports import (
 )
 from levelgen.application.runner import Failed, level_seed, run_level
 from levelgen.domain.difficulty import DIFFICULTIES
+from levelgen.domain.style import Style, load_styles, random_style
 from levelgen.domain.theme import Theme, load_theme
-from levelgen.gateway import ConfigError, Keys, load_models, open_models
+from levelgen.gateway import Keys, load_models, open_models
 from levelgen.log import configure_logging, log
 from levelgen.pb import pipeline_pb2 as pb
 from levelgen.pb import pipeline_pb2_grpc
@@ -116,6 +117,7 @@ class Runs:
         self,
         store: DraftStore,
         themes: Mapping[str, Theme],
+        styles: Mapping[str, Style],
         generator: ImageGenerator,
         detector: Detector,
         work: Path,
@@ -123,6 +125,7 @@ class Runs:
         git_sha: str | None,
     ) -> None:
         self.themes = themes
+        self.styles = styles
         self._store = store
         self._generator = generator
         self._detector = detector
@@ -145,7 +148,7 @@ class Runs:
                 raise BusyError(f"{self._active.run_id} is still running")
             run = self._load(request.run_id)
             if run is None:
-                run = _new_run(request)
+                run = _new_run(request, self.styles)
             elif not _can_continue(run):
                 return run
             else:
@@ -153,6 +156,9 @@ class Runs:
             theme = self.themes.get(run.theme)
             if theme is None:
                 raise InvalidRunError(f"the theme {run.theme} no longer exists")
+            gone = {level.style for level in run.levels} - self.styles.keys()
+            if gone:
+                raise InvalidRunError(f"these styles no longer exist: {sorted(gone)}")
 
             span = trace.get_current_span().get_span_context()
             run.trace_id = trace.format_trace_id(span.trace_id) if span.is_valid else ""
@@ -206,6 +212,8 @@ class Runs:
             raise InvalidRunError("run_id must be lowercase words joined by hyphens")
         if request.theme not in self.themes:
             raise InvalidRunError(f"no theme {request.theme!r}")
+        if request.style and request.style not in self.styles:
+            raise InvalidRunError(f"no style {request.style!r}")
         if request.difficulty not in DIFFICULTIES:
             raise InvalidRunError(f"difficulty must be one of {sorted(DIFFICULTIES)}")
         if not 1 <= request.levels <= MAX_LEVELS:
@@ -270,6 +278,7 @@ class Runs:
                 info,
                 self._work / run.run_id / level.name,
                 theme,
+                self.styles[level.style],
                 DIFFICULTIES[run.difficulty],
                 models,
                 models,
@@ -312,18 +321,24 @@ def _is_run_id(text: str) -> bool:
     return len(text) <= MAX_RUN_ID and RUN_ID.fullmatch(text) is not None
 
 
-def _new_run(request: pb.StartRunRequest) -> pb.Run:
+def _new_run(request: pb.StartRunRequest, styles: Mapping[str, Style]) -> pb.Run:
     run = pb.Run(
         run_id=request.run_id,
         status=pb.RUN_STATUS_QUEUED,
         theme=request.theme,
         difficulty=request.difficulty,
         seed=request.seed,
+        style=request.style,
     )
     for index in range(1, request.levels + 1):
         # Named after the run: the name becomes the level's slug in the catalog, where a second
         # "market-d2-001" would replace the first.
-        run.levels.add(name=f"{request.run_id}-{index:03d}", status=pb.LEVEL_STATUS_PENDING)
+        # The style is picked now and kept, so a change to the list can't change it halfway.
+        run.levels.add(
+            name=f"{request.run_id}-{index:03d}",
+            status=pb.LEVEL_STATUS_PENDING,
+            style=request.style or random_style(styles, level_seed(request.seed, index)).slug,
+        )
     run.created_at.GetCurrentTime()
     return run
 
@@ -376,6 +391,11 @@ class PipelineServicer(pipeline_pb2_grpc.LevelPipelineServiceServicer):
         self, request: pb.ListThemesRequest, context: grpc.ServicerContext
     ) -> pb.ListThemesResponse:
         return pb.ListThemesResponse(themes=sorted(self._runs.themes))
+
+    def ListStyles(  # noqa: N802
+        self, request: pb.ListStylesRequest, context: grpc.ServicerContext
+    ) -> pb.ListStylesResponse:
+        return pb.ListStylesResponse(styles=sorted(self._runs.styles))
 
     def StartRun(  # noqa: N802
         self, request: pb.StartRunRequest, context: grpc.ServicerContext
@@ -461,6 +481,7 @@ def serve(
     models: Annotated[Path, typer.Option(envvar="LEVELGEN_MODELS")] = Path("models.yaml"),
     allow_paid: Annotated[bool, typer.Option(envvar="LEVELGEN_ALLOW_PAID")] = False,
     themes: Path = Path("themes"),
+    styles: Path = Path("styles.yaml"),
     work: Annotated[Path, typer.Option(help="Scratch space: losing it is fine.")] = Path("work"),
     git_sha: Annotated[str, typer.Option(envvar="GIT_SHA")] = "",
     port: int = 9090,
@@ -476,7 +497,8 @@ def serve(
                 clients,
                 allow_paid=allow_paid,
             )
-        except (OSError, ConfigError, ValidationError) as error:
+            all_styles = load_styles(styles)
+        except (OSError, ValueError) as error:
             raise typer.BadParameter(str(error)) from error
         runs = Runs(
             R2DraftStore(
@@ -484,6 +506,7 @@ def serve(
                 drafts_bucket,
             ),
             load_themes(themes),
+            all_styles,
             generator,
             detector,
             work,

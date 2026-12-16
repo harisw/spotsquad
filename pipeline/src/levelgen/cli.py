@@ -14,7 +14,6 @@ from pathlib import Path
 from typing import Annotated
 
 import typer
-from pydantic import ValidationError
 
 from levelgen.adapters.local_store import LocalBundleStore
 from levelgen.adapters.openrouter import available_models, openrouter_client
@@ -24,6 +23,7 @@ from levelgen.application.ports import BundleStore
 from levelgen.application.runner import RunSettings, run_levels
 from levelgen.contract import json_schemas
 from levelgen.domain.difficulty import DIFFICULTIES
+from levelgen.domain.style import load_styles
 from levelgen.domain.theme import load_theme
 from levelgen.gateway import ConfigError, Keys, load_models, open_models
 from levelgen.log import configure_logging
@@ -43,6 +43,7 @@ CloudflareToken = Annotated[str, typer.Option(envvar="CLOUDFLARE_API_TOKEN", sho
 ModelsFile = Annotated[
     Path, typer.Option(envvar="LEVELGEN_MODELS", help="Which models to use, best first.")
 ]
+StylesFile = Annotated[Path, typer.Option(help="The styles a level can be drawn in.")]
 Work = Annotated[Path, typer.Option(help="Where runs are kept (git-ignored).")]
 R2AccessKey = Annotated[str, typer.Option(envvar="R2_ACCESS_KEY_ID", show_default=False)]
 R2SecretKey = Annotated[str, typer.Option(envvar="R2_SECRET_ACCESS_KEY", show_default=False)]
@@ -72,6 +73,10 @@ def run(
     ] = 2,
     levels: int = 3,
     seed: int = 1,
+    style: Annotated[
+        str | None, typer.Option(help="One from styles.yaml. Default: a random one for each level.")
+    ] = None,
+    styles: StylesFile = Path("styles.yaml"),
     allow_paid: bool = False,
     work: Work = Path("work"),
 ) -> None:
@@ -82,11 +87,13 @@ def run(
         difficulty=difficulty,
         levels=levels,
         seed=seed,
+        style=style,
         allow_paid=allow_paid,
         git_sha=_git_sha(),
         started_at=datetime.now(UTC),
     )
-    _execute(settings, models, Keys(openrouter_key, cloudflare_account, cloudflare_token), work)
+    keys = Keys(openrouter_key, cloudflare_account, cloudflare_token)
+    _execute(settings, models, styles, keys, work)
 
 
 @app.command()
@@ -96,12 +103,14 @@ def resume(
     models: ModelsFile = Path("models.yaml"),
     cloudflare_account: CloudflareAccount = "",
     cloudflare_token: CloudflareToken = "",
+    styles: StylesFile = Path("styles.yaml"),
     work: Work = Path("work"),
 ) -> None:
     """Finish a run with its saved settings. Built levels and finished steps are skipped."""
     settings_file = work / run_id / "run.json"
     settings = RunSettings.model_validate_json(settings_file.read_text(encoding="utf-8"))
-    _execute(settings, models, Keys(openrouter_key, cloudflare_account, cloudflare_token), work)
+    keys = Keys(openrouter_key, cloudflare_account, cloudflare_token)
+    _execute(settings, models, styles, keys, work)
 
 
 @app.command()
@@ -152,18 +161,24 @@ def schemas(out: Annotated[Path, typer.Argument(file_okay=False)]) -> None:
     typer.echo(f"wrote {out}")
 
 
-def _execute(settings: RunSettings, models: Path, keys: Keys, work: Path) -> None:
+def _execute(
+    settings: RunSettings, models: Path, styles_file: Path, keys: Keys, work: Path
+) -> None:
     # An ExitStack closes every client opened inside it, however many and whatever goes wrong.
     with ExitStack() as clients:
         try:
             generator, detector = open_models(
                 load_models(models), keys, clients, allow_paid=settings.allow_paid
             )
-        except (OSError, ConfigError, ValidationError) as error:
+            styles = load_styles(styles_file)
+            if settings.style and settings.style not in styles:
+                raise ConfigError(f"no style {settings.style!r}: choose from {', '.join(styles)}")
+        except (OSError, ValueError) as error:
             raise typer.BadParameter(str(error)) from error
         report = run_levels(
             settings,
             load_theme(settings.theme_file),
+            styles,
             DIFFICULTIES[settings.difficulty],
             generator,
             detector,

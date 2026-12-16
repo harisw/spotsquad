@@ -64,6 +64,7 @@ class DailyRunsTest {
         now = now.plusSeconds(24 * 60 * 60);
         tick();
         assertThat(ids()).hasSize(4).endsWith("daily-2026-12-20");
+        assertThat(started).extracting(RunRequest::style).containsOnly("pixar"); // the configured one
     }
 
     @Test
@@ -138,7 +139,7 @@ class DailyRunsTest {
     }
 
     private DailyRuns dailies() {
-        var daily = new CurationProperties.Daily(true, SEOUL, 3, 2, 3);
+        var daily = new CurationProperties.Daily(true, SEOUL, 3, 2, "pixar", 3);
         var admin = new CurationProperties.Admin("", "", "localhost", "http://localhost:8080");
         return new DailyRuns(drafts, pipeline, published, new CurationProperties(admin, daily, "", "", ""),
                 Clock.fixed(now, ZoneId.of("UTC")));
@@ -149,6 +150,6 @@ class DailyRunsTest {
     }
 
     private static Run run(String id, Run.Status status, String theme) {
-        return new Run(id, status, theme, 2, 7, List.of(), "", "", Instant.EPOCH);
+        return new Run(id, status, theme, "", 2, 7, List.of(), "", "", Instant.EPOCH);
     }
 }

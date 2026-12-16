@@ -3,6 +3,7 @@ package com.hiddenobject.curation.pipeline;
 import com.hiddenobject.curation.application.Pipeline;
 import com.hiddenobject.curation.application.StartRunResult;
 import com.hiddenobject.pipeline.v1.LevelPipelineServiceGrpc;
+import com.hiddenobject.pipeline.v1.ListStylesRequest;
 import com.hiddenobject.pipeline.v1.ListThemesRequest;
 import com.hiddenobject.pipeline.v1.StartRunRequest;
 import com.hiddenobject.pipeline.v1.WatchRunRequest;
@@ -49,6 +50,16 @@ class GrpcPipeline implements Pipeline {
     }
 
     @Override
+    public List<String> styles() {
+        try {
+            return List.copyOf(calls.withDeadlineAfter(ANSWER)
+                    .listStyles(ListStylesRequest.getDefaultInstance()).getStylesList());
+        } catch (StatusRuntimeException e) {
+            throw new PipelineUnavailableException(e);
+        }
+    }
+
+    @Override
     public StartRunResult start(RunRequest request) {
         // TracingConfig keeps every trace whose name starts with "curation ", so each run has one.
         // Not an Observation: that names its span only at the end, when the sampler has long decided.
@@ -65,6 +76,7 @@ class GrpcPipeline implements Pipeline {
             var response = calls.withDeadlineAfter(START).startRun(StartRunRequest.newBuilder()
                     .setRunId(request.runId())
                     .setTheme(request.theme())
+                    .setStyle(request.style())
                     .setLevels(request.levels())
                     .setSeed(request.seed())
                     .setDifficulty(request.difficulty())

@@ -10,19 +10,23 @@ import java.util.Optional;
 /**
  * One generation run, as the pipeline reports it.
  *
+ * @param style   as asked for: empty means a random one for each level
  * @param error   why it failed or stopped early, else empty
  * @param traceId empty when tracing is off
  */
-public record Run(String id, Status status, String theme, int difficulty, long seed, List<Level> levels, String error,
-                  String traceId, Instant createdAt) {
+public record Run(String id, Status status, String theme, String style, int difficulty, long seed, List<Level> levels,
+                  String error, String traceId, Instant createdAt) {
     private static final String DAILY = "daily-";
 
     public enum Status { QUEUED, RUNNING, SUCCEEDED, FAILED }
 
     public enum LevelStatus { PENDING, RUNNING, BUILT, REJECTED, FAILED }
 
-    /** @param name also its folder in the drafts bucket, and its slug once it's in the catalog */
-    public record Level(String name, LevelStatus status, String error, List<ModelCall> calls) {}
+    /**
+     * @param name  also its folder in the drafts bucket, and its slug once it's in the catalog
+     * @param style the one it is drawn in
+     */
+    public record Level(String name, String style, LevelStatus status, String error, List<ModelCall> calls) {}
 
     /** @param model the one that answered, which is not always the first choice */
     public record ModelCall(String capability, String provider, String model, Duration duration) {}

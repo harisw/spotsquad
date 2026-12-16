@@ -10,12 +10,14 @@ from PIL import Image
 from levelgen.application.ports import Reply
 from levelgen.domain.detection import BoxFormat
 from levelgen.domain.difficulty import Difficulty
+from levelgen.domain.style import Style
 from levelgen.domain.theme import ObjectSpec, Theme, load_theme
 
 PIPELINE = Path(__file__).resolve().parents[1]
 CONTRACTS = PIPELINE.parent / "contracts" / "level-bundle" / "v1"
 # Asks for 6 objects and keeps 4, so tests stay small and don't depend on the real table.
 SMALL = Difficulty(number=2, to_find=4, candidates=6, scale=1.0)
+INK = Style(slug="ink", look="Black ink on white paper.")
 
 
 @pytest.fixture(autouse=True)

@@ -1,8 +1,8 @@
 slug: park
-style: >-
-  Flat 2D cartoon illustration, thick dark outlines, flat colours with soft shading,
-  fresh muted palette, no text, no logos.
+# The style goes first: some models only read the beginning of a long prompt.
 scene_prompt: >-
+  {style}
+
   A wide, distant view of a busy town park on a sunny day, seen from high above, as from a tall
   tower. The camera is far enough away that a whole park bench is at most {landmark_size} of the
   picture's shorter side. Trees and a bandstand fill only the top fifth; below them broad lawns
@@ -16,7 +16,7 @@ scene_prompt: >-
 
   {objects}
 
-  Style: {style}
+  No text, no logos, no known characters.
 aspect_ratio: "3:2"
 # Every size below is at scale 1.0; the difficulty multiplies them (see difficulty.py).
 landmark_size: 0.10 # a park bench

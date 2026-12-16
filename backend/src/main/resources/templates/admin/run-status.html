@@ -7,7 +7,7 @@
     <thead><tr><th>Level</th><th>Status</th><th>Who answered</th></tr></thead>
     <tbody>
     <tr th:each="entry : ${review.levels()}" th:with="level=${entry.level()}, state=${entry.state().name()}">
-        <td th:text="${level.name()}"></td>
+        <td><span th:text="${level.name()}"></span><br><small th:text="${level.style()}"></small></td>
         <td th:switch="${state}">
             <a th:case="'WAITING'" th:href="@{~/admin/runs/{run}/levels/{level}(run=${review.run().id()},level=${level.name()})}">Review</a>
             <span th:case="'APPROVED'">Approved</span>
