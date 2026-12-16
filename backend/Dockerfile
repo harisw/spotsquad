@@ -11,6 +11,8 @@ RUN java -Djarmode=tools -jar build/libs/*.jar extract --layers --application-fi
 FROM eclipse-temurin:25-jre AS runtime
 # Security fixes the base image doesn't have yet. CI never caches this stage, so they stay current.
 RUN apt-get update && apt-get upgrade --yes && rm -rf /var/lib/apt/lists/*
+# Ubuntu's service manager. Nothing here uses it, and it isn't a package, so the upgrade above can't patch it.
+RUN rm -f /usr/bin/pebble
 WORKDIR /app
 # The libraries rarely change, so in their own layer a deploy usually pulls only our code.
 COPY --from=build /layers/dependencies/ ./
