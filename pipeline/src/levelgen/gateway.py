@@ -82,7 +82,7 @@ def open_models(
     image = [entry for entry in models.image if entry.free or allow_paid]
     vision = [entry for entry in models.vision if entry.free or allow_paid]
     if not image or not vision:
-        raise ConfigError("models.yaml needs a free image model and a free vision model")
+        raise ConfigError("no image or vision model left: the others cost money (--allow-paid)")
     if not keys.openrouter:
         raise ConfigError("set OPENROUTER_API_KEY")
     # One client for images and vision: it's one account, so they share one throttle.

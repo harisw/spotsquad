@@ -40,16 +40,16 @@ def test_a_missing_key_is_reported_before_anything_is_called() -> None:
         [
             "run",
             "--openrouter-key",
-            "unused",
+            "",
+            "--allow-paid",
             "--models",
             str(PIPELINE / "models.yaml"),
             "--theme",
             str(PIPELINE / "themes" / "market.yaml"),
         ],
-        env={"CLOUDFLARE_ACCOUNT_ID": "", "CLOUDFLARE_API_TOKEN": ""},
     )
 
     assert result.exit_code == 2
     # Typer colours its errors on GitHub Actions, and the codes would split the message.
     plain = re.sub(r"\x1b\[[0-9;]*m", "", result.output)
-    assert "CLOUDFLARE_ACCOUNT_ID" in plain
+    assert "OPENROUTER_API_KEY" in plain

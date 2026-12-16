@@ -36,7 +36,7 @@ def test_generate_sends_the_prompt_and_turns_the_image_into_a_png() -> None:
     assert seen[0].url.path == "/api/v1/images"
     body = json.loads(seen[0].content)
     assert (body["model"], body["aspect_ratio"]) == ("acme/painter:free", "3:2")
-    assert "output_format" not in body  # Nano Banana doesn't support it
+    assert "output_format" not in body  # Gemini does not support it
 
 
 def test_detect_attaches_the_image_and_reports_who_answered() -> None:
