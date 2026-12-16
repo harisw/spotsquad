@@ -1,7 +1,8 @@
 """The pipeline as a gRPC service: the second way in, next to the command line.
 
-StartRun answers at once and a background thread does the work, one run at a time: the free tiers'
-rate limits leave nothing to win with two. The contract is contracts/pipeline/v1/pipeline.proto.
+StartRun answers at once and a background thread works through the queue, one run at a time: the
+models' rate limits leave nothing to win with two.
+The contract is contracts/pipeline/v1/pipeline.proto.
 """
 
 import os
@@ -10,6 +11,7 @@ import shutil
 import signal
 import threading
 import time
+from collections import deque
 from collections.abc import Callable, Generator, Iterator, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack, contextmanager
@@ -57,6 +59,7 @@ from levelgen.pb import pipeline_pb2_grpc
 RUN_ID = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 MAX_RUN_ID = 80
 MAX_LEVELS = 10
+MAX_RUNS = 10  # in the queue, with the one being made
 WORKERS = 16  # each open WatchRun holds one
 SHUTDOWN_SECONDS = 25  # Kubernetes kills the pod after 30
 
@@ -65,8 +68,8 @@ class InvalidRunError(ValueError):
     """The request can't be a run."""
 
 
-class BusyError(RuntimeError):
-    """Another run is going on."""
+class QueueFullError(RuntimeError):
+    """MAX_RUNS runs are waiting or running."""
 
 
 class UnknownRunError(LookupError):
@@ -111,7 +114,7 @@ class WatchedModels:
 
 
 class Runs:
-    """Starts, continues and watches runs. The drafts bucket remembers them; this only runs one."""
+    """Queues, makes and watches runs. The drafts bucket remembers them, also the waiting ones."""
 
     def __init__(
         self,
@@ -132,9 +135,11 @@ class Runs:
         self._work = work
         self._generator_name = generator_name
         self._git_sha = git_sha
-        # Guards the fields below and the active run itself. Notified on every change.
+        # Guards the fields below and the queued runs themselves. Notified on every change.
         self._changed = threading.Condition()
-        self._active: pb.Run | None = None
+        # The first one is being made. Each with the trace of whoever asked for it.
+        self._queue: deque[tuple[pb.Run, otel_context.Context]] = deque()
+        self._working = False
         self._changes = 0
         self._worker: threading.Thread | None = None
         self._stopping = threading.Event()
@@ -142,10 +147,9 @@ class Runs:
     def start(self, request: pb.StartRunRequest) -> pb.Run:
         self._check(request)
         with self._changed:
-            if self._active is not None:
-                if self._active.run_id == request.run_id:
-                    return _copy(self._active)
-                raise BusyError(f"{self._active.run_id} is still running")
+            queued = self._queued(request.run_id)
+            if queued is not None:
+                return _copy(queued)
             run = self._load(request.run_id)
             if run is None:
                 run = _new_run(request, self.styles)
@@ -153,29 +157,52 @@ class Runs:
                 return run
             else:
                 _reopen(run)
-            theme = self.themes.get(run.theme)
-            if theme is None:
-                raise InvalidRunError(f"the theme {run.theme} no longer exists")
-            gone = {level.style for level in run.levels} - self.styles.keys()
-            if gone:
-                raise InvalidRunError(f"these styles no longer exist: {sorted(gone)}")
+            self._check_still_known(run)
+            if len(self._queue) >= MAX_RUNS:
+                raise QueueFullError(f"{MAX_RUNS} runs are waiting or running")
 
             span = trace.get_current_span().get_span_context()
             run.trace_id = trace.format_trace_id(span.trace_id) if span.is_valid else ""
             run.updated_at.GetCurrentTime()
             self._store.save_run(run.run_id, _to_json(run))
-            self._active = run
-            # The thread takes the StartRun span along, so the whole run is one trace.
-            self._worker = threading.Thread(
-                target=self._work_on, args=(run, theme, otel_context.get_current()), name="run"
-            )
-            self._worker.start()
+            # The run takes the StartRun span along, so the whole run is one trace.
+            self._enqueue(run, otel_context.get_current())
             return _copy(run)
+
+    def restore(self) -> None:
+        """Queue again what was waiting when the last process stopped. Call it before serving."""
+        waiting: list[pb.Run] = []
+        for run_id in self._store.run_ids():
+            saved = self._store.load_run(run_id)
+            if saved is None:
+                continue
+            try:
+                run = _from_json(saved)
+            except json_format.ParseError:
+                log.exception("run.unreadable", run_id=run_id)
+                continue
+            if run.status == pb.RUN_STATUS_QUEUED:
+                waiting.append(run)
+            elif run.status == pb.RUN_STATUS_RUNNING:
+                # A process that stops in order puts its run back. This one crashed, and the run may
+                # be why: whoever wants it again has to ask, or it could crash and cost forever.
+                self._give_up(run, "the pipeline was restarted")
+        waiting.sort(key=lambda run: run.created_at.ToNanoseconds())
+        for run in waiting:
+            try:
+                self._check_still_known(run)
+            except InvalidRunError as error:
+                self._give_up(run, str(error))
+                continue
+            with self._changed:
+                self._enqueue(run, otel_context.get_current())
+        log.info("queue.restored", runs=len(waiting))
 
     def get(self, run_id: str) -> pb.Run:
         with self._changed:
-            if self._active is not None and self._active.run_id == run_id:
-                return _copy(self._active)
+            queued = self._queued(run_id)
+            if queued is not None:
+                return _copy(queued)
         run = self._load(run_id) if _is_run_id(run_id) else None
         if run is None:
             raise UnknownRunError(f"no run {run_id}")
@@ -184,8 +211,8 @@ class Runs:
     def watch(self, run_id: str, still_wanted: Callable[[], bool]) -> Iterator[pb.Run]:
         """The current state, then each change, until the run ends or nobody listens any more."""
         with self._changed:
-            run = self._active
-        if run is None or run.run_id != run_id:
+            run = self._queued(run_id)
+        if run is None:
             yield self.get(run_id)
             return
         seen = -1
@@ -202,7 +229,7 @@ class Runs:
                 return
 
     def stop(self) -> None:
-        """Stop before the next model call. The same run id continues the run later."""
+        """Stop before the next model call. The next process goes on with the queue (restore)."""
         self._stopping.set()
         if self._worker is not None:
             self._worker.join(timeout=SHUTDOWN_SECONDS)
@@ -219,35 +246,75 @@ class Runs:
         if not 1 <= request.levels <= MAX_LEVELS:
             raise InvalidRunError(f"levels must be between 1 and {MAX_LEVELS}")
 
+    def _check_still_known(self, run: pb.Run) -> None:
+        """A saved run can be older than the themes and styles."""
+        if run.theme not in self.themes:
+            raise InvalidRunError(f"the theme {run.theme} no longer exists")
+        gone = {level.style for level in run.levels} - self.styles.keys()
+        if gone:
+            raise InvalidRunError(f"these styles no longer exist: {sorted(gone)}")
+
+    def _queued(self, run_id: str) -> pb.Run | None:
+        for run, _ in self._queue:
+            if run.run_id == run_id:
+                return run
+        return None
+
+    def _enqueue(self, run: pb.Run, context: otel_context.Context) -> None:
+        self._queue.append((run, context))
+        if not self._working:
+            self._working = True
+            self._worker = threading.Thread(target=self._work_through_queue, name="runs")
+            self._worker.start()
+
+    def _give_up(self, run: pb.Run, error: str) -> None:
+        _close(run, error)
+        self._store.save_run(run.run_id, _to_json(run))
+
     def _load(self, run_id: str) -> pb.Run | None:
         saved = self._store.load_run(run_id)
         if saved is None:
             return None
-        run = json_format.Parse(saved, pb.Run(), ignore_unknown_fields=True)
+        run = _from_json(saved)
         if run.status in (pb.RUN_STATUS_QUEUED, pb.RUN_STATUS_RUNNING):
-            # It isn't the active one, so the process that was working on it is gone.
+            # It isn't in the queue, so the process that had it is gone.
             _close(run, "the pipeline was restarted")
         return run
 
-    def _work_on(self, run: pb.Run, theme: Theme, context: otel_context.Context) -> None:
+    def _work_through_queue(self) -> None:
+        while True:
+            with self._changed:
+                if self._stopping.is_set() or not self._queue:
+                    self._working = False
+                    return
+                run, context = self._queue[0]
+            self._work_on(run, context)
+
+    def _work_on(self, run: pb.Run, context: otel_context.Context) -> None:
         token = otel_context.attach(context)
         error = ""
+        interrupted = False
         with bound_contextvars(run_id=run.run_id):
             try:
                 with self._change(run):
                     run.status = pb.RUN_STATUS_RUNNING
-                self._build_levels(run, theme)
+                self._build_levels(run, self.themes[run.theme])
                 shutil.rmtree(self._work / run.run_id, ignore_errors=True)
-            except (QuotaExhaustedError, RunStoppedError) as stopped:
+            except RunStoppedError:
+                interrupted = True
+            except QuotaExhaustedError as stopped:
                 log.warning("run.stopped_early", reason=str(stopped))
                 error = str(stopped)
             except Exception as broken:
                 log.exception("run.failed")
                 error = f"{type(broken).__name__}: {broken}"
 
-            # Saved before it is announced: whoever sees the end can start the next run.
+            # Saved before it is announced: whoever sees the end finds it in the bucket too.
             final = _copy(run)
-            _close(final, error)
+            if interrupted:
+                _put_back(final)
+            else:
+                _close(final, error)
             try:
                 self._store.save_run(final.run_id, _to_json(final))
             except Exception:
@@ -255,7 +322,7 @@ class Runs:
             log.info("run.ended", status=pb.RunStatus.Name(final.status))
         with self._changed:
             run.CopyFrom(final)
-            self._active = None
+            self._queue.popleft()
             self._changes += 1
             self._changed.notify_all()
         otel_context.detach(token)
@@ -360,21 +427,31 @@ def _reopen(run: pb.Run) -> None:
             level.error = ""
 
 
-def _close(run: pb.Run, error: str) -> None:
-    """Give the run its final status. A level that was being built goes back to waiting."""
+def _put_back(run: pb.Run) -> None:
+    """Waiting again, and a level that was being built too."""
     for level in run.levels:
         if level.status == pb.LEVEL_STATUS_RUNNING:
             level.status = pb.LEVEL_STATUS_PENDING
+    run.status = pb.RUN_STATUS_QUEUED
+    run.updated_at.GetCurrentTime()
+
+
+def _close(run: pb.Run, error: str) -> None:
+    """Give the run its final status."""
+    _put_back(run)
     built = any(level.status == pb.LEVEL_STATUS_BUILT for level in run.levels)
     run.status = pb.RUN_STATUS_SUCCEEDED if built and not error else pb.RUN_STATUS_FAILED
     run.error = error
-    run.updated_at.GetCurrentTime()
 
 
 def _copy(run: pb.Run) -> pb.Run:
     copy = pb.Run()
     copy.CopyFrom(run)
     return copy
+
+
+def _from_json(saved: str) -> pb.Run:
+    return json_format.Parse(saved, pb.Run(), ignore_unknown_fields=True)
 
 
 def _to_json(run: pb.Run) -> str:
@@ -404,7 +481,7 @@ class PipelineServicer(pipeline_pb2_grpc.LevelPipelineServiceServicer):
             return pb.StartRunResponse(run=self._runs.start(request))
         except InvalidRunError as error:
             context.abort(grpc.StatusCode.INVALID_ARGUMENT, str(error))
-        except BusyError as error:
+        except QueueFullError as error:
             context.abort(grpc.StatusCode.RESOURCE_EXHAUSTED, str(error))
 
     def GetRun(  # noqa: N802
@@ -513,6 +590,10 @@ def serve(
             generator_name=f"levelgen {version('levelgen')}",
             git_sha=git_sha or None,
         )
+        try:
+            runs.restore()
+        except Exception:  # new runs still work without the old ones
+            log.exception("queue.not_restored")
         server = make_server(runs)
         server.add_insecure_port(f"[::]:{port}")
         server.start()

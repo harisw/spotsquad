@@ -42,6 +42,14 @@ class R2DraftStore:
         self._client = client
         self._bucket = bucket
 
+    def run_ids(self) -> list[str]:
+        ids: list[str] = []
+        pages = self._client.get_paginator("list_objects_v2")
+        for page in pages.paginate(Bucket=self._bucket, Delimiter="/"):  # only the top folders
+            for folder in page.get("CommonPrefixes", []):
+                ids.append(folder["Prefix"].removesuffix("/"))
+        return ids
+
     def load_run(self, run_id: str) -> str | None:
         try:
             found = self._client.get_object(Bucket=self._bucket, Key=f"{run_id}/run.json")
