@@ -16,6 +16,7 @@ src/levelgen/
 ├── contract.py       bundle schema v1. Imports nothing of ours
 ├── domain/           pure: no network, no disk, no clock
 │   ├── difficulty.py Difficulty, DIFFICULTIES: how many objects, how big
+│   ├── style.py      Style, random_style, load_styles
 │   ├── theme.py      Theme, ObjectSpec, Rules, Area, label_key, load_theme
 │   ├── geometry.py   Box (iou, near, inside)
 │   ├── detection.py  Detection, BoxFormat, detection_prompt, parse_detections
@@ -66,6 +67,7 @@ To skip the flag, run `export UV_ENV_FILE=.env` once per shell (uv ≥ 0.4.30).
 uv run --env-file .env levelgen models                    # image models and free vision models: costs no quota
 uv run --env-file .env levelgen run --levels 3            # prints the run id
 uv run --env-file .env levelgen run --difficulty 3        # 1 easy, 2 normal (default), 3 hard
+uv run --env-file .env levelgen run --style pixar         # one from styles.yaml. Default: random for each level
 uv run --env-file .env levelgen run --allow-paid          # needed for models without ":free"
 uv run --env-file .env levelgen resume <run-id>           # after a quota stop (exit code 1)
 uv run --env-file .env levelgen approve <run-id> market-d2-001                      # to ./approved
@@ -84,13 +86,19 @@ stops only when all of them are resting. A bad answer never changes the model: t
 - The manifest's provenance and the log (`step.done`, `model.cooldown`) say which model answered.
 - `--models <file>` uses another list.
 
+### Styles
+
+[`styles.yaml`](styles.yaml) lists how a scene can be drawn: `ghibli`, `disney`, `pixar`, `comic-book` and
+`adult-satire`. Any style goes with any theme. Without a chosen one, each level gets a random style that depends only on
+the run's seed. To add a style, add an entry; `look` describes what one would see, and doesn't name a studio.
+
 ### Difficulty
 
 | Difficulty | Objects to find | Objects drawn | Scale |
 | --- | --- | --- | --- |
 | 1 | 4 | 8 | 1.5 |
-| 2 | 6 | 10 | 1.0 |
-| 3 | 10 | 18 | 0.7 |
+| 2 | 6 | 10 | 0.75 |
+| 3 | 10 | 20 | 0.55 |
 
 Every size is a fraction of the picture's shorter side. Themes give sizes at scale 1.0, and the
 scale multiplies them all: objects, `min_side`, `max_side` and `landmark_size`. To add or tune a
