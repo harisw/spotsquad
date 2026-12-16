@@ -18,7 +18,7 @@ class Difficulty:
 
 DIFFICULTIES = {
     1: Difficulty(number=1, to_find=4, candidates=8, scale=1.5),
-    2: Difficulty(number=2, to_find=6, candidates=10, scale=1.0),
+    2: Difficulty(number=2, to_find=6, candidates=10, scale=0.75),
     # Small objects fail the detection checks more often, so this one has the most spares.
-    3: Difficulty(number=3, to_find=10, candidates=18, scale=0.7),
+    3: Difficulty(number=3, to_find=10, candidates=20, scale=0.55),
 }
