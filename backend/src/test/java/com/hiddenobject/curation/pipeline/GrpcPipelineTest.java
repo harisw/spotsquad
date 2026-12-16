@@ -77,8 +77,8 @@ class GrpcPipelineTest {
 
     @Test
     void refusalsAreResultsNotExceptions() {
-        service.failure = Status.RESOURCE_EXHAUSTED;
-        assertThat(start("manual-1")).isEqualTo(new StartRunResult.Busy());
+        service.failure = Status.RESOURCE_EXHAUSTED.withDescription("10 runs");
+        assertThat(start("manual-1")).isEqualTo(new StartRunResult.QueueFull("10 runs"));
         service.failure = Status.INVALID_ARGUMENT.withDescription("no theme 'moon'");
         assertThat(start("manual-1")).isEqualTo(new StartRunResult.Refused("no theme 'moon'"));
     }

@@ -116,6 +116,21 @@ class CurationServiceTest {
     }
 
     @Test
+    void importsApprovedLevelsTheGameDoesNotHave() throws IOException {
+        for (String file : List.of("scene.png", "answer.json", "manifest.json")) {
+            byte[] content = Files.readAllBytes(FIXTURE.resolve(file));
+            s3.putObject(request -> request.bucket("bundles").key(LEVEL + "/" + file), RequestBody.fromBytes(content));
+            s3.putObject(request -> request.bucket("bundles").key("renamed/" + file), RequestBody.fromBytes(content));
+        }
+        assertThat(curation.notImported()).containsExactly(LEVEL, "renamed");
+
+        assertThat(curation.importApproved(List.of(LEVEL, "renamed", "nowhere"))).isEqualTo(
+                new ImportResult(List.of(LEVEL), List.of("renamed: the manifest is for " + LEVEL)));
+        assertThat(curation.notImported()).containsExactly("renamed");
+        assertThat(jdbc.sql("select slug from levels").query(String.class).list()).containsExactly(LEVEL);
+    }
+
+    @Test
     void aFailedImportLeavesTheDraftAlone() {
         put(draft("scene.png"), new byte[]{1, 2, 3});
         assertThat(curation.approve(RUN, LEVEL)).isInstanceOf(ApproveResult.Invalid.class);

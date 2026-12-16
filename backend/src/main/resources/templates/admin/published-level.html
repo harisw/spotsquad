@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{admin/layout :: head(${solved.level().slug()})}"></head>
+<body>
+<th:block th:replace="~{admin/layout :: top}"></th:block>
+<main th:with="level=${solved.level()}">
+    <p><a th:href="@{/admin/levels}">Back to the levels</a></p>
+    <h1 th:text="${level.slug()}"></h1>
+    <p th:text="'Theme ' + ${level.theme()} + ', difficulty ' + ${level.difficulty()} + (${level.featuredOn()} ? ', the daily puzzle of ' + ${level.featuredOn()} : '') + '.'"></p>
+    <th:block th:replace="~{admin/scene :: scene(${solved}, true)}"></th:block>
+
+    <h2>Hidden objects</h2>
+    <ul><li th:each="answer : ${solved.answers()}" th:text="${answer.name()}"></li></ul>
+</main>
+</body>
+</html>

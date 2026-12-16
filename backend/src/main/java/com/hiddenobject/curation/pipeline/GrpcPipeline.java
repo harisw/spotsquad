@@ -84,7 +84,7 @@ class GrpcPipeline implements Pipeline {
             return new StartRunResult.Started(RunMapper.toRun(response.getRun()));
         } catch (StatusRuntimeException e) {
             return switch (e.getStatus().getCode()) {
-                case RESOURCE_EXHAUSTED -> new StartRunResult.Busy();
+                case RESOURCE_EXHAUSTED -> new StartRunResult.QueueFull(String.valueOf(e.getStatus().getDescription()));
                 case INVALID_ARGUMENT -> new StartRunResult.Refused(String.valueOf(e.getStatus().getDescription()));
                 default -> {
                     log.warn("The pipeline didn't start run {}", request.runId(), e);

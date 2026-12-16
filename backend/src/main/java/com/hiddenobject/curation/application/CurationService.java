@@ -14,6 +14,8 @@ import org.springframework.stereotype.Service;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -95,6 +97,33 @@ public class CurationService {
             log.warn("Level {} is approved, but its draft is still there", level, e);
             return false;
         }
+    }
+
+    /** Approved levels the game doesn't have: approved on the command line, or before the database was replaced. */
+    public List<String> notImported() {
+        Set<String> approved = drafts.approved();
+        Set<String> inCatalog = published.among(approved);
+        return approved.stream().filter(level -> !inCatalog.contains(level)).sorted().toList();
+    }
+
+    /** Puts approved levels into the game. An invalid one doesn't stop the others. */
+    public ImportResult importApproved(Collection<String> levels) {
+        List<String> imported = new ArrayList<>();
+        List<String> problems = new ArrayList<>();
+        for (String level : notImported()) {
+            if (!levels.contains(level)) continue;
+            try {
+                BundleFiles bundle = drafts.approvedBundle(level).orElseThrow();
+                importer.check(level, bundle);
+                importer.importBundle(bundle);
+                imported.add(level);
+            } catch (InvalidBundleException invalid) {
+                problems.add(level + ": " + invalid.getMessage());
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        }
+        return new ImportResult(imported, problems);
     }
 
     public void reject(String runId, String level) {

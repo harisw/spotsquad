@@ -11,7 +11,7 @@
     <img th:src="@{/admin/runs/{run}/levels/{level}/preview.png(run=${run.id()},level=${level})}"
          alt="The scene, with every hidden object outlined">
     <div class="actions">
-        <form th:action="@{/admin/runs/{run}/levels/{level}/approve(run=${run.id()},level=${level})}" method="post"><button>Approve</button></form>
+        <form th:action="@{/admin/runs/{run}/levels/{level}/approve(run=${run.id()},level=${level})}" method="post"><button>Approve and put in the game</button></form>
         <form th:action="@{/admin/runs/{run}/levels/{level}/reject(run=${run.id()},level=${level})}" method="post"><button class="quiet">Reject</button></form>
     </div>
 

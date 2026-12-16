@@ -35,7 +35,7 @@ class R2Drafts implements Drafts {
 
     @Override
     public List<SavedRun> runs() {
-        Set<String> keys = keys("");
+        Set<String> keys = keys(drafts, "");
         return keys.stream()
                 .filter(key -> key.endsWith(RUN))
                 .map(key -> key.substring(0, key.length() - RUN.length()))
@@ -46,11 +46,11 @@ class R2Drafts implements Drafts {
 
     @Override
     public Optional<SavedRun> run(String runId) {
-        return saved(runId, keys(runId + "/"));
+        return saved(runId, keys(drafts, runId + "/"));
     }
 
     private Optional<SavedRun> saved(String runId, Set<String> keys) {
-        return get(runId + RUN).map(file -> {
+        return get(drafts, runId + RUN).map(file -> {
             var run = RunMapper.fromJson(new String(file, StandardCharsets.UTF_8));
             // The manifest is written last and deleted last: with one, the draft counts as there.
             Set<String> waiting = run.levels().stream()
@@ -63,19 +63,36 @@ class R2Drafts implements Drafts {
 
     @Override
     public Optional<DraftManifest> manifest(String runId, String level) {
-        return get(key(runId, level, MANIFEST)).map(file -> json.readValue(file, DraftManifest.class));
+        return get(drafts, key(runId, level, MANIFEST)).map(file -> json.readValue(file, DraftManifest.class));
     }
 
     @Override
     public Optional<byte[]> preview(String runId, String level) {
-        return get(key(runId, level, "preview.png"));
+        return get(drafts, key(runId, level, "preview.png"));
     }
 
     @Override
     public Optional<BundleFiles> bundle(String runId, String level) {
-        return get(key(runId, level, MANIFEST)).flatMap(manifest ->
-                get(key(runId, level, "answer.json")).flatMap(answer ->
-                        get(key(runId, level, "scene.png")).map(scene -> new BundleFiles(manifest, answer, scene))));
+        return bundleIn(drafts, runId + "/" + level);
+    }
+
+    @Override
+    public Set<String> approved() {
+        return keys(bundles, "").stream()
+                .filter(key -> key.endsWith("/" + MANIFEST)) // written last: with one, the bundle is complete
+                .map(key -> key.substring(0, key.length() - MANIFEST.length() - 1))
+                .collect(Collectors.toSet());
+    }
+
+    @Override
+    public Optional<BundleFiles> approvedBundle(String level) {
+        return bundleIn(bundles, level);
+    }
+
+    private Optional<BundleFiles> bundleIn(String bucket, String folder) {
+        return get(bucket, folder + "/" + MANIFEST).flatMap(manifest ->
+                get(bucket, folder + "/answer.json").flatMap(answer ->
+                        get(bucket, folder + "/scene.png").map(scene -> new BundleFiles(manifest, answer, scene))));
     }
 
     @Override
@@ -94,15 +111,15 @@ class R2Drafts implements Drafts {
         }
     }
 
-    private Set<String> keys(String prefix) {
-        return r2.getObject().listObjectsV2Paginator(list -> list.bucket(drafts).prefix(prefix)).contents().stream()
+    private Set<String> keys(String bucket, String prefix) {
+        return r2.getObject().listObjectsV2Paginator(list -> list.bucket(bucket).prefix(prefix)).contents().stream()
                 .map(S3Object::key)
                 .collect(Collectors.toSet());
     }
 
-    private Optional<byte[]> get(String key) {
+    private Optional<byte[]> get(String bucket, String key) {
         try {
-            return Optional.of(r2.getObject().getObjectAsBytes(get -> get.bucket(drafts).key(key)).asByteArray());
+            return Optional.of(r2.getObject().getObjectAsBytes(get -> get.bucket(bucket).key(key)).asByteArray());
         } catch (NoSuchKeyException e) {
             return Optional.empty();
         }

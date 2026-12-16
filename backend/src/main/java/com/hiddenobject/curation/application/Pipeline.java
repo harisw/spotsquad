@@ -11,6 +11,7 @@ public interface Pipeline {
     /** @throws PipelineUnavailableException when it doesn't answer */
     List<String> styles();
 
+    /** Queues the run: the pipeline makes one at a time. The id of an unfinished run continues that one. */
     StartRunResult start(RunRequest request);
 
     /** Follows a run until it ends. Returns at once; the listener is called from another thread. */

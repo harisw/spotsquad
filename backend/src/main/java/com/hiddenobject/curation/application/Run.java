@@ -50,6 +50,12 @@ public record Run(String id, Status status, String theme, String style, int diff
         }
     }
 
+    /** Whether starting it again would make the levels that are missing. A rejected level isn't tried again. */
+    public boolean canContinue() {
+        return status == Status.FAILED && levels.stream()
+                .anyMatch(level -> level.status() == LevelStatus.PENDING || level.status() == LevelStatus.FAILED);
+    }
+
     /** Whether the pipeline is done with it. */
     public boolean isOver() {
         return status == Status.SUCCEEDED || status == Status.FAILED;

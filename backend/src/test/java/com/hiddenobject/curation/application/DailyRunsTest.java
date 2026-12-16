@@ -86,8 +86,8 @@ class DailyRunsTest {
     }
 
     @Test
-    void waitsForTheNextTickWhenThePipelineIsBusyOrDown() {
-        doReturn(new StartRunResult.Busy()).when(pipeline).start(any());
+    void waitsForTheNextTickWhenTheQueueIsFullOrThePipelineIsDown() {
+        doReturn(new StartRunResult.QueueFull("10 runs")).when(pipeline).start(any());
         tick();
         verify(pipeline, times(1)).start(any()); // the other days would be refused too
 
