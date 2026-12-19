@@ -37,6 +37,12 @@
   color: var(--cream);
 }
 
+.sound {
+  margin-left: auto; /* sits with the invite button, and stays beside the brand when that wraps */
+  min-width: 48px;
+  padding: 0 12px;
+  --btn-bg: var(--sand);
+}
 .invite {
   padding-left: 8px;
 }

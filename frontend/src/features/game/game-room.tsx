@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { useGameSocket } from "./connection/use-game-socket";
+import { useGameSounds } from "./audio/use-game-sounds";
 import { SceneView } from "./scene/scene-view";
 import type { Answer, ErrorCode } from "./model/messages";
 import { useDailies } from "@/shared/api/dailies";
@@ -78,6 +79,7 @@ function Room({ room, onStart, onGiveUp, onPick }: {
   onGiveUp: () => void;
   onPick: (x: number, y: number) => void;
 }) {
+  const { muted, toggleMuted } = useGameSounds(room);
   const coolingDown = useIsBefore(room.cooldownUntil);
   const isHost = room.hostId === room.youId;
   const nameOf = (id: string) => room.players.find((p) => p.id === id)?.nickname ?? "someone";
@@ -130,6 +132,9 @@ function Room({ room, onStart, onGiveUp, onPick }: {
         <Link href="/" className={styles.brand}>
           spot<span>squad</span>
         </Link>
+        <button className={`btn ${styles.sound}`} onClick={toggleMuted} aria-label="Sound" aria-pressed={!muted}>
+          <span aria-hidden="true">{muted ? "🔇" : "🔊"}</span>
+        </button>
         <InviteButton code={room.code} />
       </header>
 
