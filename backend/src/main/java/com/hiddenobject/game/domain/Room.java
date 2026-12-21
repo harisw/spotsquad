@@ -8,7 +8,8 @@ import java.util.*;
 public final class Room {
     public static final int MAX_PLAYERS = 4;
     static final Duration WRONG_CLICK_COOLDOWN = Duration.ofSeconds(2);
-    static final Duration EMPTY_ROOM_TTL = Duration.ofMinutes(2);
+    /** How long a room nobody is connected to lives on. The store enforces it, by expiring what it saved. */
+    public static final Duration EMPTY_ROOM_TTL = Duration.ofMinutes(2);
 
     private final String code;
     private final Clock clock;
@@ -28,13 +29,31 @@ public final class Room {
     private Instant startedAt;
     private Instant deadline; // null: this round has no time limit
     private RoundResult result; // null until the round is over
-    private Instant lastSeenOnline;
-    private boolean closed;
 
     public Room(String code, Clock clock) {
         this.code = code;
         this.clock = clock;
-        this.lastSeenOnline = clock.instant();
+    }
+
+    /** The room as a store saved it. Every rule works on it as if it had never left memory. */
+    public static Room restore(RoomSnapshot saved, Clock clock) {
+        Room room = new Room(saved.code(), clock);
+        saved.players().forEach(p -> room.players.put(p.id(), p));
+        room.connections.putAll(saved.connections());
+        room.foundBy.putAll(saved.foundBy());
+        room.cooldownUntil.putAll(saved.cooldownUntil());
+        room.state = saved.state();
+        room.level = saved.level();
+        room.mode = saved.mode();
+        room.startedAt = saved.startedAt();
+        room.deadline = saved.deadline();
+        room.result = saved.result();
+        return room;
+    }
+
+    public synchronized RoomSnapshot snapshot() {
+        return new RoomSnapshot(code, List.copyOf(players.values()), connections, foundBy, cooldownUntil,
+                state, level, mode, startedAt, deadline, result);
     }
 
     public String code() {
@@ -42,7 +61,6 @@ public final class Room {
     }
 
     public synchronized JoinResult join(Player player) {
-        if (closed) return new JoinResult.Closed();
         boolean known = players.containsKey(player.id());
         if (!known && players.size() >= MAX_PLAYERS) return new JoinResult.Full();
         players.putIfAbsent(player.id(), player);
@@ -58,7 +76,6 @@ public final class Room {
             return new DisconnectResult(false, hostId());
         }
         connections.remove(playerId);
-        if (connections.isEmpty()) lastSeenOnline = clock.instant();
         return new DisconnectResult(true, hostId());
     }
 
@@ -120,14 +137,6 @@ public final class Room {
         }
         return new RoomView(code, state, hostId(), List.copyOf(list), level, mode, timeLeft(),
                 Map.copyOf(foundBy), result);
-    }
-
-    public synchronized boolean closeIfAbandoned() {
-        if (closed) return true;
-        boolean abandoned = connections.isEmpty()
-                && Duration.between(lastSeenOnline, clock.instant()).compareTo(EMPTY_ROOM_TTL) >= 0;
-        if (abandoned) closed = true;
-        return closed;
     }
 
     private String hostId() {

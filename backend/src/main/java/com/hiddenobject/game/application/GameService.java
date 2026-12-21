@@ -29,13 +29,13 @@ import java.util.Optional;
  */
 @Service
 public class GameService {
-    private final RoomRegistry rooms;
+    private final RoomStore rooms;
     private final LevelCatalog levels;
     private final GameProperties properties;
     private final Clock clock;
     private final ObservationRegistry observations;
 
-    GameService(RoomRegistry rooms, LevelCatalog levels, GameProperties properties,
+    GameService(RoomStore rooms, LevelCatalog levels, GameProperties properties,
                 Clock clock, ObservationRegistry observations) {
         this.rooms = rooms;
         this.levels = levels;
@@ -44,34 +44,34 @@ public class GameService {
         this.observations = observations;
     }
 
-    public Optional<Room> findRoom(String code) {
-        return rooms.find(code);
-    }
-
-    public Room createRoom() {
+    /** Returns the new room's code. */
+    public String createRoom() {
         return rooms.create();
     }
 
-    public JoinResult join(Room room, Player player) {
-        return room.join(player);
+    /** Empty if there is no such room, or it expired. The same holds for every command below. */
+    public Optional<JoinResult> join(String code, Player player) {
+        return rooms.update(code, room -> room.join(player));
     }
 
-    public StartResult start(Room room, String playerId, LevelChoice choice, GameMode mode) {
-        if (!room.isHost(playerId)) return new StartResult.NotHost(); // cheap check first: non-hosts cause no database work
+    public Optional<StartResult> start(String code, String playerId, LevelChoice choice, GameMode mode) {
+        Optional<Boolean> host = rooms.read(code, room -> room.isHost(playerId));
+        if (host.isEmpty()) return Optional.empty();
+        if (!host.get()) return Optional.of(new StartResult.NotHost()); // cheap check first: non-hosts cause no database work
         String locale = properties.defaultLocale();
-        // I/O, outside the room's lock
+        // I/O, outside the room's update
         Optional<Level> level = switch (choice) {
             case LevelChoice.Random(var difficulty) -> levels.randomLevel(difficulty, today(), locale);
             case LevelChoice.Daily(var date) when new DailyWeek(today()).contains(date) -> levels.dailyLevel(date, locale);
             case LevelChoice.Daily _ -> Optional.empty();
         };
         if (level.isEmpty()) {
-            return switch (choice) {
+            return Optional.of(switch (choice) {
                 case LevelChoice.Random _ -> new StartResult.NoLevel();
                 case LevelChoice.Daily _ -> new StartResult.NoDaily();
-            };
+            });
         }
-        return room.start(playerId, level.get(), mode); // re-checked under the lock: the host may have left meanwhile
+        return rooms.update(code, room -> room.start(playerId, level.get(), mode)); // re-checked: the host may have left meanwhile
     }
 
     public WeekOfDailies dailiesOfThisWeek() {
@@ -79,29 +79,33 @@ public class GameService {
         return new WeekOfDailies(today, levels.dailiesOfWeek(today));
     }
 
-    public ClickOutcome click(Room room, String playerId, Point point) {
-        // Timed here, at the domain's boundary: the span includes waiting for the room's lock,
-        // so a queue of clicks shows up as a staircase of spans while Room stays plain Java.
+    public Optional<ClickOutcome> click(String code, String playerId, Point point) {
+        // Timed here, at the domain's boundary: the span includes loading and saving the room, and any retry
+        // after another replica saved it first, while Room stays plain Java.
         return Observation.createNotStarted("game.room.click", observations)
-                .contextualName("room click (includes lock wait)")
-                .observe(() -> room.click(playerId, point));
+                .contextualName("room click (includes load, save and retries)")
+                .observe(() -> rooms.update(code, room -> room.click(playerId, point)));
     }
 
-    public GiveUpResult giveUp(Room room, String playerId) {
-        return room.giveUp(playerId);
+    public Optional<GiveUpResult> giveUp(String code, String playerId) {
+        return rooms.update(code, room -> room.giveUp(playerId));
     }
 
-    /** Ends every round whose time has run out. Each one is returned once, for the caller to announce. */
+    /**
+     * Ends every round whose time has run out. Every replica calls this, and each round is returned once, by the
+     * replica whose save won: on the others the round is already over, and endIfTimeUp finds nothing to end.
+     */
     public List<EndedRound> endExpiredRounds() {
         List<EndedRound> ended = new ArrayList<>();
-        for (Room room : rooms.all()) {
-            room.endIfTimeUp().ifPresent(result -> ended.add(new EndedRound(room, result)));
+        for (String code : rooms.pastDeadline(clock.instant())) {
+            rooms.update(code, Room::endIfTimeUp).flatMap(result -> result)
+                    .ifPresent(result -> ended.add(new EndedRound(code, result)));
         }
         return ended;
     }
 
-    public DisconnectResult leave(Room room, String playerId) {
-        return room.disconnect(playerId);
+    public Optional<DisconnectResult> leave(String code, String playerId) {
+        return rooms.update(code, room -> room.disconnect(playerId));
     }
 
     private LocalDate today() {

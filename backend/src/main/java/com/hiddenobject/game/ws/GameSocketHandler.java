@@ -48,24 +48,23 @@ class GameSocketHandler extends TextWebSocketHandler {
         Map<String, Object> attrs = session.getAttributes();
         SessionPlayer me = SessionPlayer.from(attrs).orElseThrow(); // a bug if missing: the handshake checked it
         Player player = new Player(me.id(), me.nickname());
-        Optional<Room> maybeRoom = game.findRoom((String) attrs.get(GameHandshakeInterceptor.ROOM_CODE));
-        if (maybeRoom.isEmpty()) {
-            session.close(new CloseStatus(4404, "Room not found"));
+        String code = (String) attrs.get(GameHandshakeInterceptor.ROOM_CODE);
+        var connection = connections.register(session, code, player); // register before joining, so no event slips past us
+
+        Optional<JoinResult> joined = game.join(code, player);
+        if (joined.isEmpty()) { // never existed, or expired after everyone left
+            reject(session, new CloseStatus(4404, "Room not found"));
             return;
         }
-        Room room = maybeRoom.get();
-        var connection = connections.register(session, room, player); // register before joining, so no event slips past us
-
-        switch (game.join(room, player)) {
+        switch (joined.get()) {
             case JoinResult.Joined(boolean firstConnection, RoomView view) -> {
                 connections.send(connection, ProtocolMapper.snapshot(view, player.id()));
                 if (firstConnection) {
-                    connections.broadcast(room, new ServerMessage.PlayerJoined(
+                    connections.broadcast(code, new ServerMessage.PlayerJoined(
                             new ServerMessage.PlayerDto(player.id(), player.nickname(), true)));
                 }
             }
             case JoinResult.Full() -> reject(session, new CloseStatus(4409, "Room is full"));
-            case JoinResult.Closed() -> reject(session, new CloseStatus(4410, "Room is closed"));
         }
     }
 
@@ -93,7 +92,7 @@ class GameSocketHandler extends TextWebSocketHandler {
             Observation.createNotStarted("game.command", observations)
                     .contextualName("game " + name)                             // the span's name in the trace view
                     .lowCardinalityKeyValue("command", name)                    // metric tag: four possible values
-                    .highCardinalityKeyValue("room", connection.room().code()) // trace only: unbounded values
+                    .highCardinalityKeyValue("room", connection.roomCode()) // trace only: unbounded values
                     .observe(() -> {
                         switch (command) {
                             case ClientMessage.Start(int difficulty, GameMode mode) -> start(connection, difficulty, mode);
@@ -111,13 +110,16 @@ class GameSocketHandler extends TextWebSocketHandler {
 
     @Override
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
-        connections.unregister(session.getId()).ifPresent(connection -> { // empty if it was rejected before joining
-            Room room = connection.room();
-            DisconnectResult result = game.leave(room, connection.player().id());
-            if (result.wentOffline()) {
-                connections.broadcast(room, new ServerMessage.PlayerLeft(connection.player().id(), result.hostId()));
-            }
-        });
+        // Empty if it was rejected before joining, or this replica already left for it while shutting down.
+        connections.unregister(session.getId())
+                .ifPresent(connection -> leave(connection.roomCode(), connection.player().id()));
+    }
+
+    /** One of the player's sockets is gone. The others hear it if that was their last one. */
+    void leave(String roomCode, String playerId) {
+        game.leave(roomCode, playerId)
+                .filter(DisconnectResult::wentOffline)
+                .ifPresent(result -> connections.broadcast(roomCode, new ServerMessage.PlayerLeft(playerId, result.hostId())));
     }
 
     private void start(RoomConnections.Connection c, int difficultyNumber, GameMode chosenMode) {
@@ -133,8 +135,10 @@ class GameSocketHandler extends TextWebSocketHandler {
     }
 
     private void start(RoomConnections.Connection c, LevelChoice choice, GameMode chosenMode) {
-        switch (game.start(c.room(), c.player().id(), choice, chosenMode)) {
-            case StartResult.Started(Level level, GameMode mode) -> connections.broadcast(c.room(),
+        Optional<StartResult> started = game.start(c.roomCode(), c.player().id(), choice, chosenMode);
+        if (started.isEmpty()) return; // the room expired: nobody is left to tell
+        switch (started.get()) {
+            case StartResult.Started(Level level, GameMode mode) -> connections.broadcast(c.roomCode(),
                     new ServerMessage.RoundStarted(ProtocolMapper.round(level, mode, mode.timeLimit().orElse(null))));
             case StartResult.NotHost() -> sendError(c, ErrorCode.NOT_HOST);
             case StartResult.AlreadyPlaying() -> sendError(c, ErrorCode.ALREADY_PLAYING);
@@ -144,9 +148,11 @@ class GameSocketHandler extends TextWebSocketHandler {
     }
 
     private void giveUp(RoomConnections.Connection c) {
-        switch (game.giveUp(c.room(), c.player().id())) {
+        Optional<GiveUpResult> gaveUp = game.giveUp(c.roomCode(), c.player().id());
+        if (gaveUp.isEmpty()) return;
+        switch (gaveUp.get()) {
             case GiveUpResult.Ended(RoundResult result) ->
-                    connections.broadcast(c.room(), new ServerMessage.RoundOver(ProtocolMapper.result(result)));
+                    connections.broadcast(c.roomCode(), new ServerMessage.RoundOver(ProtocolMapper.result(result)));
             case GiveUpResult.NotHost() -> sendError(c, ErrorCode.NOT_HOST);
             case GiveUpResult.NotPlaying() -> { } // it ended a moment ago: that news is already on its way
         }
@@ -161,12 +167,14 @@ class GameSocketHandler extends TextWebSocketHandler {
             return;
         }
 
-        switch (game.click(c.room(), c.player().id(), point)) {
+        Optional<ClickOutcome> clicked = game.click(c.roomCode(), c.player().id(), point);
+        if (clicked.isEmpty()) return;
+        switch (clicked.get()) {
             case ClickOutcome.Found(HiddenObject object, String by) ->
-                    connections.broadcast(c.room(), new ServerMessage.Found(ProtocolMapper.found(object, by)));
+                    connections.broadcast(c.roomCode(), new ServerMessage.Found(ProtocolMapper.found(object, by)));
             case ClickOutcome.RoundOver(HiddenObject last, String by, RoundResult result) -> {
-                connections.broadcast(c.room(), new ServerMessage.Found(ProtocolMapper.found(last, by)));
-                connections.broadcast(c.room(), new ServerMessage.RoundOver(ProtocolMapper.result(result)));
+                connections.broadcast(c.roomCode(), new ServerMessage.Found(ProtocolMapper.found(last, by)));
+                connections.broadcast(c.roomCode(), new ServerMessage.RoundOver(ProtocolMapper.result(result)));
             }
             case ClickOutcome.Miss(Point p, Duration cooldown) ->
                     connections.send(c, new ServerMessage.Miss(p.x(), p.y(), cooldown.toMillis()));

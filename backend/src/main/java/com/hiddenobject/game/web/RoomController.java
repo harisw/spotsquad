@@ -26,6 +26,6 @@ class RoomController {
         if (playerId == null) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Choose a nickname first");
         }
-        return new RoomCreated(game.createRoom().code());
+        return new RoomCreated(game.createRoom());
     }
 }
