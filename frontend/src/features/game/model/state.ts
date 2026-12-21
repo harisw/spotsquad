@@ -79,6 +79,8 @@ function applyServerMessage(state: GameState, msg: ServerMessage, now: number): 
       return live({ ...room, phase: "FINISHED", endsAt: null, result: msg.result });
     case "error":
       return live({ ...room, notice: msg.code });
+    case "ping":
+      return state; // only says the server is alive; the connection keeps track of that
     default:
       return assertNever(msg); // a new message type is a compile error here until handled
   }
