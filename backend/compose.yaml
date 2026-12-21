@@ -7,6 +7,10 @@ services:
       - 'POSTGRES_USER=myuser'
     ports:
       - '5432'
+  redis:
+    image: 'redis:8-alpine'
+    ports:
+      - '6379'      # sessions and rooms: Spring Boot finds the mapped port itself
   lgtm:
     image: 'grafana/otel-lgtm:latest' # Grafana + Tempo (traces) + Prometheus + Loki in one dev image
     ports:

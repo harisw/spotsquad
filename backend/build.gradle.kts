@@ -72,6 +72,7 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-flyway")
     implementation("org.springframework.boot:spring-boot-starter-opentelemetry") // tracing, exported over OTLP
     implementation("org.springframework.boot:spring-boot-starter-security")      // the admin pages only
+    implementation("org.springframework.boot:spring-boot-starter-session-data-redis") // sessions and rooms in Redis (ADR-11)
     implementation("org.springframework.boot:spring-boot-starter-thymeleaf")
     implementation("org.springframework.boot:spring-boot-starter-validation")
     implementation("org.springframework.boot:spring-boot-starter-webmvc")

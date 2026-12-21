@@ -13,6 +13,10 @@ spring:
       channels:
         pipeline:
           address: static://localhost:9090
+  session:
+    data:
+      redis:
+        namespace: spotsquad:session # sessions live in Redis, so every replica knows every player (ADR-11)
   threads:
     virtual:
       enabled: true          # requests mostly wait on I/O, so give each one a cheap virtual thread (ADR-7)
@@ -21,6 +25,7 @@ server:
     session:
       timeout: 30m           # of doing nothing; also how long an admin stays logged in
       cookie:
+        name: JSESSIONID     # Spring Session's default is SESSION: keep the name browsers and the load test send
         http-only: true
         same-site: lax
 management:
