@@ -1,9 +1,12 @@
 name: CI
 
+# The load test runs by hand against a server, so a change to it builds and deploys nothing.
 on:
   push:
     branches: [main]
+    paths-ignore: [loadtest/**]
   pull_request:
+    paths-ignore: [loadtest/**]
 
 # Every action is pinned to a commit, GitHub's own too, because a tag can be moved to malicious code (GHSA-69fq-xp46-6x23).
 permissions:
