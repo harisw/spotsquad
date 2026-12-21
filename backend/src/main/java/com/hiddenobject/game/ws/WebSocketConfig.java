@@ -31,7 +31,7 @@ class WebSocketConfig implements WebSocketConfigurer {
                 .setAllowedOrigins(properties.allowedOrigins().toArray(String[]::new));     //Prevent cross-site websocket hijacking
     }
 
-    /** Every replica listens to the one channel that carries the rooms' broadcasts (ADR-11). */
+    /** Every replica listens to the one channel that carries the rooms' broadcasts (ADR-16). */
     @Bean
     @ConditionalOnWebApplication // the level import has no sockets, and needs no channel
     RedisMessageListenerContainer roomEvents(RedisConnectionFactory redis, RoomConnections connections) {

@@ -23,7 +23,7 @@ import java.util.Optional;
 import java.util.function.Function;
 
 /**
- * Rooms in Redis (ADR-11): one hash per room, {@code v} (its version) and {@code s} (its snapshot as JSON).
+ * Rooms in Redis (ADR-16): one hash per room, {@code v} (its version) and {@code s} (its snapshot as JSON).
  * A save goes through only if the version is still the one that was read, which makes {@link #update} the room's
  * consistency boundary across every replica, the way {@code synchronized} was inside one JVM.
  */

@@ -8,7 +8,7 @@ import java.util.Optional;
 import java.util.function.Function;
 
 /**
- * Where rooms live between commands (ADR-11). Every replica of the backend reads and writes the same rooms.
+ * Where rooms live between commands (ADR-16). Every replica of the backend reads and writes the same rooms.
  * A room nobody is connected to expires after {@link Room#EMPTY_ROOM_TTL}, so there is nothing to sweep.
  */
 public interface RoomStore {

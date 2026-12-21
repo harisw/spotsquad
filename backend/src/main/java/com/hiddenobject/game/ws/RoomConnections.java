@@ -22,7 +22,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * The sockets this replica holds, and the way a broadcast reaches every replica's sockets (ADR-11). A broadcast
+ * The sockets this replica holds, and the way a broadcast reaches every replica's sockets (ADR-16). A broadcast
  * is published on one Redis channel; every replica, this one included, receives it in {@link #deliver} and sends
  * it to its own sockets in that room. A message for one player goes straight to the socket instead.
  */

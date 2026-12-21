@@ -14,7 +14,7 @@ import java.time.Duration;
 import java.util.Set;
 
 /**
- * A room counts its players' sockets, on every replica (ADR-11). A replica that stops must give its sockets back,
+ * A room counts its players' sockets, on every replica (ADR-16). A replica that stops must give its sockets back,
  * or their players stay "online" forever: the room never expires and its host never changes.
  * <ul>
  *   <li>Stopping normally (a deploy), it leaves for each of its sockets itself, before Redis goes away.</li>

@@ -16,7 +16,7 @@ spring:
   session:
     data:
       redis:
-        namespace: spotsquad:session # sessions live in Redis, so every replica knows every player (ADR-11)
+        namespace: spotsquad:session # sessions live in Redis, so every replica knows every player (ADR-16)
   threads:
     virtual:
       enabled: true          # requests mostly wait on I/O, so give each one a cheap virtual thread (ADR-7)

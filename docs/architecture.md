@@ -28,8 +28,9 @@ A co-op hidden-object game for 1–4 players: a Spring Boot backend that owns ev
 
 ```
 game.domain        pure Java: Room, value objects, sealed results         depends on: JDK only
-game.application   GameService (use cases), RoomRegistry, LevelCatalog    depends on: domain
+game.application   GameService (use cases), ports RoomStore, LevelCatalog depends on: domain
 game.web, game.ws  REST and WebSocket adapters, the wire protocol         depend on: application, domain, session
+game.redis         RedisRoomStore                                         depends on: application, domain
 catalog.persistence  JPA entities, repositories, JpaLevelCatalog          depends on: the port + domain types
 curation.application  CurationService, DailyRuns, ports Pipeline, Drafts  depends on: Catalog's importer, Difficulty
 curation.web, .pipeline, .schedule  pages, gRPC and R2 adapters, the tick  depend on: curation.application
@@ -48,16 +49,18 @@ session            SessionController, SessionKeys, SessionPlayer (flat)   depend
 
 `ArchitectureTest` (ArchUnit) fails the build on any violation, one test per rule. The frontend mirrors this in `eslint.config.mjs`: `app/` → `features/` → `shared/`, features don't import each other, and `features/*/model/` is pure TypeScript with no React and no network.
 
-**Visibility is the module boundary.** A class is `public` only when another package needs it. `RoomRegistry` is package-private, so only `GameService` can reach the rooms.
+**Visibility is the module boundary.** A class is `public` only when another package needs it. `RedisRoomStore` is package-private: Spring wires it in, and everything else reaches the rooms through the `RoomStore` port.
 
 ## 3. The aggregate and its lock
 
-`Room` is the aggregate root, and its `synchronized` methods are the consistency boundary. Every state change (join, leave, start, click, give up, time up, close) is one method call holding the room's monitor. That is what guarantees:
+`Room` is the aggregate root, and its `synchronized` methods are the consistency boundary. Every state change (join, leave, start, click, give up, time up) is one method call holding the room's monitor. That is what guarantees:
 
 - **one credit per object**: when four players click the same object at the same instant, exactly one `Found` is returned (`RoomConcurrencyTest`, repeated 200 times),
 - the cooldown after a miss, the host being the earliest-joined player still online, and legal `LOBBY → PLAYING → FINISHED` transitions.
 
 **Decide under the lock, do I/O outside it.** `GameService.start` checks the host cheaply first, so non-hosts cause no database work. It then loads a level with **no lock held**, and `Room.start` re-checks the host under the lock, because the host may have left during the query. Broadcasting also happens after the method returns, so a slow socket never holds up a room. Because of that, two events decided in order A then B can be sent as B then A. That's acceptable for this game; per-room sequence numbers are the fix if it ever matters.
+
+**Across replicas, `RoomStore.update` is the boundary** ([ADR-16](#4-decisions)). It loads the room from Redis, runs the command on it, and saves it only if nobody saved a newer version in between; otherwise it runs the command again on the newer room. So the command must be a plain call on `Room`, with no I/O and no side effects outside it: every outcome above holds across replicas too, and `RedisRoomStoreTest` proves the one credit per object with two stores on one Redis.
 
 Each room has its own lock, so rooms never contend with each other. Locks are per room and are never nested, so the design can't deadlock.
 
@@ -65,7 +68,7 @@ Each room has its own lock, so rooms never contend with each other. Locks are pe
 
 ## 4. Decisions
 
-**ADR-1: Rooms live in memory.** *Context:* a room lasts minutes, and every click reads and writes it. *Decision:* a `ConcurrentHashMap` in `RoomRegistry`, swept every minute for abandoned rooms. *Trade-off:* one instance only, and a restart ends every game. To scale, route each room to one node (sticky routing by code) or move rooms to Redis with pub/sub. That second implementation is the day `RoomRegistry` gets an interface, and not before.
+**ADR-1: Rooms live in memory.** *Superseded by ADR-16.* *Context:* a room lasts minutes, and every click reads and writes it. *Decision:* a `ConcurrentHashMap` in `RoomRegistry`, swept every minute for abandoned rooms. *Trade-off:* one instance only, and a restart ends every game. To scale, route each room to one node (sticky routing by code) or move rooms to Redis with pub/sub. That second implementation is the day `RoomRegistry` gets an interface, and not before.
 
 **ADR-2: Levels come through a `LevelCatalog` port.** *Context:* the core needs levels; Postgres is a detail. *Decision:* the one interface in the core, implemented by `JpaLevelCatalog`. *Trade-off:* one extra type. In return, `GameServiceTest` runs with a fake in milliseconds, with no Spring and no Docker. `GameService` and `RoomRegistry` stay concrete because each has exactly one implementation.
 
@@ -83,7 +86,7 @@ Each room has its own lock, so rooms never contend with each other. Locks are pe
 
 **ADR-9: Answers leave the server only with a result.** *Context:* after giving up or running out of time, players want to see what was left. *Decision:* `RoundResult` holds the unfound objects and is created only when a round ends, and the snapshot carries it, so a reload still shows them. *Trade-off:* none during play: `LevelDto` still has no regions.
 
-**ADR-10: Deployment on single-node k3s, with plain manifests.** *Context:* the game needs a public home, and the project should show real container and Kubernetes work, cheaply. *Decision:* one server with k3s. Three Deployments with one container each (the backend, the frontend and, later, the pipeline), and Postgres as a StatefulSet. Kustomize, not Helm. CI scans every image with Trivy and fails on a fixable high or critical vulnerability, and third-party actions are pinned to a commit. CI tests and builds only the modules that changed, and `deploy/deploy.sh` restarts only those. *Trade-off:* one node is a single point of failure, which is accepted. The backend runs one replica with the `Recreate` strategy, so a deploy ends live games until rooms move to Redis, which will supersede ADR-1.
+**ADR-10: Deployment on single-node k3s, with plain manifests.** *Context:* the game needs a public home, and the project should show real container and Kubernetes work, cheaply. *Decision:* one server with k3s. Three Deployments with one container each (the backend, the frontend and, later, the pipeline), and Postgres as a StatefulSet. Kustomize, not Helm. CI scans every image with Trivy and fails on a fixable high or critical vulnerability, and third-party actions are pinned to a commit. CI tests and builds only the modules that changed, and its deploy job gives a new tag only to those. *Amended by ADR-16:* three nodes instead of one, joined over WireGuard on their public IPs because a private network costs extra; the backend runs three replicas with rolling updates; and Flux applies `deploy/k8s` from `main`, so a deploy is a commit and nobody runs `kubectl apply`. Every action, GitHub's own too, is pinned to a commit, and Semgrep's OWASP Top 10 rules run on every push. *Trade-off:* the k3s server, Postgres and Redis each still run on one node, so losing that node stops the game until it returns; losing an agent doesn't.
 
 **ADR-11: Curation in Spring, generation in a Python service.** *Context:* publishing a level took a laptop, two command lines and an import job. *Decision:* the pipeline runs as a gRPC service. A run takes minutes, so `StartRun` returns at once and `WatchRun` streams its progress. The caller chooses the run's id, so a repeated start returns the same run. Drafts and `run.json` live in their own bucket, which makes the pipeline stateless apart from the run in progress; Spring approves by importing and deletes the draft last. *Trade-off:* one run at a time, because the models' quotas are the limit, not the CPU. Up to ten runs wait in a queue, which is nothing more than the runs in the bucket that say `QUEUED`: a restarted pipeline reads them back, so it needs no broker. A run cut off by a crash fails instead, and starting the same id continues it. What became of a draft is worked out from where its files are, so there's no status table to get out of step, but also no history of who rejected what.
 
@@ -119,3 +122,5 @@ Paths are relative to `backend/src/main/java/com/hiddenobject/` and `frontend/sr
 | Snapshot + events | `ServerMessage.Snapshot` + deltas; `features/game/model/state.ts` reducer | Reconnecting is just "apply the snapshot" |
 
 Not used on purpose: Strategy, Builder, abstract factories, CQRS, an event bus, mappers for their own sake. Nothing needed them.
+
+**ADR-16: Rooms and sessions live in Redis.** *Context:* with rooms in one JVM (ADR-1) there was one backend, and every deploy or crash ended every game. *Decision:* one Redis, which three backend replicas share. A room is a hash: its version and a JSON snapshot of the aggregate. `RoomStore.update` loads it, runs one `Room` method, and saves with a compare-and-set in a Lua script, retrying on a conflict; the `synchronized` methods still guard each copy. A room expires two minutes after its last player disconnects, so there is no sweep, and a socket for an expired room gets 4404. Timed rounds sit in a sorted set by deadline. Broadcasts go to one pub/sub channel, and each replica sends them on to its own sockets. Each replica records its sockets and keeps a heartbeat; when one dies without leaving, another leaves for its players. HTTP sessions move to Spring Session on the same Redis, under the same `JSESSIONID` cookie. The browser reconnects after a drop that isn't one of the room's 44xx codes. *Trade-off:* every command is now a round trip to Redis inside the cluster (not yet measured under load). Pub/sub is fire-and-forget: an event published while a replica is reconnecting to Redis never reaches that replica's players, and their screen stays behind until the next snapshot (a reload or a reconnect). Per-room sequence numbers are the fix if that ever shows up. Events from two replicas can arrive out of order, so the browser ignores a find after the round is over. The level pipeline needs none of this: its runs are already idempotent and its progress is a stream per request.
