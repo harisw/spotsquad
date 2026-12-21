@@ -7,6 +7,7 @@ import io.micrometer.observation.ObservationRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
@@ -36,6 +37,8 @@ class RoomConnections {
     record Connection(String sessionId, WebSocketSession out, String roomCode, Player player) {}
 
     private final JsonMapper json;
+    private static final long PING_EVERY_MS = 5_000; // the browser gives up on a server that is silent for 15 s
+
     private final ObservationRegistry observations;
     private final StringRedisTemplate redis;
     private final String replicaId;
@@ -115,6 +118,13 @@ class RoomConnections {
         String payload = event.substring(newline + 1);
         byRoom.getOrDefault(event.substring(0, newline), Set.of())
                 .forEach(connection -> sendRaw(connection, payload));
+    }
+
+    /** Only to this replica's own sockets: a ping says that this server is alive, so it never crosses pub/sub. */
+    @Scheduled(initialDelay = PING_EVERY_MS, fixedDelay = PING_EVERY_MS)
+    void ping() {
+        String ping = serialize(new ServerMessage.Ping());
+        for (Connection connection : bySession.values()) sendRaw(connection, ping);
     }
 
     private String serialize(ServerMessage message) {
