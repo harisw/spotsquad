@@ -150,6 +150,22 @@
       },
       "required" : [ "name", "slug" ]
     },
+    "Ping-1" : {
+      "type" : "object"
+    },
+    "Ping-2" : {
+      "allOf" : [ {
+        "$ref" : "#/definitions/Ping-1"
+      }, {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "const" : "ping"
+          }
+        },
+        "required" : [ "type" ]
+      } ]
+    },
     "PlayerDto" : {
       "type" : "object",
       "properties" : {
@@ -407,6 +423,8 @@
     "$ref" : "#/definitions/RoundOver-2"
   }, {
     "$ref" : "#/definitions/ErrorMessage-2"
+  }, {
+    "$ref" : "#/definitions/Ping-2"
   } ],
   "title" : "ServerMessage"
 }

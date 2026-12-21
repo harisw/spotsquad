@@ -20,7 +20,8 @@ import java.util.Map;
         @JsonSubTypes.Type(value = ServerMessage.Found.class, name = "found"),
         @JsonSubTypes.Type(value = ServerMessage.Miss.class, name = "miss"),
         @JsonSubTypes.Type(value = ServerMessage.RoundOver.class, name = "round_over"),
-        @JsonSubTypes.Type(value = ServerMessage.ErrorMessage.class, name = "error")
+        @JsonSubTypes.Type(value = ServerMessage.ErrorMessage.class, name = "error"),
+        @JsonSubTypes.Type(value = ServerMessage.Ping.class, name = "ping")
 })
 public interface ServerMessage {
     record Snapshot(String code, String youId, RoomState state, @Nullable String hostId,
@@ -33,6 +34,11 @@ public interface ServerMessage {
     record Miss(double x, double y, long cooldownMs) implements ServerMessage {}
     record RoundOver(ResultDto result) implements ServerMessage {}
     record ErrorMessage(ErrorCode code) implements ServerMessage {}
+    /**
+     * Every few seconds, so a browser can tell a quiet room from a server that vanished. A socket to a machine that
+     * died never closes by itself, and without this the player would sit in front of a frozen room.
+     */
+    record Ping() implements ServerMessage {}
 
     record PlayerDto(String id, String nickname, boolean online) {}
     /** Time left, not a deadline: the browser's clock may disagree with ours. Null when no clock is running. */

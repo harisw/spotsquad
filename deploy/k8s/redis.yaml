@@ -1,0 +1,93 @@
+# Rooms, HTTP sessions and the rooms' broadcast channel (ADR-16). Every backend replica reads and writes the
+# same rooms here. The append-only file on a volume means a Redis restart doesn't end every game.
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+spec:
+  selector:
+    app: redis
+  ports:
+    - port: 6379
+---
+# Redis has no password here, so only the backend may reach it, the same way as the pipeline.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: redis
+spec:
+  podSelector:
+    matchLabels:
+      app: redis
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: backend
+      ports:
+        - port: 6379
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: redis
+spec:
+  serviceName: redis
+  replicas: 1
+  selector:
+    matchLabels:
+      app: redis
+  template:
+    metadata:
+      labels:
+        app: redis
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999 # the image's redis user
+        runAsGroup: 999
+        fsGroup: 999
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: redis
+          image: redis:8-alpine
+          args:
+            - --appendonly
+            - "yes"
+            - --appendfsync
+            - everysec       # at most a second of moves lost if the server dies
+            - --maxmemory
+            - 200mb
+            - --maxmemory-policy
+            - noeviction     # full: refuse writes loudly, never drop a live room silently
+          ports:
+            - containerPort: 6379
+          readinessProbe:
+            exec:
+              command: ["redis-cli", "ping"]
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: data
+              mountPath: /data
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec: # k3s's local-path: Redis stays on the server that holds its disk, like Postgres
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 1Gi

@@ -34,14 +34,16 @@ const NOTICE_TEXT: Record<ErrorCode, string> = {
 export function GameRoom({ code }: { code: string }) {
   const { state, send } = useGameSocket(code);
 
-  if (state.status === "connecting") {
+  if (state.status === "connecting" || state.status === "reconnecting") {
     return (
       <main className={styles.centre}>
-        <div className={styles.message}>
+        <div className={styles.message} role="status">
           <span className={styles.searching} aria-hidden="true">
             🔍
           </span>
-          <h1 className={styles.messageTitle}>Opening room {code}…</h1>
+          <h1 className={styles.messageTitle}>
+            {state.status === "connecting" ? `Opening room ${code}…` : `Reconnecting to room ${code}…`}
+          </h1>
         </div>
       </main>
     );

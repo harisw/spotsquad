@@ -57,11 +57,13 @@ class ArchitectureTest {
                 .layer("Application").definedBy("..game.application..")
                 .layer("Web").definedBy("..game.web..")
                 .layer("WebSocket").definedBy("..game.ws..")
+                .layer("Redis").definedBy("..game.redis..")
                 .layer("Catalog").definedBy("..catalog..")
                 .layer("Session").definedBy("..session..")
                 .layer("Curation").definedBy("..curation..")
                 .whereLayer("Web").mayNotBeAccessedByAnyLayer()
                 .whereLayer("WebSocket").mayNotBeAccessedByAnyLayer()
+                .whereLayer("Redis").mayNotBeAccessedByAnyLayer()
                 .whereLayer("Catalog").mayOnlyBeAccessedByLayers("Curation") // approving is importing
                 .whereLayer("Curation").mayNotBeAccessedByAnyLayer()
                 .whereLayer("Session").mayOnlyBeAccessedByLayers("Web", "WebSocket") // they read who the player is

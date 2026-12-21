@@ -19,6 +19,13 @@ class ServerMessageWireTest {
     }
 
     @Test
+    void aPingIsOnlyItsType() {
+        String wire = json.writerFor(ServerMessage.class).writeValueAsString(new ServerMessage.Ping());
+
+        assertThat(wire).isEqualTo("{\"type\":\"ping\"}");
+    }
+
+    @Test
     void aStartWithoutAModeIsRefused() {
         assertThatThrownBy(() -> json.readValue("{\"type\":\"start\",\"difficulty\":2}", ClientMessage.class))
                 .isInstanceOf(JacksonException.class); // the handler answers it with bad_message

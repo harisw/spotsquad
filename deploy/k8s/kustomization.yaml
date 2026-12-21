@@ -5,6 +5,7 @@ namespace: spotsquad
 resources:
   - namespace.yaml
   - postgres.yaml
+  - redis.yaml
   - backend.yaml
   - frontend.yaml
   - pipeline.yaml

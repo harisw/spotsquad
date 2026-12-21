@@ -1,0 +1,31 @@
+name: OWASP
+
+# Semgrep's OWASP Top 10 rules over the whole repository: injection, broken access control, weak crypto,
+# unsafe deserialization, SSRF and the rest, in Java, TypeScript, Python, YAML and Dockerfiles.
+# Its own workflow, so every push to every branch gets it, not only pull requests and main.
+#
+# Locally, on Windows, scan a copy of the files Git would commit. Through a bind mount of the repo itself Semgrep
+# crawls node_modules and .next before it scans anything, and that takes many minutes:
+#   T="$(mktemp -d)"; git ls-files -z -co --exclude-standard | tar --null -T - -cf - | tar -xf - -C "$T"
+#   MSYS_NO_PATHCONV=1 docker run --rm -v "$(cd "$T" && pwd -W):/src" -w /src semgrep/semgrep semgrep scan --config p/owasp-top-ten --error
+on:
+  push:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  semgrep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    container:
+      image: semgrep/semgrep@sha256:2408c330d17e5454690bb878ecbe48161ca20dca131c763128f0dc4b01e27d40 # latest on 2026-12-21
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # For a false positive, add `// nosemgrep: <rule-id>` on the line, with the reason. Don't turn the gate off.
+      - name: Fail on a finding
+        run: semgrep scan --config p/owasp-top-ten --error --metrics=off

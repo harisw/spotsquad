@@ -24,7 +24,7 @@ class RoundTimer {
     @Scheduled(fixedDelay = 500)
     void endExpiredRounds() {
         for (EndedRound ended : game.endExpiredRounds()) {
-            connections.broadcast(ended.room(), new ServerMessage.RoundOver(ProtocolMapper.result(ended.result())));
+            connections.broadcast(ended.roomCode(), new ServerMessage.RoundOver(ProtocolMapper.result(ended.result())));
         }
     }
 }

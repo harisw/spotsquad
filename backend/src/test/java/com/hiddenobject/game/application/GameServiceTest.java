@@ -26,13 +26,14 @@ class GameServiceTest {
 
     private final MutableClock clock = new MutableClock();
     private final FakeLevelCatalog catalog = new FakeLevelCatalog();
+    private final InMemoryRoomStore store = new InMemoryRoomStore(clock);
     private final GameService game = gameIn("UTC");
 
-    private Room room;
+    private String room;
 
     private GameService gameIn(String zone) {
         var properties = new GameProperties(List.of(), "en", new GameProperties.Daily(ZoneId.of(zone)));
-        return new GameService(new RoomRegistry(clock), catalog, properties, clock, ObservationRegistry.NOOP);
+        return new GameService(store, catalog, properties, clock, ObservationRegistry.NOOP);
     }
 
     @BeforeEach
@@ -44,25 +45,25 @@ class GameServiceTest {
 
     @Test
     void hostStartsARoundWithALevelFromTheCatalog() {
-        StartResult result = game.start(room, "ann", NORMAL, GameMode.COZY);
+        Optional<StartResult> result = game.start(room, "ann", NORMAL, GameMode.COZY);
 
-        assertThat(result).isEqualTo(new StartResult.Started(LEVEL, GameMode.COZY));
+        assertThat(result).contains(new StartResult.Started(LEVEL, GameMode.COZY));
         assertThat(catalog.calls).isEqualTo(1);
         assertThat(catalog.lastLocale).isEqualTo("en");
     }
 
     @Test
     void nonHostCannotStartAndCausesNoCatalogWork() {
-        StartResult result = game.start(room, "bob", NORMAL, GameMode.COZY);
+        Optional<StartResult> result = game.start(room, "bob", NORMAL, GameMode.COZY);
 
-        assertThat(result).isInstanceOf(StartResult.NotHost.class);
+        assertThat(result).containsInstanceOf(StartResult.NotHost.class);
         assertThat(catalog.calls).isZero();
     }
 
     @Test
     void aDifficultyWithoutLevelsStartsNothing() {
-        assertThat(game.start(room, "ann", new LevelChoice.Random(new Difficulty(3)), GameMode.COZY)).isInstanceOf(StartResult.NoLevel.class);
-        assertThat(room.view().state()).isEqualTo(RoomState.LOBBY);
+        assertThat(game.start(room, "ann", new LevelChoice.Random(new Difficulty(3)), GameMode.COZY)).containsInstanceOf(StartResult.NoLevel.class);
+        assertThat(stateOfTheRoom()).isEqualTo(RoomState.LOBBY);
     }
 
     @Test
@@ -73,7 +74,7 @@ class GameServiceTest {
         clock.advance(Duration.ofMinutes(2));
 
         assertThat(game.endExpiredRounds()).singleElement()
-                .satisfies(ended -> assertThat(ended.room()).isSameAs(room));
+                .satisfies(ended -> assertThat(ended.roomCode()).isEqualTo(room));
         assertThat(game.endExpiredRounds()).isEmpty();
     }
 
@@ -81,7 +82,7 @@ class GameServiceTest {
     void clickOnAnObjectFindsIt() {
         game.start(room, "ann", NORMAL, GameMode.COZY);
 
-        ClickOutcome outcome = game.click(room, "bob", new Point(0.5, 0.5));
+        ClickOutcome outcome = game.click(room, "bob", new Point(0.5, 0.5)).orElseThrow();
 
         assertThat(outcome).isInstanceOf(ClickOutcome.Found.class);
         assertThat(((ClickOutcome.Found) outcome).object().slug()).isEqualTo("car");
@@ -91,7 +92,7 @@ class GameServiceTest {
     void clickOnNothingIsAMiss() {
         game.start(room, "ann", NORMAL, GameMode.COZY);
 
-        assertThat(game.click(room, "bob", new Point(0.9, 0.9))).isInstanceOf(ClickOutcome.Miss.class);
+        assertThat(game.click(room, "bob", new Point(0.9, 0.9))).containsInstanceOf(ClickOutcome.Miss.class);
     }
 
     @Test
@@ -99,7 +100,7 @@ class GameServiceTest {
         game.start(room, "ann", NORMAL, GameMode.COZY);
         game.click(room, "ann", new Point(0.5, 0.5));
 
-        ClickOutcome outcome = game.click(room, "bob", new Point(0.05, 0.05));
+        ClickOutcome outcome = game.click(room, "bob", new Point(0.05, 0.05)).orElseThrow();
 
         assertThat(outcome).isInstanceOf(ClickOutcome.RoundOver.class);
         assertThat(((ClickOutcome.RoundOver) outcome).result().foundCountByPlayer()).isEqualTo(Map.of("ann", 1, "bob", 1));
@@ -107,19 +108,19 @@ class GameServiceTest {
 
     @Test
     void whenTheHostLeavesTheNextPlayerBecomesHost() {
-        DisconnectResult result = game.leave(room, "ann");
+        Optional<DisconnectResult> result = game.leave(room, "ann");
 
-        assertThat(result).isEqualTo(new DisconnectResult(true, "bob"));
-        assertThat(game.start(room, "bob", NORMAL, GameMode.COZY)).isInstanceOf(StartResult.Started.class);
+        assertThat(result).contains(new DisconnectResult(true, "bob"));
+        assertThat(game.start(room, "bob", NORMAL, GameMode.COZY)).containsInstanceOf(StartResult.Started.class);
     }
 
     @Test
     void hostStartsTheDailyOfAnyDayOfTheWeek() {
         catalog.dailies.add(TODAY.minusDays(6));
 
-        StartResult result = game.start(room, "ann", new LevelChoice.Daily(TODAY.minusDays(6)), GameMode.COZY);
+        Optional<StartResult> result = game.start(room, "ann", new LevelChoice.Daily(TODAY.minusDays(6)), GameMode.COZY);
 
-        assertThat(result).isEqualTo(new StartResult.Started(LEVEL, GameMode.COZY));
+        assertThat(result).contains(new StartResult.Started(LEVEL, GameMode.COZY));
     }
 
     @Test
@@ -128,15 +129,27 @@ class GameServiceTest {
 
         for (LocalDate date : catalog.dailies) {
             assertThat(game.start(room, "ann", new LevelChoice.Daily(date), GameMode.COZY))
-                    .isEqualTo(new StartResult.NoDaily());
+                    .contains(new StartResult.NoDaily());
         }
-        assertThat(room.view().state()).isEqualTo(RoomState.LOBBY);
+        assertThat(stateOfTheRoom()).isEqualTo(RoomState.LOBBY);
     }
 
     @Test
     void aDayWithoutADailyStartsNothing() {
         assertThat(game.start(room, "ann", new LevelChoice.Daily(TODAY), GameMode.COZY))
-                .isEqualTo(new StartResult.NoDaily());
+                .contains(new StartResult.NoDaily());
+    }
+
+    @Test
+    void aRoomThatExpiredAnswersNothing() {
+        store.rooms.clear(); // what Redis does to a room nobody is connected to
+
+        assertThat(game.join(room, new Player("cat", "Cat"))).isEmpty();
+        assertThat(game.click(room, "ann", new Point(0.5, 0.5))).isEmpty();
+    }
+
+    private RoomState stateOfTheRoom() {
+        return store.rooms.get(room).view().state();
     }
 
     @Test

@@ -1,0 +1,17 @@
+# Flux applies deploy/k8s from main, about a minute after it changes. CI's deploy job is what changes it:
+# it commits the new image tags. `flux bootstrap` (deploy/README.md) adds flux-system/ next to this file.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: spotsquad
+  namespace: flux-system
+spec:
+  interval: 10m          # also undoes a hand-made change to the cluster within ten minutes
+  retryInterval: 1m
+  timeout: 5m
+  sourceRef:
+    kind: GitRepository
+    name: flux-system    # the repository bootstrap set up
+  path: ./deploy/k8s
+  prune: true            # a resource taken out of deploy/k8s is taken out of the cluster. Secrets made by hand stay.
+  wait: true             # healthy only once every rollout has finished
