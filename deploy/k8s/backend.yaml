@@ -17,7 +17,9 @@ data:
   CURATION_DAILY_ENABLED: "true" # starts a run for each of the next three days that has no puzzle yet
   # The "Open trace" link of a run, with {traceId} in it: see "Traces in Grafana Cloud" in ../README.md.
   CURATION_TRACE_URL: ""
-  JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75
+  SPRING_DATA_REDIS_HOST: redis
+  # 60 %, not 75: heap plus metaspace, code cache and threads must stay under the 768 Mi limit.
+  JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=60
 ---
 apiVersion: v1
 kind: Service
@@ -34,11 +36,14 @@ kind: Deployment
 metadata:
   name: backend
 spec:
-  # Exactly one, and never two during a deploy: rooms live in memory (ADR-1), so a second backend would
-  # split players across rooms that don't know about each other. Phase 2 moves rooms to Redis and lifts this.
-  replicas: 1
+  # Rooms and sessions live in Redis (ADR-16), so any replica serves any room, and a rollout replaces them
+  # one at a time: a stopping replica leaves for its sockets, and their browsers reconnect to the others.
+  replicas: 3
   strategy:
-    type: Recreate
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
   selector:
     matchLabels:
       app: backend
@@ -48,6 +53,15 @@ spec:
         app: backend
     spec:
       automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      # One replica per server where possible, so losing a server loses one replica.
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: backend
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
@@ -64,6 +78,10 @@ spec:
                 name: backend
           ports:
             - containerPort: 8080
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5 # Traefik stops sending new requests here before the server starts to stop
           startupProbe: # up to 5 minutes for the JVM and Flyway; the other probes wait for it
             httpGet:
               path: /actuator/health/liveness
@@ -96,3 +114,14 @@ spec:
       volumes:
         - name: tmp
           emptyDir: {}
+---
+# A server drained for maintenance never takes more than one replica at a time.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: backend
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app: backend

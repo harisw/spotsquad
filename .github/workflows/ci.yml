@@ -243,3 +243,52 @@ jobs:
             image="ghcr.io/harisw/spotsquad-$module"
             docker buildx imagetools create --prefer-index=false --tag "$image:$GITHUB_SHA" "$image:$BASE"
           done
+
+  # Points deploy/k8s at the new images and commits that to main. Flux, in the cluster, applies it from there.
+  # Only a module whose code changed gets the new tag, so a frontend release doesn't restart the backend.
+  deploy:
+    needs: [changes, images, tag-unchanged-images]
+    if: >-
+      github.ref == 'refs/heads/main'
+      && !cancelled()
+      && !contains(needs.*.result, 'failure')
+      && !contains(needs.*.result, 'cancelled')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # to compare each module with the commit that is running now
+      - name: Give each changed module this commit's image
+        run: |
+          kustomization=deploy/k8s/kustomization.yaml
+          for module in backend frontend pipeline; do
+            running="$(sed -n "/spotsquad-$module/{n;s/.*newTag: *//p}" "$kustomization")"
+            paths=("$module")
+            if [ "$module" != frontend ]; then paths+=(contracts/pipeline); fi # their images contain generated gRPC code
+            if git diff --quiet "$running" "$GITHUB_SHA" -- "${paths[@]}"; then
+              echo "$module: unchanged"
+              continue
+            fi
+            echo "$module: ${running:0:7} -> ${GITHUB_SHA:0:7}"
+            sed -i "/spotsquad-$module/{n;s/newTag: .*/newTag: $GITHUB_SHA/}" "$kustomization"
+            if [ "$module" = backend ]; then
+              sed -i "s#spotsquad-backend:.*#spotsquad-backend:$GITHUB_SHA#" deploy/k8s/jobs/import-levels.yaml
+            fi
+          done
+      # A push with this token starts no workflow, so this commit doesn't run CI again.
+      - name: Commit the new tags
+        run: |
+          if git diff --quiet -- deploy/k8s; then
+            echo "No module changed: nothing to deploy."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore(infra): deploy ${GITHUB_SHA:0:7}" -- deploy/k8s
+          git push origin HEAD:main

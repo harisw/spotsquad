@@ -1,22 +1,30 @@
-# deploy: the game on one small Kubernetes server
+# deploy: the game on three small Kubernetes servers
 
 | What runs | How |
 | --- | --- |
-| `frontend`, `backend` | One Deployment each, from the images CI pushes to GHCR. |
+| `frontend`, `backend` | One Deployment each, from the images CI pushes to GHCR. Three backend replicas, one per server where possible. |
+| `redis` | A StatefulSet with a 1 GB volume: the rooms, the players' sessions and the rooms' broadcasts ([ADR-16](../docs/architecture.md#4-decisions)). |
 | `pipeline` | The level generator as a gRPC service, for the backend only (a NetworkPolicy sees to it). |
 | `postgres` | A StatefulSet with a 5 GB volume on the server's disk. |
 | Ingress | k3s's Traefik. `/api`, `/ws` and the admin pages go to the backend, everything else to the frontend. |
 | `import-levels` | A Job started by hand: copies every approved level from R2 into a new Postgres. |
+| Flux | Applies `deploy/k8s` from `main`. CI commits the new image tags there; nobody runs `kubectl apply`. |
 
 **There are no Postgres backups, on purpose.** Every level can be rebuilt by running the importer again, and rooms
 aren't stored there at all. Only two things would be lost: which day each level was the puzzle of, and the admin's
 passkeys, which are quick to enrol again.
 
-**A backend deploy ends every live game.** Rooms are in memory ([ADR-1](../docs/architecture.md#4-decisions)), so
-there is exactly one backend, and it stops before the new one starts.
+**Redis has no backups either.** It keeps an append-only file on its volume, so a restart loses at most a second of
+moves. Losing the volume ends the live games and logs everyone out, and nothing else.
 
-You need a domain, a server with at least 4 GB of RAM, `kubectl` (1.27 or newer), and the R2 buckets from
-[`infra/`](../infra/README.md). Run the commands in Git Bash from the repo root, unless a step says otherwise.
+**A deploy doesn't end live games.** The backend replicas are replaced one at a time. A stopping one closes its
+sockets with code 1012, and those browsers reconnect to the others within a second or two.
+
+You need a domain, three servers with at least 2 GB of RAM each and a public IP (no private network: the nodes
+talk over WireGuard, encrypted, on their public IPs), `kubectl` (1.27 or newer), the
+[`flux` CLI](https://fluxcd.io/flux/installation/#install-the-flux-cli), a GitHub token that can write to this
+repository, and the R2 buckets from [`infra/`](../infra/README.md). Run the commands in Git Bash from the repo root,
+unless a step says otherwise.
 
 ## First deploy
 
@@ -36,11 +44,29 @@ You need a domain, a server with at least 4 GB of RAM, `kubectl` (1.27 or newer)
    terraform apply
    cd ..
    ```
-3. **Create the server and install k3s.** In the provider's firewall, open only ports 22, 80 and 443.
+3. **Create the servers and install k3s.** One is the k3s server (`SERVER_IP`), the other two are agents. In the
+   provider's firewall:
+
+   | Port | From | Why |
+   | --- | --- | --- |
+   | 22, 80, 443 / tcp | anywhere | SSH and the game |
+   | 6443 / tcp, on the server | the two agents' IPs only | the agents join and talk to Kubernetes |
+   | 51820 / udp, on all three | the other two IPs only | WireGuard: the pods' traffic between servers, encrypted |
+   | 10250 / tcp, on all three | the other two IPs only | the kubelet: `kubectl logs` and `exec`, metrics |
+
+   Then install k3s, the server first. `--flannel-backend=wireguard-native` encrypts what pods send each other,
+   and the two external-IP flags make the servers use their public IPs for it.
    ```bash
-   ssh root@<server-ip> 'curl -sfL https://get.k3s.io | sh -'
-   mkdir -p ~/.kube && scp root@<server-ip>:/etc/rancher/k3s/k3s.yaml ~/.kube/spotsquad.yaml
+   SERVER_IP=<server-ip>; AGENT1_IP=<agent-1-ip>; AGENT2_IP=<agent-2-ip>
+   ssh root@$SERVER_IP "curl -sfL https://get.k3s.io | INSTALL_K3S_EXEC='server --node-external-ip=$SERVER_IP --flannel-backend=wireguard-native --flannel-external-ip' sh -"
+   TOKEN="$(ssh root@$SERVER_IP cat /var/lib/rancher/k3s/server/node-token)"
+   for ip in $AGENT1_IP $AGENT2_IP; do
+     ssh root@$ip "curl -sfL https://get.k3s.io | K3S_URL=https://$SERVER_IP:6443 K3S_TOKEN=$TOKEN INSTALL_K3S_EXEC='agent --node-external-ip=$ip' sh -"
+   done
+   mkdir -p ~/.kube && scp root@$SERVER_IP:/etc/rancher/k3s/k3s.yaml ~/.kube/spotsquad.yaml
    ```
+   **Already running one server?** It becomes the k3s server: run its line again with the new flags, which
+   rewrites the service and restarts k3s, so every pod restarts once. Do it when nobody plays, then join the agents.
    That file gives full control of the cluster: never commit it. The Kubernetes port (6443) stays closed, so
    reach it through SSH. Keep this running in a second terminal whenever you use `kubectl`:
    ```bash
@@ -49,9 +75,10 @@ You need a domain, a server with at least 4 GB of RAM, `kubectl` (1.27 or newer)
    Then, in the first one:
    ```bash
    export KUBECONFIG=~/.kube/spotsquad.yaml
-   kubectl get nodes    # one node, Ready
+   kubectl get nodes -o wide    # three nodes, Ready, each with its public IP as EXTERNAL-IP
    ```
-4. **Point the domain at the server**: an A record for `<domain>` with the server's IP. On Cloudflare, leave it
+4. **Point the domain at the servers**: an A record for `<domain>` with each server's IP. k3s's Traefik
+   answers on all three. On Cloudflare, leave it
    on "DNS only" until the certificate in step 8 is ready. If you turn the proxy on after that, use SSL mode
    "Full (strict)" and check that WebSockets are on.
 5. **Install cert-manager**, which gets the HTTPS certificate and renews it:
@@ -97,8 +124,14 @@ You need a domain, a server with at least 4 GB of RAM, `kubectl` (1.27 or newer)
 7. **Make the images public**, so the cluster can pull them. GHCR packages start out private. For
    `spotsquad-backend`, `spotsquad-frontend` and `spotsquad-pipeline`: GitHub > your profile > Packages > the package > Package
    settings > Change visibility.
-8. **Deploy**: follow [Deploy a version](#deploy-a-version). The first time, the backend restarts once or twice
-   until Postgres is up. Then wait for the certificate, which takes a minute or two:
+8. **Install Flux**, which deploys `deploy/k8s` and keeps it in step with `main`. Bootstrap commits its own
+   manifests to `deploy/flux/flux-system/`, next to [`spotsquad.yaml`](flux/spotsquad.yaml):
+   ```bash
+   read -rsp "GitHub token (repo scope): " GITHUB_TOKEN; echo; export GITHUB_TOKEN
+   flux bootstrap github --owner=harisw --repository=spotsquad --branch=main --path=deploy/flux --personal
+   flux get kustomizations --watch    # spotsquad turns Ready; the first time, the backend restarts until Postgres is up
+   ```
+   Then wait for the certificate, which takes a minute or two:
    ```bash
    kubectl -n spotsquad get certificate    # READY turns True
    ```
@@ -107,28 +140,33 @@ You need a domain, a server with at least 4 GB of RAM, `kubectl` (1.27 or newer)
 
 ## Deploy a version
 
-After a merge, once CI on `main` is green, from `main`:
+Merge to `main`. Once CI is green, its `deploy` job commits `chore(infra): deploy <sha>`, with the new image tags in
+[`kustomization.yaml`](k8s/kustomization.yaml), and Flux applies it within a minute. To watch it:
 
 ```bash
-export SPOTSQUAD_SERVER=root@<server-ip>    # put this line in ~/.bashrc and forget about it
-deploy/deploy.sh
+flux get kustomizations --watch
+kubectl -n spotsquad rollout status deployment/backend
 ```
 
-[`deploy.sh`](deploy.sh) checks CI, opens the SSH tunnel if it isn't open yet, and shows what would change. It
-deploys only after you answer `y`, then commits and pushes the new tags, so Git says what is running.
-
-A module whose code didn't change keeps its image and isn't restarted, so a frontend release doesn't end live
-games. The script warns you when the backend will restart.
+A module whose code didn't change keeps its image and isn't restarted. A change to the manifests themselves is
+applied as soon as it is on `main`, without waiting for CI.
 
 If only the ConfigMap changed, the backend doesn't notice: `kubectl -n spotsquad rollout restart deployment/backend`.
+That replaces the replicas one at a time too.
 
-**Roll back** with an older commit of `main`: `deploy/deploy.sh <commit>`. It changes the images, not the
-manifests. Flyway doesn't undo migrations, so first check that the old version can live with the schema of the new one.
+**Roll back** with `git revert <the deploy commit>` on `main`, pushed like any change. Flux applies the old tags.
+Flyway doesn't undo migrations, so first check that the old version can live with the schema of the new one.
+
+**Don't change the cluster by hand.** Flux puts back whatever differs from `main` within ten minutes. To stop it
+for a while, `flux suspend kustomization spotsquad`, and `flux resume kustomization spotsquad` after.
 
 **What CI builds:** only the modules that changed since the last green run on `main`
 ([`changed-modules.sh`](../.github/changed-modules.sh)). The other images get the new commit's tag without a
 rebuild, so every green commit has all of them. The price is that a module nobody touches doesn't pick up
-security fixes from its base image. A change under `.github/` rebuilds everything, but `deploy.sh` still skips a module whose own code is the same.
+security fixes from its base image. A change under `.github/` rebuilds everything, but the deploy job still skips a
+module whose own code is the same.
+
+If `main` is protected, let GitHub Actions push to it (a bypass for the `github-actions` app), or the deploy job fails.
 
 ## Import levels
 
@@ -147,8 +185,8 @@ If `logs` says the container is still being created, run it again.
 
 `https://<domain>/admin` asks for a password and a passkey. There is one admin.
 
-1. Choose a long password and put its bcrypt hash in the `backend` Secret. Restarting the backend ends live
-   games.
+1. Choose a long password and put its bcrypt hash in the `backend` Secret. The restart replaces the replicas one
+   at a time.
    ```bash
    read -rp "Admin username: " ADMIN_USERNAME
    read -rsp "Password: " ADMIN_PASSWORD; echo
@@ -179,7 +217,7 @@ what players do, and every curation run. Without these values it sends nothing.
 
 1. Create a free stack. On its page in the Grafana Cloud portal, open **OpenTelemetry > Configure** and generate a
    token. Note the **endpoint** (`https://otlp-gateway-<zone>.grafana.net/otlp`), the **instance ID** and the **token**.
-2. Add them to both Secrets and restart both (this ends live games):
+2. Add them to both Secrets and restart both:
    ```bash
    read -rp  "OTLP endpoint (ends in /otlp): " OTLP_ENDPOINT
    read -rp  "Instance ID: " OTLP_INSTANCE
@@ -229,8 +267,8 @@ nobody plays. Without the label, the same call has to time out. If it doesn't, t
 - [ ] A find shows on both screens.
 - [ ] A miss starts the cooldown.
 - [ ] `curl -i https://<domain>/actuator/health` gets the frontend's 404, not Spring's answer.
-- [ ] `kubectl -n spotsquad delete pod -l app=backend` brings back a healthy pod. The game in progress ends: that's
-      the known limit from ADR-1.
+- [ ] During a round, `kubectl -n spotsquad delete pod <one backend pod>`: the round goes on, and any browser on
+      that pod shows "Reconnecting" for a moment.
 
 - [ ] `https://<domain>/admin` redirects to the login, and asks for the passkey after the password.
 
