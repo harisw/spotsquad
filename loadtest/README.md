@@ -63,3 +63,30 @@ A real browser never sees it: the frontend starts its own cooldown timer when th
 
 Not measured: browser rendering, real network latency, and Postgres contention beyond
 the one query per round start.
+
+## Two replicas on Redis (ADR-16)
+
+Same laptop, commit after `feat(game): move rooms to Redis`, run 2026-12-21. Two backend JVMs (8080, 8081) on one
+Redis 8 in Docker Desktop. `WS_BASES` sends each room's four sockets to both replicas, so every find crosses
+pub/sub.
+
+```bash
+k6 run -e ROOMS=40 -e WS_BASES=http://localhost:8080,http://localhost:8081 loadtest/room.js
+```
+
+| Run | Rooms | click p50 / p90 / p99 / max | connect p99 | ws errors | reconnects | dup finds |
+|---|---|---|---|---|---|---|
+| in memory, one JVM (above) | 40 | 1 / 1 / 38 / 115 ms | 236 ms | 0 | – | 0 |
+| Redis, two replicas | 40 | 5 / 15 / 156 / 361 ms | 670 ms | 0 | 0 | 0 |
+| Redis, one replica killed at 30 s | 10 | 5 / 13 / 24 / 32 ms | – | 20 | 20 | 0 |
+
+- **Every click now costs a few Redis round trips** (load, compare-and-set, publish), so the median went from 1 to
+  5 ms. Part of that is Docker Desktop's port forwarding on Windows; in the cluster it is one hop to the Redis pod.
+  Still far below the 1 s threshold.
+- **A crash loses no game.** The killed replica's 20 sockets errored (the 20 `ws_errors`, which fail the
+  threshold on purpose) and reconnected to the other replica, which sent a snapshot and play went on. 25 s after
+  the kill, the survivor logged `Replica replica-a stopped without leaving` and left for its players.
+- **Still exactly one credit per object** across replicas: `duplicate_finds` stayed at zero (absent from the
+  summary).
+- `round_over` stayed at zero too: random clicks rarely find all 8 objects in 105 s.
+

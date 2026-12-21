@@ -1,19 +1,26 @@
 import http from 'k6/http';
 import ws from 'k6/ws';
-import { check, fail } from 'k6';
+import { check, fail, sleep } from 'k6';
 import { Counter, Trend } from 'k6/metrics';
 
 const BASE = __ENV.BASE_URL || 'http://localhost:8080';
 const ORIGIN = __ENV.ORIGIN || 'http://localhost:3000';
+// Locally, the sockets of one room can be spread over several backend replicas, e.g.
+// WS_BASES=http://localhost:8080,http://localhost:8081. In production the Ingress does that.
+const WS_BASES = (__ENV.WS_BASES || BASE).split(',');
 const ROOMS = Number(__ENV.ROOMS || 10);
 const PLAYERS = 4;
 const HOLD_MS = Number(__ENV.HOLD_MS || 105000);
 const CLICK_EVERY_MS = Number(__ENV.CLICK_EVERY_MS || 2100);
+// A socket the server closes before HOLD_MS is opened again, as the browser does during a rolling deploy.
+const MAX_RECONNECTS = Number(__ENV.MAX_RECONNECTS || 3);
 
 const clickRtt = new Trend('click_rtt', true);
 const wsErrors = new Counter('ws_errors');
 const coolingDown = new Counter('cooling_down');
 const duplicateFinds = new Counter('duplicate_finds');
+const reconnects = new Counter('reconnects');
+const roundsOver = new Counter('round_over');   // counted by the host only: one per room that found all 8
 
 export const options = {
   scenarios: {
@@ -66,14 +73,30 @@ export default function (data) {
   const room = data.rooms[index % data.rooms.length];
   const me = room.players[(__VU - 1) % PLAYERS];
 
-  const url = `${BASE.replace(/^http/, 'ws')}/ws?room=${encodeURIComponent(room.code)}`;
-  const res = ws.connect(url, {
+  const holdUntil = Date.now() + HOLD_MS;
+  const seenSlugs = new Set();   // across reconnects: the snapshot repeats the finds so far
+  let started = false;           // across reconnects: a host who comes back doesn't start a second round
+
+  for (let attempt = 0; attempt <= MAX_RECONNECTS; attempt++) {
+    if (attempt > 0) {
+      reconnects.add(1);
+      sleep(attempt);           // 1, 2, 3 s, like the browser's backoff
+    }
+    const base = WS_BASES[(__VU - 1 + attempt) % WS_BASES.length];   // the next replica, as a load balancer would
+    const url = `${base.replace(/^http/, 'ws')}/ws?room=${encodeURIComponent(room.code)}`;
+    const res = playUntil(url, me, room, holdUntil, seenSlugs, () => started, () => { started = true; });
+    check(res, { 'ws handshake 101': (r) => r.status === 101 });
+    if (Date.now() >= holdUntil - 1000 || res.status !== 101) break;
+  }
+}
+
+function playUntil(url, me, room, holdUntil, seenSlugs, alreadyStarted, markStarted) {
+  return ws.connect(url, {
     headers: { Cookie: `JSESSIONID=${me.sid}`, Origin: ORIGIN },
   }, (socket) => {
     let isHost = false;
     let clicking = false;
     let pending = null;
-    const seenSlugs = new Set();
 
     const tick = () => {
       if (!clicking) return;
@@ -95,9 +118,11 @@ export default function (data) {
       switch (msg.type) {
         case 'snapshot':
           isHost = msg.hostId === msg.youId;
+          for (const found of msg.found) seenSlugs.add(found.slug);
           if (msg.round && !msg.result) {
             startClicking();          // joined after the round began: no round_started is coming
-          } else if (isHost) {
+          } else if (isHost && !alreadyStarted()) {
+            markStarted();
             socket.send(JSON.stringify({ type: 'start', difficulty: 2, mode: 'COZY' }));
           }
           break;
@@ -120,6 +145,7 @@ export default function (data) {
           break;
 
         case 'round_over':
+          if (isHost) roundsOver.add(1);
           clicking = false;           // 8 objects rarely fall in 105 s of random clicks
           pending = null;
           break;
@@ -140,8 +166,6 @@ export default function (data) {
     socket.setTimeout(() => {
       clicking = false;
       socket.close();
-    }, HOLD_MS);
+    }, Math.max(0, holdUntil - Date.now()));
   });
-
-  check(res, { 'ws handshake 101': (r) => r.status === 101 });
 }
