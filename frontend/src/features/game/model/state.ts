@@ -22,21 +22,29 @@ export type RoomState = {
 export type GameState =
   | { status: "connecting" }
   | { status: "live"; room: RoomState }
+  | { status: "reconnecting"; room: RoomState | null } // the socket dropped (a deploy, a network blip): a new one is on its way
   | { status: "closed"; reason: string; room: RoomState | null };
 
 export type GameAction =
   | { type: "server"; msg: ServerMessage; receivedAt: number }
+  | { type: "reconnecting" }
   | { type: "closed"; reason: string };
 
 export const initialGameState: GameState = { status: "connecting" };
 
 export function gameReducer(state: GameState, action: GameAction): GameState {
   switch (action.type) {
+    case "reconnecting":
+      return { status: "reconnecting", room: lastRoom(state) };
     case "closed":
-      return { status: "closed", reason: action.reason, room: state.status === "live" ? state.room : null };
+      return { status: "closed", reason: action.reason, room: lastRoom(state) };
     case "server":
       return applyServerMessage(state, action.msg, action.receivedAt);
   }
+}
+
+function lastRoom(state: GameState): RoomState | null {
+  return state.status === "connecting" ? null : state.room;
 }
 
 function applyServerMessage(state: GameState, msg: ServerMessage, now: number): GameState {
@@ -62,6 +70,8 @@ function applyServerMessage(state: GameState, msg: ServerMessage, now: number): 
     case "round_started":
       return live({ ...room, phase: "PLAYING", ...roundFields(msg.round, now), found: [], result: null, cooldownUntil: 0, lastMiss: null, notice: null });
     case "found":
+      // Two backend replicas can publish a moment out of order: a find that arrives after round_over is already in the result.
+      if (room.phase !== "PLAYING") return state;
       return live({ ...room, found: [...room.found, msg.found], notice: null });
     case "miss":
       return live({ ...room, lastMiss: { x: msg.x, y: msg.y, cooldownMs: msg.cooldownMs }, cooldownUntil: now + msg.cooldownMs });
