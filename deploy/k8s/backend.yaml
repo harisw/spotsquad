@@ -38,6 +38,7 @@ metadata:
 spec:
   # Rooms and sessions live in Redis (ADR-16), so any replica serves any room, and a rollout replaces them
   # one at a time: a stopping replica leaves for its sockets, and their browsers reconnect to the others.
+  # All three run on the one server, so they guard against a crashed JVM and a deploy, not a lost server.
   replicas: 3
   strategy:
     type: RollingUpdate
@@ -54,14 +55,6 @@ spec:
     spec:
       automountServiceAccountToken: false
       terminationGracePeriodSeconds: 30
-      # One replica per server where possible, so losing a server loses one replica.
-      topologySpreadConstraints:
-        - maxSkew: 1
-          topologyKey: kubernetes.io/hostname
-          whenUnsatisfiable: ScheduleAnyway
-          labelSelector:
-            matchLabels:
-              app: backend
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
@@ -114,14 +107,3 @@ spec:
       volumes:
         - name: tmp
           emptyDir: {}
----
-# A server drained for maintenance never takes more than one replica at a time.
-apiVersion: policy/v1
-kind: PodDisruptionBudget
-metadata:
-  name: backend
-spec:
-  minAvailable: 2
-  selector:
-    matchLabels:
-      app: backend
