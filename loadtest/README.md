@@ -89,4 +89,6 @@ k6 run -e ROOMS=40 -e WS_BASES=http://localhost:8080,http://localhost:8081 loadt
 - **Still exactly one credit per object** across replicas: `duplicate_finds` stayed at zero (absent from the
   summary).
 - `round_over` stayed at zero too: random clicks rarely find all 8 objects in 105 s.
+- Since `room.js` moved to `k6/websockets` (one VU per room), a crashed replica no longer raises socket errors:
+  it shows only in `reconnects`, so watch that counter in a crash test, not `ws_errors`.
 
