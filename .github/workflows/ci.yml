@@ -51,6 +51,7 @@ jobs:
           echo "sha=$sha" | tee -a "$GITHUB_OUTPUT"
       - name: List the changed modules
         id: modules
+        shell: bash # turns on pipefail: without it, tee hides a script that fails
         env:
           BASE: ${{ steps.base.outputs.sha }}
         run: .github/changed-modules.sh "$BASE" | tee -a "$GITHUB_OUTPUT"
