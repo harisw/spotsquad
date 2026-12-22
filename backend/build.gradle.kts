@@ -1,6 +1,6 @@
 plugins {
     java
-    id("org.springframework.boot") version "4.0.10"
+    id("org.springframework.boot") version "4.0.11"
     id("io.spring.dependency-management") version "1.1.7"
     id("com.google.protobuf") version "0.10.1"
 }
