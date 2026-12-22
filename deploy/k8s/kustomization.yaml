@@ -13,7 +13,7 @@ resources:
 # The full git SHA of a commit whose CI run on main pushed the images.
 images:
   - name: ghcr.io/harisw/spotsquad-backend
-    newTag: 8034f00d5e8e4c0d8152d0756bce055c491a2a3a
+    newTag: ccd5a0c2203968882b79cbd82729e74c4d55e4f5
   - name: ghcr.io/harisw/spotsquad-frontend
     newTag: 8034f00d5e8e4c0d8152d0756bce055c491a2a3a
   - name: ghcr.io/harisw/spotsquad-pipeline
