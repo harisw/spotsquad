@@ -8,8 +8,10 @@ name: OWASP
 # crawls node_modules and .next before it scans anything, and that takes many minutes:
 #   T="$(mktemp -d)"; git ls-files -z -co --exclude-standard | tar --null -T - -cf - | tar -xf - -C "$T"
 #   MSYS_NO_PATHCONV=1 docker run --rm -v "$(cd "$T" && pwd -W):/src" -w /src semgrep/semgrep semgrep scan --config p/owasp-top-ten --error
+# Except a push that only changes the load test: a k6 script, never deployed.
 on:
   push:
+    paths-ignore: [loadtest/**]
 
 permissions:
   contents: read
