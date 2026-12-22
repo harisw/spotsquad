@@ -30,9 +30,30 @@ another on the same pods.
   total. The 2,000 row started with one pod already at 745 of 768 Mi.
 - **Replicas didn't help.** They share the load and have the same limit, so they filled up and died almost together.
 - **Redis memory wasn't the limit:** it peaked at 27.5 MB of its 200 MB. Its CPU wasn't measured.
-- **Rooms in Redis cost more CPU.** The in-memory backend used about 0.4 core for 500 rooms (2026-12-21). This one
-  peaked at 2.3 cores for about 437, roughly 6 times more per room.
+- **Rooms in Redis cost more CPU,** roughly 3 to 6 times more per room. See [the comparison](#cpu-in-memory-against-redis).
 - **The 5,000 row says little,** because the pods were still recovering from the 2,000 row.
+
+### CPU: in memory against Redis
+
+The day before, one replica with its rooms in memory (ADR-1) played 500 rooms on the same server. Both columns come
+from `kubectl top pod`, read about every 10 s.
+
+|                              | In memory, 2026-12-21    | Redis, 2026-12-22           |
+| ---------------------------- | ------------------------ | --------------------------- |
+| Replicas                     | 1                        | 3                           |
+| Rooms at once                | 500                      | ~437 (`ROOMS=500`)          |
+| How they started             | all at the same moment   | spread over 120 s           |
+| CPU peak                     | 0.77 core                | 2.3 cores                   |
+| CPU once everyone was in     | 0.38-0.46 core           | no such phase               |
+| Peak, per 100 rooms          | 0.15 core                | 0.53 core                   |
+
+- **Peak against peak, it is 3.4 times more per room.** That flatters Redis: the in-memory peak is the moment 2,000
+  sockets connected at once, which the second run never had.
+- **Against the in-memory run's steady 0.4 core, it is about 6 times more.** That is unfair to Redis: its peak also
+  includes about 4 rooms a second still joining.
+- **It isn't only Redis.** The second run also had three JVMs instead of one, broadcasts through pub/sub, and a ping to
+  every socket every 5 s. Nothing here separates them.
+- **Don't compare the latencies.** The first run's k6 was on a laptop across the internet, the second's on a VM.
 
 ### Reading the numbers
 

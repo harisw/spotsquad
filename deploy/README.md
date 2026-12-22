@@ -1,22 +1,34 @@
-# deploy: the game on one small Kubernetes server
+# deploy: the game on one Kubernetes server
 
 | What runs | How |
 | --- | --- |
-| `frontend`, `backend` | One Deployment each, from the images CI pushes to GHCR. |
+| `frontend`, `backend` | One Deployment each, from the images CI pushes to GHCR. Three backend replicas. |
+| `redis` | A StatefulSet with a 1 GB volume: the rooms, the players' sessions and the rooms' broadcasts ([ADR-16](../docs/architecture.md#4-decisions)). |
 | `pipeline` | The level generator as a gRPC service, for the backend only (a NetworkPolicy sees to it). |
 | `postgres` | A StatefulSet with a 5 GB volume on the server's disk. |
 | Ingress | k3s's Traefik. `/api`, `/ws` and the admin pages go to the backend, everything else to the frontend. |
 | `import-levels` | A Job started by hand: copies every approved level from R2 into a new Postgres. |
+| Flux | Applies `deploy/k8s` from `main`. CI commits the new image tags there; nobody runs `kubectl apply`. |
 
 **There are no Postgres backups, on purpose.** Every level can be rebuilt by running the importer again, and rooms
 aren't stored there at all. Only two things would be lost: which day each level was the puzzle of, and the admin's
 passkeys, which are quick to enrol again.
 
-**A backend deploy ends every live game.** Rooms are in memory ([ADR-1](../docs/architecture.md#4-decisions)), so
-there is exactly one backend, and it stops before the new one starts.
+**Redis has no backups either.** It keeps an append-only file on its volume, so a restart loses at most a second of
+moves. Losing the volume ends the live games and logs everyone out, and nothing else.
 
-You need a domain, a server with at least 4 GB of RAM, `kubectl` (1.27 or newer), and the R2 buckets from
-[`infra/`](../infra/README.md). Run the commands in Git Bash from the repo root, unless a step says otherwise.
+**A deploy doesn't end live games.** The backend replicas are replaced one at a time. A stopping one closes its
+sockets with code 1012, and those browsers reconnect to the others within a second or two.
+
+**A server crash stops the game until the server is back**, then it carries on: Redis and Postgres keep their data on
+disk, the rooms are still there, and browsers keep trying to rejoin for five minutes. See
+[After a crash](#after-a-crash).
+
+You need a domain, a server with at least 8 GB of RAM (the one in use has 6 cores and 12 GB), `kubectl` (1.27 or
+newer), the
+[`flux` CLI](https://fluxcd.io/flux/installation/#install-the-flux-cli), a GitHub token that can write to this
+repository, and the R2 buckets from [`infra/`](../infra/README.md). Run the commands in Git Bash from the repo root,
+unless a step says otherwise.
 
 ## First deploy
 
@@ -97,8 +109,14 @@ You need a domain, a server with at least 4 GB of RAM, `kubectl` (1.27 or newer)
 7. **Make the images public**, so the cluster can pull them. GHCR packages start out private. For
    `spotsquad-backend`, `spotsquad-frontend` and `spotsquad-pipeline`: GitHub > your profile > Packages > the package > Package
    settings > Change visibility.
-8. **Deploy**: follow [Deploy a version](#deploy-a-version). The first time, the backend restarts once or twice
-   until Postgres is up. Then wait for the certificate, which takes a minute or two:
+8. **Install Flux**, which deploys `deploy/k8s` and keeps it in step with `main`. Bootstrap commits its own
+   manifests to `deploy/flux/flux-system/`, next to [`spotsquad.yaml`](flux/spotsquad.yaml):
+   ```bash
+   read -rsp "GitHub token (repo scope): " GITHUB_TOKEN; echo; export GITHUB_TOKEN
+   flux bootstrap github --owner=harisw --repository=spotsquad --branch=main --path=deploy/flux --personal
+   flux get kustomizations --watch    # spotsquad turns Ready; the first time, the backend restarts until Postgres is up
+   ```
+   Then wait for the certificate, which takes a minute or two:
    ```bash
    kubectl -n spotsquad get certificate    # READY turns True
    ```
@@ -107,28 +125,56 @@ You need a domain, a server with at least 4 GB of RAM, `kubectl` (1.27 or newer)
 
 ## Deploy a version
 
-After a merge, once CI on `main` is green, from `main`:
+Merge to `main`. Once CI is green, its `deploy` job commits `chore(infra): deploy <sha>`, with the new image tags in
+[`kustomization.yaml`](k8s/kustomization.yaml), and Flux applies it within a minute. To watch it:
 
 ```bash
-export SPOTSQUAD_SERVER=root@<server-ip>    # put this line in ~/.bashrc and forget about it
-deploy/deploy.sh
+flux get kustomizations --watch
+kubectl -n spotsquad rollout status deployment/backend
 ```
 
-[`deploy.sh`](deploy.sh) checks CI, opens the SSH tunnel if it isn't open yet, and shows what would change. It
-deploys only after you answer `y`, then commits and pushes the new tags, so Git says what is running.
-
-A module whose code didn't change keeps its image and isn't restarted, so a frontend release doesn't end live
-games. The script warns you when the backend will restart.
+A module whose code didn't change keeps its image and isn't restarted. A change to the manifests themselves is
+applied as soon as it is on `main`, without waiting for CI.
 
 If only the ConfigMap changed, the backend doesn't notice: `kubectl -n spotsquad rollout restart deployment/backend`.
+That replaces the replicas one at a time too.
 
-**Roll back** with an older commit of `main`: `deploy/deploy.sh <commit>`. It changes the images, not the
-manifests. Flyway doesn't undo migrations, so first check that the old version can live with the schema of the new one.
+**Roll back** with `git revert <the deploy commit>` on `main`, pushed like any change. Flux applies the old tags.
+Flyway doesn't undo migrations, so first check that the old version can live with the schema of the new one.
+
+**Don't change the cluster by hand.** Flux puts back whatever differs from `main` within ten minutes. To stop it
+for a while, `flux suspend kustomization spotsquad`, and `flux resume kustomization spotsquad` after.
 
 **What CI builds:** only the modules that changed since the last green run on `main`
 ([`changed-modules.sh`](../.github/changed-modules.sh)). The other images get the new commit's tag without a
 rebuild, so every green commit has all of them. The price is that a module nobody touches doesn't pick up
-security fixes from its base image. A change under `.github/` rebuilds everything, but `deploy.sh` still skips a module whose own code is the same.
+security fixes from its base image. A change under `.github/` rebuilds everything, but the deploy job still skips a
+module whose own code is the same.
+
+If `main` is protected, let GitHub Actions push to it (a bypass for the `github-actions` app), or the deploy job fails.
+
+## After a crash
+
+Kubernetes restarts a crashed pod, and systemd restarts k3s. These cover the server itself:
+
+1. **Let the provider restart it.** In the VPS settings, turn on automatic recovery or restart after a host failure,
+   if the provider has it, and check that k3s starts at boot: `ssh root@<server-ip> systemctl is-enabled k3s`.
+2. **Get told when it is down.** An external uptime monitor (any free one) on `https://<domain>/` every minute, with
+   an alert to your phone. Kubernetes can't tell you its own server is gone.
+3. **Keep snapshots.** Turn on the provider's automatic backups or snapshots for the server. Redis's append-only file
+   and the Postgres volume survive a crash, not a lost disk.
+
+After a crash, check:
+```bash
+kubectl get nodes                        # Ready again
+kubectl -n spotsquad get pods            # all Running; RESTARTS went up by one
+flux get kustomizations                  # spotsquad Ready
+```
+Players who kept the page open rejoin their room by themselves within five minutes of the server going down; after
+that they see "Reload to rejoin". The rooms stay in Redis either way, until two minutes after their last player left.
+
+**More servers?** Two don't help: automatic failover needs a majority of three, for k3s's etcd, Redis Sentinel and
+the Postgres operator alike. See ADR-16 in [`docs/architecture.md`](../docs/architecture.md#4-decisions).
 
 ## Import levels
 
@@ -147,8 +193,8 @@ If `logs` says the container is still being created, run it again.
 
 `https://<domain>/admin` asks for a password and a passkey. There is one admin.
 
-1. Choose a long password and put its bcrypt hash in the `backend` Secret. Restarting the backend ends live
-   games.
+1. Choose a long password and put its bcrypt hash in the `backend` Secret. The restart replaces the replicas one
+   at a time.
    ```bash
    read -rp "Admin username: " ADMIN_USERNAME
    read -rsp "Password: " ADMIN_PASSWORD; echo
@@ -179,7 +225,7 @@ what players do, and every curation run. Without these values it sends nothing.
 
 1. Create a free stack. On its page in the Grafana Cloud portal, open **OpenTelemetry > Configure** and generate a
    token. Note the **endpoint** (`https://otlp-gateway-<zone>.grafana.net/otlp`), the **instance ID** and the **token**.
-2. Add them to both Secrets and restart both (this ends live games):
+2. Add them to both Secrets and restart both:
    ```bash
    read -rp  "OTLP endpoint (ends in /otlp): " OTLP_ENDPOINT
    read -rp  "Instance ID: " OTLP_INSTANCE
@@ -229,8 +275,8 @@ nobody plays. Without the label, the same call has to time out. If it doesn't, t
 - [ ] A find shows on both screens.
 - [ ] A miss starts the cooldown.
 - [ ] `curl -i https://<domain>/actuator/health` gets the frontend's 404, not Spring's answer.
-- [ ] `kubectl -n spotsquad delete pod -l app=backend` brings back a healthy pod. The game in progress ends: that's
-      the known limit from ADR-1.
+- [ ] During a round, `kubectl -n spotsquad delete pod <one backend pod>`: the round goes on, and any browser on
+      that pod shows "Reconnecting" for a moment.
 
 - [ ] `https://<domain>/admin` redirects to the login, and asks for the passkey after the password.
 
