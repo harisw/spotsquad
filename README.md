@@ -1,12 +1,14 @@
 # 🔍 spotsquad
 
 [![CI](https://github.com/harisw/spotsquad/actions/workflows/ci.yml/badge.svg)](https://github.com/harisw/spotsquad/actions/workflows/ci.yml)
+[![OWASP scan](https://github.com/harisw/spotsquad/actions/workflows/owasp.yml/badge.svg)](https://github.com/harisw/spotsquad/actions/workflows/owasp.yml)
+[![Play it live](https://img.shields.io/website?url=https%3A%2F%2Fspotsquad.harisw.com&label=play%20it%20live)](https://spotsquad.harisw.com)
 
 **A co-op hidden-object game for you and up to three friends, right in the browser.**
 
 Open a room, share the link, and search the same crowded scene together. Spot the golden key before anyone else and a ring lights up on every screen. Click on nothing and you sit out for two seconds, so no wild guessing. The round ends when your squad has found everything, or when the clock runs out.
 
-<!-- TODO(Hari): demo GIF -->
+![Two players search the same park scene: finds show up for both, a wrong click costs two seconds, and the round ends when all six objects are found](docs/demo.gif)
 
 ## Features
 
@@ -31,7 +33,8 @@ flowchart LR
     admin -- approve --> importer[Importer]
   end
   subgraph play [Playing: Spring and Next.js]
-    pg[(Postgres)] --> rooms[Spring WebSocket rooms] <--> client[WebGL client]
+    pg[(Postgres)] --> rooms[Spring WebSocket rooms, 3 replicas] <--> client[WebGL client]
+    rooms <--> redis[(Redis: live rooms)]
   end
   runs -- gRPC --> theme
   select --> drafts[(R2: drafts)] --> admin
@@ -39,20 +42,20 @@ flowchart LR
   importer --> pg
 ```
 
-- **Rooms live in memory.** Each `Room` guards its own state with one lock. Decisions happen under the lock, and database and network calls happen outside it.
+- **Rooms live in Redis.** Any of the three backend replicas can serve any room, so a deploy or a crashed replica doesn't end a game. A command loads the room, runs one method on it, and saves only if nobody else changed it in between; otherwise it runs again on the newer room.
 - **The game rules are plain Java.** They know nothing about Spring, Postgres or WebSockets, and ArchUnit tests fail the build if that changes.
 - **One source for the API types.** The backend generates the REST and WebSocket contracts, and the frontend's TypeScript types come from them. Between the backend and the pipeline, it's one `.proto` file.
 - **The model looks, the code picks.** Vision models only report where things are. Ordinary, testable Python decides what makes a fair answer.
 
 The reasons and trade-offs are in [docs/architecture.md](docs/architecture.md).
 
-| Module | What it does | Built with |
-| --- | --- | --- |
-| [`backend/`](backend) | Game rules, rooms, levels, the admin pages | Java 25, Spring Boot 4, Hibernate, Flyway, PostgreSQL |
-| [`frontend/`](frontend/README.md) | The game in the browser | Next.js 16, TypeScript, WebGL2 |
-| [`pipeline/`](pipeline/README.md) | Level generator, as a service and a CLI | Python 3.14, uv, Pydantic, Typer, gRPC |
-| [`infra/`](infra/README.md) | Storage for levels and scenes | Terraform, Cloudflare R2 |
-| [`deploy/`](deploy/README.md) | Running the game online | Kubernetes (k3s), Kustomize |
+| Module                            | What it does                               | Built with                                            |
+| --------------------------------- | ------------------------------------------ | ----------------------------------------------------- |
+| [`backend/`](backend)             | Game rules, rooms, levels, the admin pages | Java 25, Spring Boot 4, Hibernate, Flyway, PostgreSQL |
+| [`frontend/`](frontend/README.md) | The game in the browser                    | Next.js 16, TypeScript, WebGL2                        |
+| [`pipeline/`](pipeline/README.md) | Level generator, as a service and a CLI    | Python 3.14, uv, Pydantic, Typer, gRPC                |
+| [`infra/`](infra/README.md)       | Storage for levels and scenes              | Terraform, Cloudflare R2                              |
+| [`deploy/`](deploy/README.md)     | Running the game online                    | Kubernetes (k3s), Kustomize, Flux                     |
 
 ## Run it locally
 
@@ -74,8 +77,8 @@ npm ci && npm run dev
 
 ## Deploy
 
-The game runs on a single-node Kubernetes cluster (k3s). CI builds and scans an image per module, and the manifests are plain YAML. The steps, from an empty server to a working game, are in [deploy/README.md](deploy/README.md).
+The game runs on a single-node Kubernetes cluster (k3s). CI builds and scans an image per module, and Flux applies the plain YAML manifests from `main`. The steps, from an empty server to a working game, are in [deploy/README.md](deploy/README.md).
 
 ---
 
-Designed and reviewed by Hari Setiawan. Much of the code was written with [Claude Code](https://claude.com/claude-code).
+Designed and reviewed by Hari Setiawan.
