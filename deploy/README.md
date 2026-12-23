@@ -199,9 +199,10 @@ If `logs` says the container is still being created, run it again.
    read -rp "Admin username: " ADMIN_USERNAME
    read -rsp "Password: " ADMIN_PASSWORD; echo
    ADMIN_PASSWORD_HASH="$(printf '%s' "$ADMIN_PASSWORD" | docker run --rm -i httpd:2.4-alpine htpasswd -niBC 12 "" | tr -d ':\r\n')"
-   kubectl -n spotsquad patch secret backend --type=merge --patch-file=/dev/stdin <<EOF
+   kubectl -n spotsquad patch secret backend --type=merge -p "$(cat <<EOF
    {"stringData": {"ADMIN_USERNAME": "$ADMIN_USERNAME", "ADMIN_PASSWORD_HASH": "$ADMIN_PASSWORD_HASH"}}
    EOF
+   )"
    kubectl -n spotsquad rollout restart deployment/backend
    ```
 2. **Enrol a passkey at once.** Log in with the password: you land on the passkey page. Until the first passkey exists,
@@ -231,18 +232,20 @@ what players do, and every curation run. Without these values it sends nothing.
    read -rp  "Instance ID: " OTLP_INSTANCE
    read -rsp "Token: " OTLP_TOKEN; echo
    OTLP_AUTH="Basic $(printf '%s' "$OTLP_INSTANCE:$OTLP_TOKEN" | base64 -w0)"
-   kubectl -n spotsquad patch secret backend --type=merge --patch-file=/dev/stdin <<EOF
+   kubectl -n spotsquad patch secret backend --type=merge -p "$(cat <<EOF
    {"stringData": {
      "MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT": "$OTLP_ENDPOINT/v1/traces",
      "MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_HEADERS_AUTHORIZATION": "$OTLP_AUTH"
    }}
    EOF
-   kubectl -n spotsquad patch secret pipeline --type=merge --patch-file=/dev/stdin <<EOF
+   )"
+   kubectl -n spotsquad patch secret pipeline --type=merge -p "$(cat <<EOF
    {"stringData": {
      "OTEL_EXPORTER_OTLP_ENDPOINT": "$OTLP_ENDPOINT",
      "OTEL_EXPORTER_OTLP_HEADERS": "Authorization=${OTLP_AUTH/ /%20}"
    }}
    EOF
+   )"
    kubectl -n spotsquad rollout restart deployment/backend deployment/pipeline
    ```
 3. Play a round, then look in Grafana under **Explore > Tempo** for the service `backend`. With 10% sampling it can
