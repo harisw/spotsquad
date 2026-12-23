@@ -19,8 +19,8 @@ configMapGenerator:
 # The full git SHA of a commit whose CI run on main pushed the images.
 images:
   - name: ghcr.io/harisw/spotsquad-backend
-    newTag: ccd5a0c2203968882b79cbd82729e74c4d55e4f5
+    newTag: 52097f75455b0d82e0b44d54bbdffe116eb27bbe
   - name: ghcr.io/harisw/spotsquad-frontend
     newTag: 8034f00d5e8e4c0d8152d0756bce055c491a2a3a
   - name: ghcr.io/harisw/spotsquad-pipeline
-    newTag: 8535b5575d873c797e7068f4db7572bb265cb4b9
+    newTag: 52097f75455b0d82e0b44d54bbdffe116eb27bbe
