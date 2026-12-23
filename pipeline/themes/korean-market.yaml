@@ -27,7 +27,7 @@ landmark_size: 0.18
 rules:
   area: { left: 0.02, top: 0.22, right: 0.95, bottom: 0.98 } # the play area. Edges from the top-left corner, not margins
   min_side: 0.03
-  max_side: 0.15
+  max_side: 0.20
   gap: 0.01
   min_iou: 0.5
 # size: the long side to ask for. Models tend to draw bigger, so stay well under max_side.
