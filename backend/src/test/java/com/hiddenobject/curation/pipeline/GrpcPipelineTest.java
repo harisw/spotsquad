@@ -63,14 +63,14 @@ class GrpcPipelineTest {
     @Test
     void readsThemesAndRuns() {
         assertThat(pipeline.themes()).containsExactly("market", "park");
-        assertThat(pipeline.styles()).containsExactly("pixar");
+        assertThat(pipeline.styles()).containsExactly("animated-3d");
 
         var started = (StartRunResult.Started) start("daily-2026-12-19");
         assertThat(started.run().status()).isEqualTo(Run.Status.QUEUED);
         assertThat(started.run().dailyDate()).hasValueSatisfying(date -> assertThat(date).hasToString("2026-12-19"));
         assertThat(started.run().levels()).singleElement().satisfies(level -> {
             assertThat(level.status()).isEqualTo(Run.LevelStatus.BUILT);
-            assertThat(level.style()).isEqualTo("pixar"); // the service echoes what was asked
+            assertThat(level.style()).isEqualTo("animated-3d"); // the service echoes what was asked
             assertThat(level.calls()).singleElement().extracting(Run.ModelCall::model).isEqualTo("flux");
         });
     }
@@ -111,7 +111,7 @@ class GrpcPipelineTest {
     }
 
     private StartRunResult start(String runId) {
-        return pipeline.start(new RunRequest(runId, "market", "pixar", 1, 7, 2));
+        return pipeline.start(new RunRequest(runId, "market", "animated-3d", 1, 7, 2));
     }
 
     private static com.hiddenobject.pipeline.v1.Run run(String id, RunStatus status, String style) {
@@ -152,7 +152,7 @@ class GrpcPipelineTest {
 
         @Override
         public void listStyles(ListStylesRequest request, StreamObserver<ListStylesResponse> response) {
-            response.onNext(ListStylesResponse.newBuilder().addStyles("pixar").build());
+            response.onNext(ListStylesResponse.newBuilder().addStyles("animated-3d").build());
             response.onCompleted();
         }
 

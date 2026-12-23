@@ -67,7 +67,7 @@ To skip the flag, run `export UV_ENV_FILE=.env` once per shell (uv ≥ 0.4.30).
 uv run --env-file .env levelgen models                    # image models and free vision models: costs no quota
 uv run --env-file .env levelgen run --levels 3            # prints the run id
 uv run --env-file .env levelgen run --difficulty 3        # 1 easy, 2 normal (default), 3 hard
-uv run --env-file .env levelgen run --style pixar         # one from styles.yaml. Default: random for each level
+uv run --env-file .env levelgen run --style storybook     # one from styles.yaml. Default: random for each level
 uv run --env-file .env levelgen run --allow-paid          # needed for models without ":free"
 uv run --env-file .env levelgen resume <run-id>           # after a quota stop (exit code 1)
 uv run --env-file .env levelgen approve <run-id> market-d2-001                      # to ./approved
@@ -91,9 +91,10 @@ stops only when all of them are resting. A bad answer never changes the model: t
 
 ### Styles
 
-[`styles.yaml`](styles.yaml) lists how a scene can be drawn: `ghibli`, `disney`, `pixar`, `comic-book` and
-`adult-satire`. Any style goes with any theme. Without a chosen one, each level gets a random style that depends only on
-the run's seed. To add a style, add an entry; `look` describes what one would see, and doesn't name a studio.
+[`styles.yaml`](styles.yaml) lists how a scene can be drawn: `painted-anime`, `storybook`, `animated-3d`,
+`comic-book`, `adult-satire` and `adventure`. Any style goes with any theme. Without a chosen one, each level gets a
+random style that depends only on the run's seed. To add a style, add an entry; `look` describes what one would see, and
+doesn't name a studio.
 
 ### Difficulty
 
