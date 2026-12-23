@@ -48,6 +48,10 @@ class ImageGenerator(Protocol):
 class Detector(Protocol):
     def detect(self, png: bytes, labels: Sequence[str]) -> Reply: ...
 
+    def require_available(self) -> None:
+        """Raise QuotaExhaustedError when no model would answer. Asks none, so it costs nothing."""
+        ...
+
 
 # A bundle's importable files, in the order a store must write them. manifest.json goes last:
 # a bundle with a manifest counts as complete, so it must not appear before the other two.

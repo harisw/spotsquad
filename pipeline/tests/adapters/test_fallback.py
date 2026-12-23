@@ -92,3 +92,23 @@ def test_the_detector_passes_the_labels_on() -> None:
             return seen(",".join(labels))
 
     assert FallbackDetector([Eyes()]).detect(b"PNG", ["broom", "key"]).data == b"broom,key"
+
+
+def test_the_detector_says_when_nobody_would_answer() -> None:
+    class Eyes:
+        provider, model, calls = "fake", "eyes", 0
+
+        def detect(self, png: bytes, labels: Sequence[str]) -> Reply:
+            self.calls += 1
+            raise ProviderDownError("503")
+
+    clock, eyes = Clock(), Eyes()
+    detector = FallbackDetector([eyes], cooldown=timedelta(hours=1), now=clock)
+    detector.require_available()  # nothing is known yet
+    with pytest.raises(QuotaExhaustedError):
+        detector.detect(b"PNG", ["key"])
+    with pytest.raises(QuotaExhaustedError):
+        detector.require_available()
+    clock.time += timedelta(hours=1)
+    detector.require_available()
+    assert eyes.calls == 1  # it never asks a model

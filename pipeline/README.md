@@ -82,6 +82,9 @@ or its provider is down (5xx), it rests for as long as the provider says, or an 
 stops only when all of them are resting. A bad answer never changes the model: the level is simply tried again.
 
 - `free: false` models are skipped without `--allow-paid`.
+- A level may cost $0.35 (`application/budget.py`): a picture and one redraw. The service counts what earlier tries cost
+  too, and rejects a level that would go over. The price is only known afterwards, so a single dearer picture gets through.
+- No picture is bought while every vision model is resting, and a failed level keeps its pictures for the next try.
 - `box_format` says how a vision model writes a box. Each model has its own, so a fallback is read correctly.
 - The manifest's provenance and the log (`step.done`, `model.cooldown`) say which model answered.
 - `--models <file>` uses another list.

@@ -97,6 +97,9 @@ class WatchedModels:
     def detect(self, png: bytes, labels: Sequence[str]) -> Reply:
         return self._ask("vision", partial(self._detector.detect, png, labels))
 
+    def require_available(self) -> None:
+        self._detector.require_available()
+
     def _ask(self, capability: str, call: Callable[[], Reply]) -> Reply:
         self._before()
         started = time.perf_counter()
@@ -108,6 +111,7 @@ class WatchedModels:
                 provider=reply.provider,
                 model=reply.model,
                 duration_ms=duration_ms,
+                cost_micros=reply.cost_micros,
             )
         )
         return reply
@@ -299,7 +303,6 @@ class Runs:
                 with self._change(run):
                     run.status = pb.RUN_STATUS_RUNNING
                 self._build_levels(run, self.themes[run.theme])
-                shutil.rmtree(self._work / run.run_id, ignore_errors=True)
             except RunStoppedError:
                 interrupted = True
             except QuotaExhaustedError as stopped:
@@ -315,6 +318,8 @@ class Runs:
                 _put_back(final)
             else:
                 _close(final, error)
+            if not _can_continue(final):  # else a retry still needs the pictures, which cost money
+                shutil.rmtree(self._work / run.run_id, ignore_errors=True)
             try:
                 self._store.save_run(final.run_id, _to_json(final))
             except Exception:
@@ -350,6 +355,7 @@ class Runs:
                 models,
                 models,
                 made_by,
+                paid=[call.cost_micros for call in level.calls if call.capability == "image"],
             )
             if isinstance(outcome, Built):
                 self._store.save_level(run.run_id, level.name, outcome.bundle)

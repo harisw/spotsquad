@@ -9,8 +9,9 @@ from pathlib import Path
 
 from PIL import Image
 
+from levelgen.application.budget import LevelBudgetError
 from levelgen.application.bundle import LevelInfo, RunInfo, write_bundle
-from levelgen.application.ports import Detector, ImageGenerator
+from levelgen.application.ports import Detector, ImageGenerator, Reply
 from levelgen.application.steps import StepStore, fingerprint
 from levelgen.contract import Step, sha256_of
 from levelgen.domain.detection import (
@@ -37,7 +38,10 @@ class Built:
 
 @dataclass(frozen=True, slots=True)
 class Rejected:
-    """Every attempt left too few fair answers. Expected sometimes: a result, not an exception."""
+    """Too few fair answers in every attempt the level could afford.
+
+    Expected sometimes: a result, not an exception.
+    """
 
     attempts: int
     reasons: Mapping[str, str]
@@ -66,19 +70,26 @@ def build_level(
     steps: list[Step] = []
     selection = Selection(picks=())
 
+    def draw() -> Reply:
+        detector.require_available()  # a picture nobody can check is money wasted
+        return generator.generate(scene_prompt, theme.aspect_ratio)
+
     for attempt in range(1, MAX_ATTEMPTS + 1):
-        scene_png, record = store.run(
-            f"a{attempt}-scene.png",
-            key=fingerprint(
-                step="scene",
-                version=STEP_VERSION,
-                prompt=scene_prompt,
-                aspect_ratio=theme.aspect_ratio,
-                level=info.level,
-            ),
-            attempt=attempt,
-            call=partial(generator.generate, scene_prompt, theme.aspect_ratio),
-        )
+        try:
+            scene_png, record = store.run(
+                f"a{attempt}-scene.png",
+                key=fingerprint(
+                    step="scene",
+                    version=STEP_VERSION,
+                    prompt=scene_prompt,
+                    aspect_ratio=theme.aspect_ratio,
+                    level=info.level,
+                ),
+                attempt=attempt,
+                call=draw,
+            )
+        except LevelBudgetError as error:
+            return Rejected(attempt - 1, {**selection.rejected, "budget": str(error)})
         steps.append(record.as_step())
         scene = Image.open(io.BytesIO(scene_png))
         scene.load()

@@ -3,9 +3,11 @@ from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
 
+import pytest
+
 from levelgen.application.bundle import LevelInfo, RunInfo
 from levelgen.application.level import MAX_ATTEMPTS, Built, LevelOutcome, Rejected, build_level
-from levelgen.application.ports import Reply
+from levelgen.application.ports import QuotaExhaustedError, Reply
 from levelgen.contract import read_bundle
 from levelgen.domain.detection import BoxFormat
 from levelgen.domain.theme import Theme
@@ -94,3 +96,14 @@ def test_an_unreadable_reply_counts_as_seeing_nothing(tmp_path: Path, theme: The
 
     outcome = build(tmp_path, theme, FakeGenerator(), Rambling([]))
     assert isinstance(outcome, Rejected)
+
+
+def test_no_picture_is_bought_when_nobody_can_check_it(tmp_path: Path, theme: Theme) -> None:
+    class Down(FakeDetector):
+        def require_available(self) -> None:
+            raise QuotaExhaustedError("all models are cooling down")
+
+    generator = FakeGenerator()
+    with pytest.raises(QuotaExhaustedError):
+        build(tmp_path, theme, generator, Down([]))
+    assert generator.prompts == []

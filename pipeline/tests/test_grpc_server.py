@@ -58,6 +58,16 @@ class Eyes:
             found.append(f'{{"label": "{spec.label}", "box": [{x}, {y}, {x + 60}, {y + 90}]}}')
         return seen("[" + ",".join(found) + "]")
 
+    def require_available(self) -> None:
+        pass
+
+
+class BrokenEyes(Eyes):
+    """Fails with an error that isn't about availability: the level fails, and the run goes on."""
+
+    def detect(self, png: bytes, labels: Sequence[str]) -> Reply:
+        raise ConnectionError("HTTP 400")
+
 
 class Gate(FakeGenerator):
     """Draws only when the test opens it, so a run can be caught in the middle."""
@@ -75,11 +85,11 @@ class Gate(FakeGenerator):
 
 @contextmanager
 def serving(
-    drafts: MemoryDrafts, generator: FakeGenerator, work: Path
+    drafts: MemoryDrafts, generator: FakeGenerator, work: Path, eyes: type[Eyes] = Eyes
 ) -> Generator[tuple[LevelPipelineServiceStub, grpc.Channel]]:
     themes = load_themes(PIPELINE / "themes")
     styles = load_styles(PIPELINE / "styles.yaml")
-    runs = Runs(drafts, themes, styles, generator, Eyes(themes["market"]), work, "test", None)
+    runs = Runs(drafts, themes, styles, generator, eyes(themes["market"]), work, "test", None)
     runs.restore()
     server = make_server(runs)
     port = server.add_insecure_port("localhost:0")
@@ -269,6 +279,33 @@ def test_a_run_that_lost_its_process_continues_with_what_is_left(tmp_path: Path)
         last = watch(stub)[-1]
     assert last.status == pb.RUN_STATUS_SUCCEEDED
     assert len(generator.prompts) == 1  # the first level is already in the bucket
+
+
+def test_a_retry_reuses_the_picture_it_paid_for(tmp_path: Path) -> None:
+    drafts, generator = MemoryDrafts(), FakeGenerator(cost_micros=167_000)
+    with serving(drafts, generator, tmp_path, BrokenEyes) as (stub, _):
+        for _ in range(5):  # as the hourly job does
+            stub.StartRun(request(), timeout=SECONDS)
+            level = watch(stub)[-1].levels[0]
+            assert level.status == pb.LEVEL_STATUS_FAILED
+    assert len(generator.prompts) == 1
+
+    with serving(drafts, generator, tmp_path) as (stub, _):
+        stub.StartRun(request(), timeout=SECONDS)
+        assert watch(stub)[-1].status == pb.RUN_STATUS_SUCCEEDED
+    assert len(generator.prompts) == 1
+    assert list(tmp_path.iterdir()) == []  # nothing left to retry, so nothing is kept
+
+
+def test_a_level_stops_costing_money_even_when_its_pictures_are_lost(tmp_path: Path) -> None:
+    drafts, generator = MemoryDrafts(), FakeGenerator(cost_micros=167_000)
+    for pod in range(4):  # each one starts with an empty disk
+        with serving(drafts, generator, tmp_path / f"pod-{pod}", BrokenEyes) as (stub, _):
+            stub.StartRun(request(), timeout=SECONDS)
+            level = watch(stub)[-1].levels[0]
+    assert len(generator.prompts) == 2
+    assert level.status == pb.LEVEL_STATUS_REJECTED
+    assert "budget: $0.33 spent" in level.error
 
 
 @pytest.mark.parametrize(
