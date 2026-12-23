@@ -1,0 +1,58 @@
+slug: explorer-study
+# The style goes first: some models only read the beginning of a long prompt.
+# A close view, at eye level: objects are bigger than in the wide scenes, and may be anywhere but the edges.
+scene_prompt: >-
+  {style}
+
+  The inside of an old explorer's study on a rainy evening, seen at eye level by someone standing
+  in the doorway. A cosy, crowded room, not a wide hall: a leather armchair is at most
+  {landmark_size} of the picture's shorter side. In front stands a big desk covered with papers,
+  behind it a fireplace with a mantelpiece, and dark bookcases reach the ceiling. Leather books,
+  rolled maps, old suitcases, framed pictures, wooden boxes, candles, curtains and carpets fill
+  every surface.
+
+  Tucked into that clutter, place each of these props exactly once, with no second copy or
+  look-alike anywhere. They are details of a full room, never its subject: spread them over the
+  whole picture, near and far, on the desk, the shelves, the mantelpiece, the furniture and the floor. Put each one beside or between other things, never in a
+  row, a circle or a pile. Each is easy to recognise with nothing covering it, but no bigger than
+  told, even where that is not its real size:
+
+  {objects}
+
+  No people, no text, no logos, no known characters.
+aspect_ratio: "3:2"
+# Every size below is at scale 1.0; the difficulty multiplies them (see difficulty.py).
+landmark: leather armchair # sets the camera distance, and the objects are sized next to it
+landmark_size: 0.45
+rules:
+  area: { left: 0.02, top: 0.05, right: 0.98, bottom: 0.98 } # the play area. Edges from the top-left corner, not margins
+  min_side: 0.03
+  max_side: 0.25
+  gap: 0.01
+  min_iou: 0.5
+# size: the long side to ask for. Models tend to draw bigger, so stay well under max_side.
+objects:
+  - { slug: astrolabe, label: brass astrolabe, name: Astrolabe, size: 0.12, shape: ELLIPSE }
+  - { slug: pocket-watch, label: silver pocket watch on a chain, name: Pocket watch, size: 0.09 }
+  - { slug: magnifying-glass, label: magnifying glass, name: Magnifying glass, size: 0.11 }
+  - { slug: scarab, label: green scarab beetle, name: Scarab, size: 0.08 }
+  - { slug: porcelain-doll, label: porcelain doll in a blue dress, name: Porcelain doll, size: 0.15 }
+  - { slug: owl, label: stuffed owl under a glass dome, name: Owl, size: 0.16 }
+  - { slug: quill, label: white feather quill in an inkwell, name: Quill, size: 0.11 }
+  - { slug: bottle-ship, label: ship in a glass bottle, name: Ship in a bottle, size: 0.13 }
+  - { slug: pith-helmet, label: beige explorer's helmet, name: Explorer's helmet, size: 0.13 }
+  - { slug: sextant, label: brass sextant, name: Sextant, size: 0.12 }
+  - { slug: elephant, label: grey elephant figurine, name: Elephant, size: 0.11 }
+  - { slug: fez, label: red fez with a black tassel, name: Fez, size: 0.10 }
+  - { slug: butterfly, label: blue butterfly in a small frame, name: Butterfly, size: 0.10 }
+  - { slug: padlock, label: rusty iron padlock, name: Padlock, size: 0.08 }
+  - { slug: binoculars, label: black binoculars, name: Binoculars, size: 0.10 }
+  - { slug: hourglass, label: hourglass, name: Hourglass, size: 0.11 }
+  - { slug: camera, label: vintage camera, name: Camera, size: 0.10 }
+  - { slug: golden-key, label: golden key, name: Golden key, size: 0.09 }
+  - { slug: opera-glasses, label: golden opera glasses, name: Opera glasses, size: 0.09 }
+  - { slug: brass-bell, label: brass hand bell, name: Brass bell, size: 0.10 }
+  - { slug: marble-bust, label: white marble bust, name: Marble bust, size: 0.14 }
+  - { slug: boomerang, label: painted wooden boomerang, name: Boomerang, size: 0.11 }
+  - { slug: chess-knight, label: large wooden chess knight, name: Chess knight, size: 0.11 }
+  - { slug: gramophone, label: gramophone, name: Gramophone, size: 0.17 }

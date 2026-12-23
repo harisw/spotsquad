@@ -1,0 +1,58 @@
+slug: city-apartment
+# The style goes first: some models only read the beginning of a long prompt.
+# A close view, at eye level: objects are bigger than in the wide scenes, and may be anywhere but the edges.
+scene_prompt: >-
+  {style}
+
+  The inside of an elegant, sunny city apartment, seen at eye level by someone standing in the
+  doorway. A lived-in, untidy room, not a wide hall: an armchair is at most {landmark_size} of the
+  picture's shorter side. Tall windows look out on the city, a chandelier hangs from a white
+  ceiling, and two sofas and several armchairs stand around a glass coffee table. Cushions,
+  blankets, magazines, vases of flowers, table lamps, side tables, stools, rugs and curtains fill
+  the room.
+
+  Tucked into that clutter, place each of these props exactly once, with no second copy or
+  look-alike anywhere. They are details of a full room, never its subject: spread them over the
+  whole picture, near and far, on the tables, the sofas, the shelves, the window sills and the floor. Put each one beside or between other things, never in a
+  row, a circle or a pile. Each is easy to recognise with nothing covering it, but no bigger than
+  told, even where that is not its real size:
+
+  {objects}
+
+  No people, no text, no logos, no known characters.
+aspect_ratio: "3:2"
+# Every size below is at scale 1.0; the difficulty multiplies them (see difficulty.py).
+landmark: armchair # sets the camera distance, and the objects are sized next to it
+landmark_size: 0.45
+rules:
+  area: { left: 0.02, top: 0.05, right: 0.98, bottom: 0.98 } # the play area. Edges from the top-left corner, not margins
+  min_side: 0.03
+  max_side: 0.25
+  gap: 0.01
+  min_iou: 0.5
+# size: the long side to ask for. Models tend to draw bigger, so stay well under max_side.
+objects:
+  - { slug: apple, label: red apple with a bite taken out, name: Apple, size: 0.08 }
+  - { slug: baseball, label: white baseball with red stitches, name: Baseball, size: 0.08, shape: ELLIPSE }
+  - { slug: avocado, label: half an avocado, name: Avocado, size: 0.08 }
+  - { slug: birdhouse, label: small pink birdhouse, name: Birdhouse, size: 0.12 }
+  - { slug: cabbage, label: green cabbage, name: Cabbage, size: 0.10, shape: ELLIPSE }
+  - { slug: crocodile, label: toy crocodile, name: Crocodile, size: 0.14 }
+  - { slug: baguette, label: baguette, name: Baguette, size: 0.14 }
+  - { slug: backpack, label: small green backpack, name: Backpack, size: 0.14 }
+  - { slug: tennis-racket, label: tennis racket, name: Tennis racket, size: 0.17 }
+  - { slug: sunglasses, label: pair of red sunglasses, name: Sunglasses, size: 0.09 }
+  - { slug: dumbbell, label: black dumbbell, name: Dumbbell, size: 0.10 }
+  - { slug: frying-pan, label: black frying pan, name: Frying pan, size: 0.14 }
+  - { slug: cupcake, label: cupcake with pink icing, name: Cupcake, size: 0.08 }
+  - { slug: hammer, label: hammer with a wooden handle, name: Hammer, size: 0.12 }
+  - { slug: high-heel, label: red high-heeled shoe, name: High heel, size: 0.10 }
+  - { slug: starfish, label: orange starfish, name: Starfish, size: 0.09 }
+  - { slug: moose-antlers, label: pair of moose antlers, name: Antlers, size: 0.17 }
+  - { slug: wicker-basket, label: empty wicker basket, name: Wicker basket, size: 0.13 }
+  - { slug: bananas, label: bunch of bananas, name: Bananas, size: 0.11 }
+  - { slug: brass-bell, label: brass hand bell, name: Brass bell, size: 0.10 }
+  - { slug: pineapple, label: pineapple, name: Pineapple, size: 0.14 }
+  - { slug: boxing-glove, label: red boxing glove, name: Boxing glove, size: 0.11 }
+  - { slug: traffic-cone, label: orange traffic cone, name: Traffic cone, size: 0.13 }
+  - { slug: football, label: black and white football, name: Football, size: 0.10, shape: ELLIPSE }

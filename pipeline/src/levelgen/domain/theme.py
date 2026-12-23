@@ -14,6 +14,7 @@ from levelgen.domain.difficulty import DIFFICULTIES, Difficulty
 # they can't measure a percentage. Each says less than was meant, because models draw bigger.
 # (up to this share of the landmark, what the prompt says)
 SIZES_IN_WORDS = (
+    (0.30, "about a fifth as long as"),
     (0.55, "about a third as long as"),
     (0.80, "about half as long as"),
     (float("inf"), "about two thirds as long as"),
