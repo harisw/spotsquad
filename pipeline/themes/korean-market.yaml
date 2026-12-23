@@ -10,21 +10,24 @@ scene_prompt: >-
   pots, trays of rice cakes and dumplings, tubs of kimchi, crates of fish, cabbages and chillies,
   plastic stools and shoppers.
 
-  Hidden among the clutter on the ground, draw each of these exactly once, with no second copy
-  or look-alike anywhere. Each is fully visible, recognisable and drawn at the size given,
-  even where that is smaller than in real life. None is in the foreground, on a wall or in the
-  top quarter of the picture:
+  Tucked into that clutter, draw each of these props exactly once, with no second copy or
+  look-alike anywhere. They are small details of a busy scene, never its subject: put each one
+  beside or between other things, never alone on open ground, in a row or in a circle. Each is
+  easy to recognise with nothing covering it, but no bigger than told, even where that is far
+  smaller than in real life. None is in the foreground, on a wall or in the top quarter of the
+  picture:
 
   {objects}
 
   No text, no logos, no known characters.
 aspect_ratio: "3:2"
 # Every size below is at scale 1.0; the difficulty multiplies them (see difficulty.py).
-landmark_size: 0.18 # a food stall
+landmark: food stall # sets the camera distance, and the objects are sized next to it
+landmark_size: 0.18
 rules:
   area: { left: 0.02, top: 0.22, right: 0.95, bottom: 0.98 } # the play area. Edges from the top-left corner, not margins
   min_side: 0.03
-  max_side: 0.15
+  max_side: 0.20
   gap: 0.01
   min_iou: 0.5
 # size: the long side to ask for. Models tend to draw bigger, so stay well under max_side.
@@ -45,11 +48,11 @@ objects:
   - { slug: crown, label: golden crown, name: Crown, size: 0.07 }
   - { slug: chess-knight, label: large wooden chess knight, name: Chess knight, size: 0.09 }
   - { slug: snow-globe, label: snow globe, name: Snow globe, size: 0.07, shape: ELLIPSE }
-  - { slug: cowboy-boot, label: brown cowboy boot, name: Cowboy boot, size: 0.09 }
+  - { slug: straw-shoes, label: pair of woven straw shoes, name: Straw shoes, size: 0.08 }
   - { slug: birdcage, label: empty golden birdcage, name: Birdcage, size: 0.10 }
   - { slug: rocking-horse, label: wooden rocking horse, name: Rocking horse, size: 0.11 }
-  - { slug: space-rocket, label: toy space rocket, name: Space rocket, size: 0.11 }
+  - { slug: spinning-top, label: striped wooden spinning top, name: Spinning top, size: 0.06 }
   - { slug: typewriter, label: old black typewriter, name: Typewriter, size: 0.09 }
-  - { slug: magic-lamp, label: golden magic lamp, name: Magic lamp, size: 0.08 }
+  - { slug: lotus-lantern, label: pink paper lotus lantern, name: Lotus lantern, size: 0.08, shape: ELLIPSE }
   - { slug: skateboard, label: skateboard, name: Skateboard, size: 0.11 }
-  - { slug: treasure-chest, label: small treasure chest, name: Treasure chest, size: 0.09 }
+  - { slug: jewellery-box, label: black lacquered jewellery box, name: Jewellery box, size: 0.08 }

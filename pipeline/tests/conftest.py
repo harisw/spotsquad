@@ -34,8 +34,9 @@ def theme() -> Theme:
 class FakeGenerator:
     """Draws a plain image of the size it was told. Counts calls, so tests can check the cache."""
 
-    def __init__(self, width: int = 600, height: int = 400) -> None:
+    def __init__(self, width: int = 600, height: int = 400, cost_micros: int = 0) -> None:
         self.size = (width, height)
+        self.cost_micros = cost_micros
         self.prompts: list[str] = []
 
     def generate(self, prompt: str, aspect_ratio: str) -> Reply:
@@ -43,7 +44,7 @@ class FakeGenerator:
         buffer = io.BytesIO()
         Image.new("RGB", self.size, (200, 180, 140)).save(buffer, format="PNG")
         request_id = f"img-{len(self.prompts)}"
-        return Reply(buffer.getvalue(), "fake", "fake-image", prompt, request_id)
+        return Reply(buffer.getvalue(), "fake", "fake-image", prompt, request_id, self.cost_micros)
 
 
 class FakeDetector:
@@ -58,6 +59,9 @@ class FakeDetector:
         self.calls += 1
         text = "```json\n" + json.dumps([{"label": lb, "box": box} for lb, box in found]) + "\n```"
         return seen(text, f"det-{self.calls}")
+
+    def require_available(self) -> None:
+        pass
 
 
 def seen(text: str, request_id: str | None = None) -> Reply:

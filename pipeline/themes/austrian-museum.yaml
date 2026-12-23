@@ -10,21 +10,24 @@ scene_prompt: >-
   with display cases, stone busts, suits of armour, minerals, old coins, velvet ropes, benches,
   half-unpacked crates and visitors.
 
-  Hidden among the clutter on the floor, draw each of these exactly once, with no second copy
-  or look-alike anywhere. Each is fully visible, recognisable and drawn at the size given,
-  even where that is smaller than in real life. None is in the foreground, on a wall or in the
-  top quarter of the picture:
+  Tucked into that clutter, draw each of these props exactly once, with no second copy or
+  look-alike anywhere. They are small details of a busy scene, never its subject: put each one
+  beside or between other things, never alone on open floor, in a row or in a circle. Each is
+  easy to recognise with nothing covering it, but no bigger than told, even where that is far
+  smaller than in real life. None is in the foreground, on a wall or in the top quarter of the
+  picture:
 
   {objects}
 
   No text, no logos, no known characters.
 aspect_ratio: "3:2"
 # Every size below is at scale 1.0; the difficulty multiplies them (see difficulty.py).
-landmark_size: 0.14 # a glass display case
+landmark: glass display case # sets the camera distance, and the objects are sized next to it
+landmark_size: 0.14
 rules:
   area: { left: 0.02, top: 0.22, right: 0.95, bottom: 0.98 } # the play area. Edges from the top-left corner, not margins
   min_side: 0.03
-  max_side: 0.15
+  max_side: 0.20
   gap: 0.01
   min_iou: 0.5
 # size: the long side to ask for. Models tend to draw bigger, so stay well under max_side.
@@ -32,13 +35,13 @@ objects:
   - { slug: violin, label: violin, name: Violin, size: 0.11 }
   - { slug: snow-globe, label: snow globe, name: Snow globe, size: 0.07, shape: ELLIPSE }
   - { slug: rubber-duck, label: yellow rubber duck, name: Rubber duck, size: 0.06 }
-  - { slug: skateboard, label: skateboard, name: Skateboard, size: 0.11 }
+  - { slug: sled, label: wooden sled, name: Sled, size: 0.11 }
   - { slug: pharaoh-mask, label: golden pharaoh mask, name: Pharaoh mask, size: 0.09 }
   - { slug: teddy-bear, label: teddy bear, name: Teddy bear, size: 0.09 }
   - { slug: toy-robot, label: tin toy robot, name: Toy robot, size: 0.09 }
   - { slug: traffic-cone, label: orange traffic cone, name: Traffic cone, size: 0.08 }
   - { slug: garden-gnome, label: garden gnome with a red hat, name: Garden gnome, size: 0.10 }
-  - { slug: pineapple, label: pineapple, name: Pineapple, size: 0.09 }
+  - { slug: top-hat, label: black top hat, name: Top hat, size: 0.08 }
   - { slug: roller-skate, label: blue roller skate, name: Roller skate, size: 0.08 }
   - { slug: dinosaur-skull, label: dinosaur skull, name: Dinosaur skull, size: 0.10 }
   - { slug: alpine-hat, label: green felt hat with a feather, name: Alpine hat, size: 0.08 }
@@ -51,5 +54,5 @@ objects:
   - { slug: telephone, label: old black telephone, name: Telephone, size: 0.08 }
   - { slug: bicycle, label: small red bicycle, name: Bicycle, size: 0.12 }
   - { slug: cake-slice, label: slice of chocolate cake on a plate, name: Slice of cake, size: 0.07 }
-  - { slug: bananas, label: bunch of bananas, name: Bananas, size: 0.07 }
-  - { slug: beach-ball, label: striped beach ball, name: Beach ball, size: 0.07, shape: ELLIPSE }
+  - { slug: pretzel, label: large soft pretzel, name: Pretzel, size: 0.07 }
+  - { slug: ferris-wheel, label: model Ferris wheel, name: Ferris wheel, size: 0.10 }

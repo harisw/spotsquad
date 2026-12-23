@@ -41,11 +41,7 @@ def select_answers(
     rejected: dict[str, str] = {}
     fair: list[Pick] = []
     for spec in requested:
-        key = label_key(spec.label)
-        seen: list[list[Box]] = []  # per pass: every box labelled as this object
-        for detections in passes:
-            seen.append([d.box for d in detections if d.label == key])
-
+        seen = _boxes_per_pass(spec, passes)
         reason = _unconfirmed(seen, rules.min_iou)
         if reason is None:
             reason = _unfit(seen[0][0], rules, width, height)
@@ -69,6 +65,38 @@ def select_answers(
     return Selection(tuple(picks), rejected)
 
 
+def disputed_objects(
+    requested: list[ObjectSpec], passes: list[list[Detection]], min_iou: float
+) -> list[ObjectSpec]:
+    """Objects every pass saw exactly once, but not in the same place: worth a closer look.
+
+    Not the ones only some passes saw. Zooming in on one pass's mistake would only confirm it.
+    """
+    disputed: list[ObjectSpec] = []
+    for spec in requested:
+        seen = _boxes_per_pass(spec, passes)
+        if all(len(boxes) == 1 for boxes in seen) and _worst_iou(seen) < min_iou:
+            disputed.append(spec)
+    return disputed
+
+
+def _boxes_per_pass(spec: ObjectSpec, passes: list[list[Detection]]) -> list[list[Box]]:
+    key = label_key(spec.label)
+    seen: list[list[Box]] = []
+    for detections in passes:
+        seen.append([d.box for d in detections if d.label == key])
+    return seen
+
+
+def _worst_iou(seen: list[list[Box]]) -> float:
+    """How far the passes are apart on an object each of them saw once."""
+    first = seen[0][0]
+    worst = 1.0
+    for boxes in seen[1:]:
+        worst = min(worst, first.iou(boxes[0]))
+    return worst
+
+
 def _unconfirmed(seen: list[list[Box]], min_iou: float) -> str | None:
     """Two players can't both be right: an answer must exist once, and its place must be clear."""
     counts = [len(boxes) for boxes in seen]
@@ -78,10 +106,7 @@ def _unconfirmed(seen: list[list[Box]], min_iou: float) -> str | None:
         return f"seen {max(counts)} times: the answer would be ambiguous"
     if min(counts) == 0:
         return f"seen by {counts.count(1)} of {len(seen)} passes"
-    first = seen[0][0]
-    worst = 1.0
-    for boxes in seen[1:]:
-        worst = min(worst, first.iou(boxes[0]))
+    worst = _worst_iou(seen)
     if worst < min_iou:
         return f"the passes disagree on where it is (IoU {worst:.2f})"
     return None

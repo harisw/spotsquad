@@ -1,0 +1,61 @@
+slug: city-apartment
+# The style goes first: some models only read the beginning of a long prompt.
+# Seen at eye level, so objects may be anywhere but the edges: on walls and shelves too.
+scene_prompt: >-
+  {style}
+
+  The inside of a grand old city apartment, furnished a hundred years ago and hardly changed since,
+  seen at eye level by someone standing in the doorway. The camera is far enough back to show the
+  whole drawing room: an armchair is at most {landmark_size} of the picture's shorter side. Tall
+  windows with heavy curtains look out on old rooftops, and a crystal chandelier hangs from a
+  moulded ceiling. Faded patterned wallpaper, a marble fireplace with a gilded mirror, oil
+  paintings, an upright piano, a writing desk, a carved cabinet, velvet sofas and armchairs, small
+  round tables, lace cloths, tasselled lamps, old books, vases of flowers and worn carpets on a
+  parquet floor fill the room.
+
+  Tucked into that clutter, place each of these props exactly once, with no second copy or
+  look-alike anywhere. They are details of a full room, never its subject: spread them over the
+  whole picture, near and far, on the tables, the sofas, the shelves, the mantelpiece, the window
+  sills and the floor. Put each one beside or between other things, never in a row, a circle or a
+  pile. Each is easy to recognise with nothing covering it, but no bigger than told, even where
+  that is far smaller than in real life:
+
+  {objects}
+
+  No people, no text, no logos, no known characters.
+aspect_ratio: "3:2"
+# Every size below is at scale 1.0; the difficulty multiplies them (see difficulty.py).
+landmark: armchair # sets the camera distance, and the objects are sized next to it
+landmark_size: 0.30
+rules:
+  area: { left: 0.02, top: 0.05, right: 0.98, bottom: 0.98 } # the play area. Edges from the top-left corner, not margins
+  min_side: 0.03
+  max_side: 0.20
+  gap: 0.01
+  min_iou: 0.5
+# size: the long side to ask for. Models tend to draw bigger, so stay well under max_side.
+objects:
+  - { slug: apple, label: red apple with a bite taken out, name: Apple, size: 0.07 }
+  - { slug: baseball, label: white baseball with red stitches, name: Baseball, size: 0.07, shape: ELLIPSE }
+  - { slug: avocado, label: half an avocado, name: Avocado, size: 0.07 }
+  - { slug: birdhouse, label: small pink birdhouse, name: Birdhouse, size: 0.09 }
+  - { slug: cabbage, label: green cabbage, name: Cabbage, size: 0.08, shape: ELLIPSE }
+  - { slug: crocodile, label: toy crocodile, name: Crocodile, size: 0.09 }
+  - { slug: croissant, label: croissant, name: Croissant, size: 0.07 }
+  - { slug: cupcake, label: cupcake with pink icing, name: Cupcake, size: 0.07 }
+  - { slug: high-heel, label: red high-heeled shoe, name: High heel, size: 0.08 }
+  - { slug: starfish, label: orange starfish, name: Starfish, size: 0.07 }
+  - { slug: wicker-basket, label: empty wicker basket, name: Wicker basket, size: 0.09 }
+  - { slug: bananas, label: bunch of bananas, name: Bananas, size: 0.08 }
+  - { slug: pineapple, label: pineapple, name: Pineapple, size: 0.09 }
+  - { slug: brass-bell, label: brass hand bell, name: Brass bell, size: 0.07 }
+  - { slug: boxing-glove, label: red boxing glove, name: Boxing glove, size: 0.08 }
+  - { slug: football, label: black and white football, name: Football, size: 0.08, shape: ELLIPSE }
+  - { slug: teapot, label: blue teapot, name: Teapot, size: 0.08 }
+  - { slug: telephone, label: old black telephone, name: Telephone, size: 0.09 }
+  - { slug: music-box, label: open music box with a tiny ballerina, name: Music box, size: 0.08 }
+  - { slug: opera-glasses, label: golden opera glasses, name: Opera glasses, size: 0.07 }
+  - { slug: glasses, label: pair of round glasses, name: Glasses, size: 0.07, shape: ELLIPSE }
+  - { slug: perfume-bottle, label: purple perfume bottle with a spray bulb, name: Perfume bottle, size: 0.07 }
+  - { slug: hand-mirror, label: silver hand mirror, name: Hand mirror, size: 0.08 }
+  - { slug: porcelain-cat, label: white porcelain cat, name: Porcelain cat, size: 0.08 }

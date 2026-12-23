@@ -2,12 +2,23 @@
 # Entries with `free: false` are skipped unless paid models are allowed (--allow-paid). Every image model here costs money:
 # the free one (FLUX schnell) ignored the sizes and left out objects.
 # The free ones change often: `levelgen models` lists what OpenRouter has today.
+# A commented-out entry is a candidate: try it with spikes/spike.py before you turn it on.
 image:
   - { provider: openrouter, model: openai/gpt-image-2.6-sunburst, free: false }
   - { provider: openrouter, model: openai/gpt-image-2.6-flare, free: false }
-  - { provider: openrouter, model: google/gemini-3.1-flash-image, free: false }
+  - { provider: openrouter, model: google/gemini-nano-banana-3, free: false }
+  # Last, because it left out objects and drew some too big in the spikes. It does better in the close-up themes.
+  - { provider: openrouter, model: black-forest-labs/flux-3-1-image, free: false }
+  # Draws some objects twice, and an answer must exist only once.
+  # - { provider: openrouter, model: bytedance-seed/seedream-5-5, free: false }
 # box_format: how the model writes a box. Find out with spikes/spike.py: a wrong one puts every answer in the wrong place.
 vision:
   - { provider: openrouter, model: "nvidia/nemotron-3.5-super-vl:free", free: true, box_format: xyxy-1000 }
   - { provider: openrouter, model: "google/gemma-4-31b-it:free", free: true, box_format: yxyx-1000 }
-  - { provider: openrouter, model: "meta/muse-ember-1.1:free", free: true, box_format: xyxy-1000 }
+  # The same two models, paid. Each free one has a single provider, and both can be down for days. A check costs far
+  # less than the picture it saves.
+  - { provider: openrouter, model: nvidia/nemotron-3.5-super-vl, free: false, box_format: xyxy-1000 }
+  - { provider: openrouter, model: google/gemma-4-31b-it, free: false, box_format: yxyx-1000 }
+  # Candidates: their providers were down, so their box_format is still unknown.
+  # - { provider: openrouter, model: "google/gemma-4-26b-a4b-it:free", free: true, box_format: ??? }
+  # - { provider: openrouter, model: "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", free: true, box_format: ??? }

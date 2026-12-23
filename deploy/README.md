@@ -199,9 +199,10 @@ If `logs` says the container is still being created, run it again.
    read -rp "Admin username: " ADMIN_USERNAME
    read -rsp "Password: " ADMIN_PASSWORD; echo
    ADMIN_PASSWORD_HASH="$(printf '%s' "$ADMIN_PASSWORD" | docker run --rm -i httpd:2.4-alpine htpasswd -niBC 12 "" | tr -d ':\r\n')"
-   kubectl -n spotsquad patch secret backend --type=merge --patch-file=/dev/stdin <<EOF
+   kubectl -n spotsquad patch secret backend --type=merge -p "$(cat <<EOF
    {"stringData": {"ADMIN_USERNAME": "$ADMIN_USERNAME", "ADMIN_PASSWORD_HASH": "$ADMIN_PASSWORD_HASH"}}
    EOF
+   )"
    kubectl -n spotsquad rollout restart deployment/backend
    ```
 2. **Enrol a passkey at once.** Log in with the password: you land on the passkey page. Until the first passkey exists,
@@ -231,24 +232,48 @@ what players do, and every curation run. Without these values it sends nothing.
    read -rp  "Instance ID: " OTLP_INSTANCE
    read -rsp "Token: " OTLP_TOKEN; echo
    OTLP_AUTH="Basic $(printf '%s' "$OTLP_INSTANCE:$OTLP_TOKEN" | base64 -w0)"
-   kubectl -n spotsquad patch secret backend --type=merge --patch-file=/dev/stdin <<EOF
+   kubectl -n spotsquad patch secret backend --type=merge -p "$(cat <<EOF
    {"stringData": {
      "MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT": "$OTLP_ENDPOINT/v1/traces",
      "MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_HEADERS_AUTHORIZATION": "$OTLP_AUTH"
    }}
    EOF
-   kubectl -n spotsquad patch secret pipeline --type=merge --patch-file=/dev/stdin <<EOF
+   )"
+   kubectl -n spotsquad patch secret pipeline --type=merge -p "$(cat <<EOF
    {"stringData": {
      "OTEL_EXPORTER_OTLP_ENDPOINT": "$OTLP_ENDPOINT",
      "OTEL_EXPORTER_OTLP_HEADERS": "Authorization=${OTLP_AUTH/ /%20}"
    }}
    EOF
+   )"
    kubectl -n spotsquad rollout restart deployment/backend deployment/pipeline
    ```
 3. Play a round, then look in Grafana under **Explore > Tempo** for the service `backend`. With 10% sampling it can
    take a few clicks.
 4. For the "Open trace" link on a run's page, copy the address of any trace in Explore into `CURATION_TRACE_URL` in
    [`backend.yaml`](k8s/backend.yaml), with `{traceId}` in place of the trace's id.
+
+## Logs in Grafana Cloud
+
+[`alloy.yaml`](k8s/alloy.yaml) sends every pod's log to Loki, in the same Grafana Cloud stack. Create its Secret **before**
+the manifest reaches `main`: without it the pod can't start, and Flux reports the deploy as failed. The values are on the
+stack's page in the Grafana Cloud portal, under **Loki > Details**. The token needs the `logs:write` scope.
+
+```bash
+read -rp  "Loki URL (ends in /loki/api/v1/push): " LOKI_URL
+read -rp  "Loki user (a number): " LOKI_USER
+read -rsp "Token: " LOKI_TOKEN; echo
+kubectl -n spotsquad create secret generic grafana-logs \
+  --from-literal=LOKI_URL="$LOKI_URL" \
+  --from-literal=LOKI_USER="$LOKI_USER" \
+  --from-literal=LOKI_TOKEN="$LOKI_TOKEN"
+```
+
+Look in **Explore > Loki**: `{app="pipeline"} | json | event="level.failed"`. The line's `trace_id` (`traceId` in the
+backend's lines) is its trace in Tempo.
+
+Alloy may use 0.1 core and 128 Mi at most. In a local test it took about 0.015 core and 70 Mi while the pods were quiet. In a
+burst it falls behind and catches up. Its volume holds how far it has read, so a restart doesn't send lines twice.
 
 ## Call the pipeline by hand
 

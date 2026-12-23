@@ -9,7 +9,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Protocol
 
 from levelgen.adapters.http import ProviderDownError
-from levelgen.application.ports import Detector, ImageGenerator, QuotaExhaustedError, Reply
+from levelgen.application.ports import ImageGenerator, QuotaExhaustedError, Reply
 from levelgen.log import log
 from levelgen.tracing import tracer
 
@@ -26,7 +26,8 @@ class _Model(Protocol):
 class ImageModel(_Model, ImageGenerator, Protocol): ...
 
 
-class VisionModel(_Model, Detector, Protocol): ...
+class VisionModel(_Model, Protocol):
+    def detect(self, png: bytes, labels: Sequence[str]) -> Reply: ...
 
 
 class _Fallback[M: _Model]:
@@ -44,9 +45,7 @@ class _Fallback[M: _Model]:
 
     def call(self, ask: Callable[[M], Reply]) -> Reply:
         for model in self._models:
-            key = (model.provider, model.model)
-            until = self._cooling_until.get(key)
-            if until is not None and self._now() < until:
+            if self._is_cooling(model):
                 continue
             try:
                 # One span per model asked, so a trace shows the ones that had to be passed over.
@@ -63,7 +62,7 @@ class _Fallback[M: _Model]:
                 if isinstance(error, QuotaExhaustedError) and error.retry_after is not None:
                     wait = timedelta(seconds=error.retry_after)
                 until = self._now() + wait
-                self._cooling_until[key] = until
+                self._cooling_until[(model.provider, model.model)] = until
                 log.warning(
                     "model.cooldown",
                     provider=model.provider,
@@ -71,7 +70,18 @@ class _Fallback[M: _Model]:
                     until=until.isoformat(timespec="seconds"),
                     reason=str(error),
                 )
-        raise QuotaExhaustedError(f"all {len(self._models)} models are cooling down")
+        raise self._all_cooling()
+
+    def require_available(self) -> None:
+        if all(self._is_cooling(model) for model in self._models):
+            raise self._all_cooling()
+
+    def _is_cooling(self, model: M) -> bool:
+        until = self._cooling_until.get((model.provider, model.model))
+        return until is not None and self._now() < until
+
+    def _all_cooling(self) -> QuotaExhaustedError:
+        return QuotaExhaustedError(f"all {len(self._models)} models are cooling down")
 
 
 def _utc_now() -> datetime:
@@ -108,3 +118,6 @@ class FallbackDetector:
 
     def detect(self, png: bytes, labels: Sequence[str]) -> Reply:
         return self._fallback.call(lambda model: model.detect(png, labels))
+
+    def require_available(self) -> None:
+        self._fallback.require_available()

@@ -29,12 +29,28 @@ def test_no_object_is_in_more_than_four_themes() -> None:
     assert [slug for slug, count in uses.items() if count > 4] == []
 
 
-def test_the_scale_changes_every_size_in_the_prompt(theme: Theme) -> None:
+def test_objects_are_sized_next_to_the_landmark(theme: Theme) -> None:
     guitar = theme.objects[0].model_copy(update={"size": 0.12})
+    key = guitar.model_copy(update={"label": "golden key", "size": 0.06})
+    broom = guitar.model_copy(update={"label": "broom", "size": 0.12})
+    theme = theme.model_copy(update={"landmark_size": 0.12})
+    text = theme.scene_text([guitar, key, broom], 1.0, "Ink.")
+    assert "Each about a third as long as the market stall:\n- golden key\n" in text
+    assert "Each about two thirds as long as the market stall:\n- acoustic guitar\n- broom" in text
+    assert "about half as long" not in text  # no heading without objects
+
+
+def test_the_scale_moves_the_camera(theme: Theme) -> None:
     theme = theme.model_copy(update={"landmark_size": 0.20})
-    normal, bigger = (theme.scene_text([guitar], scale, "Ink.") for scale in (1.0, 1.5))
-    assert "- acoustic guitar (longest side about 12% of" in normal and "at most 20% of" in normal
-    assert "- acoustic guitar (longest side about 18% of" in bigger and "at most 30% of" in bigger
+    normal, bigger = (theme.scene_text(theme.objects[:3], s, "Ink.") for s in (1.0, 1.5))
+    assert "at most 20% of" in normal
+    assert bigger == normal.replace("at most 20% of", "at most 30% of")
+
+
+@pytest.mark.parametrize("path", sorted((PIPELINE / "themes").glob("*.yaml")), ids=lambda p: p.stem)
+def test_the_landmark_is_in_the_scene(path: Path) -> None:
+    theme = load_theme(path)
+    assert theme.landmark in " ".join(theme.scene_prompt.split())
 
 
 def test_the_size_limits_scale_with_the_objects(theme: Theme) -> None:

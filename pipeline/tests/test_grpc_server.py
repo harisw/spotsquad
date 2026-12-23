@@ -58,6 +58,16 @@ class Eyes:
             found.append(f'{{"label": "{spec.label}", "box": [{x}, {y}, {x + 60}, {y + 90}]}}')
         return seen("[" + ",".join(found) + "]")
 
+    def require_available(self) -> None:
+        pass
+
+
+class BrokenEyes(Eyes):
+    """Fails with an error that isn't about availability: the level fails, and the run goes on."""
+
+    def detect(self, png: bytes, labels: Sequence[str]) -> Reply:
+        raise ConnectionError("HTTP 400")
+
 
 class Gate(FakeGenerator):
     """Draws only when the test opens it, so a run can be caught in the middle."""
@@ -75,11 +85,11 @@ class Gate(FakeGenerator):
 
 @contextmanager
 def serving(
-    drafts: MemoryDrafts, generator: FakeGenerator, work: Path
+    drafts: MemoryDrafts, generator: FakeGenerator, work: Path, eyes: type[Eyes] = Eyes
 ) -> Generator[tuple[LevelPipelineServiceStub, grpc.Channel]]:
     themes = load_themes(PIPELINE / "themes")
     styles = load_styles(PIPELINE / "styles.yaml")
-    runs = Runs(drafts, themes, styles, generator, Eyes(themes["market"]), work, "test", None)
+    runs = Runs(drafts, themes, styles, generator, eyes(themes["market"]), work, "test", None)
     runs.restore()
     server = make_server(runs)
     port = server.add_insecure_port("localhost:0")
@@ -114,7 +124,7 @@ def test_lists_the_themes_and_is_healthy(tmp_path: Path) -> None:
         themes = stub.ListThemes(pb.ListThemesRequest(), timeout=SECONDS).themes
         assert themes == sorted(file.stem for file in (PIPELINE / "themes").glob("*.yaml"))
         styles = stub.ListStyles(pb.ListStylesRequest(), timeout=SECONDS).styles
-        assert styles == ["adult-satire", "comic-book", "disney", "ghibli", "pixar"]
+        assert styles == sorted(load_styles(PIPELINE / "styles.yaml"))
         health = health_pb2_grpc.HealthStub(channel)
         answer = health.Check(health_pb2.HealthCheckRequest(), timeout=SECONDS)
         assert answer.status == health_pb2.HealthCheckResponse.SERVING
@@ -151,11 +161,14 @@ def test_a_run_is_watched_to_its_end_and_leaves_drafts(tmp_path: Path) -> None:
 
 def test_levels_get_the_chosen_style_or_a_random_one_each(tmp_path: Path) -> None:
     with serving(MemoryDrafts(), FakeGenerator(), tmp_path) as (stub, _):
-        stub.StartRun(request("manual-1", levels=2, style="pixar"), timeout=SECONDS)
+        stub.StartRun(request("manual-1", levels=2, style="storybook"), timeout=SECONDS)
         chosen = watch(stub, "manual-1")[-1]
         stub.StartRun(request("manual-2", levels=10), timeout=SECONDS)
         surprise = watch(stub, "manual-2")[-1]
-    assert (chosen.style, [level.style for level in chosen.levels]) == ("pixar", ["pixar"] * 2)
+    assert (chosen.style, [level.style for level in chosen.levels]) == (
+        "storybook",
+        ["storybook"] * 2,
+    )
     assert surprise.style == ""
     assert len({level.style for level in surprise.levels}) > 1
 
@@ -269,6 +282,45 @@ def test_a_run_that_lost_its_process_continues_with_what_is_left(tmp_path: Path)
         last = watch(stub)[-1]
     assert last.status == pb.RUN_STATUS_SUCCEEDED
     assert len(generator.prompts) == 1  # the first level is already in the bucket
+
+
+def test_a_retry_reuses_the_picture_it_paid_for(tmp_path: Path) -> None:
+    drafts, generator = MemoryDrafts(), FakeGenerator(cost_micros=167_000)
+    with serving(drafts, generator, tmp_path, BrokenEyes) as (stub, _):
+        for _ in range(5):  # as the hourly job does
+            stub.StartRun(request(), timeout=SECONDS)
+            level = watch(stub)[-1].levels[0]
+            assert level.status == pb.LEVEL_STATUS_FAILED
+    assert len(generator.prompts) == 1
+
+    with serving(drafts, generator, tmp_path) as (stub, _):
+        stub.StartRun(request(), timeout=SECONDS)
+        assert watch(stub)[-1].status == pb.RUN_STATUS_SUCCEEDED
+    assert len(generator.prompts) == 1
+    assert list(tmp_path.iterdir()) == []  # nothing left to retry, so nothing is kept
+
+
+def test_a_level_whose_style_was_renamed_gets_another(tmp_path: Path) -> None:
+    drafts = MemoryDrafts()
+    old = pb.Run(run_id="manual-1", status=pb.RUN_STATUS_FAILED, theme="market", difficulty=1)
+    old.levels.add(name="manual-1-001", status=pb.LEVEL_STATUS_FAILED, style="old-name")
+    drafts.save_run("manual-1", json_format.MessageToJson(old))
+    with serving(drafts, FakeGenerator(), tmp_path) as (stub, _):
+        stub.StartRun(request("manual-1"), timeout=SECONDS)
+        last = watch(stub, "manual-1")[-1]
+    assert last.status == pb.RUN_STATUS_SUCCEEDED
+    assert last.levels[0].style in load_styles(PIPELINE / "styles.yaml")
+
+
+def test_a_level_stops_costing_money_even_when_its_pictures_are_lost(tmp_path: Path) -> None:
+    drafts, generator = MemoryDrafts(), FakeGenerator(cost_micros=167_000)
+    for pod in range(4):  # each one starts with an empty disk
+        with serving(drafts, generator, tmp_path / f"pod-{pod}", BrokenEyes) as (stub, _):
+            stub.StartRun(request(), timeout=SECONDS)
+            level = watch(stub)[-1].levels[0]
+    assert len(generator.prompts) == 2
+    assert level.status == pb.LEVEL_STATUS_REJECTED
+    assert "budget: $0.33 spent" in level.error
 
 
 @pytest.mark.parametrize(

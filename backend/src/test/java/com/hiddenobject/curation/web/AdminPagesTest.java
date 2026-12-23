@@ -70,7 +70,7 @@ class AdminPagesTest {
         when(drafts.runs()).thenReturn(List.of(saved));
         when(drafts.run(ID)).thenReturn(Optional.of(saved));
         when(pipeline.themes()).thenReturn(List.of("market", "park"));
-        when(pipeline.styles()).thenReturn(List.of("ghibli", "pixar"));
+        when(pipeline.styles()).thenReturn(List.of("painted-anime", "animated-3d"));
     }
 
     @Test
@@ -79,7 +79,7 @@ class AdminPagesTest {
                 .andExpect(content().string(containsString("/admin/runs/" + ID)))
                 .andExpect(content().string(containsString("2026-12-19</td>")))
                 .andExpect(content().string(containsString("<option value=\"park\">")))
-                .andExpect(content().string(containsString("<option value=\"pixar\">")))
+                .andExpect(content().string(containsString("<option value=\"animated-3d\">")))
                 .andExpect(content().string(containsString("market, random styles, difficulty 2")))
                 .andExpect(content().string(containsString("No daily approved for 20"))); // nothing is, in this database
     }
@@ -102,7 +102,7 @@ class AdminPagesTest {
     @Test
     void aRunThatStoppedEarlyCanContinue() throws Exception {
         mvc.perform(get("/admin/runs/" + ID).with(admin())).andExpect(content().string(not(containsString("/continue"))));
-        var missing = new Run.Level(LEVEL, "ghibli", Run.LevelStatus.PENDING, "", List.of());
+        var missing = new Run.Level(LEVEL, "painted-anime", Run.LevelStatus.PENDING, "", List.of());
         var stopped = new Run(ID, Run.Status.FAILED, "market", "", 2, 7, List.of(missing), "no credits", "", Instant.EPOCH);
         when(drafts.run(ID)).thenReturn(Optional.of(new SavedRun(stopped, Set.of())));
         when(pipeline.start(any())).thenReturn(new StartRunResult.Started(run(Run.Status.QUEUED)));
@@ -158,7 +158,7 @@ class AdminPagesTest {
     void startsARunOrSaysWhyNot() throws Exception {
         when(pipeline.start(any())).thenReturn(new StartRunResult.Started(run(Run.Status.QUEUED)));
         mvc.perform(start()).andExpect(redirectedUrl("/admin")).andExpect(flash().attribute("done", containsString(ID)));
-        verify(pipeline).start(argThat(request -> request.theme().equals("market") && request.style().equals("pixar")));
+        verify(pipeline).start(argThat(request -> request.theme().equals("market") && request.style().equals("animated-3d")));
         when(pipeline.start(any())).thenReturn(new StartRunResult.QueueFull("10 runs are waiting or running"));
         mvc.perform(start()).andExpect(redirectedUrl("/admin"))
                 .andExpect(flash().attribute("problem", startsWith("The queue is full: 10 runs")));
@@ -206,7 +206,7 @@ class AdminPagesTest {
                 .andExpect(content().string(containsString("Broom (a straw broom)")))
                 .andExpect(content().string(containsString("A &lt;busy&gt; market")))
                 .andExpect(content().string(containsString("the daily puzzle of 2026-12-19")))
-                .andExpect(content().string(containsString("Theme market, style ghibli, difficulty 2")))
+                .andExpect(content().string(containsString("Theme market, style painted-anime, difficulty 2")))
                 .andExpect(content().string(containsString("commit unknown")));
     }
 
@@ -221,13 +221,13 @@ class AdminPagesTest {
 
     private static MockHttpServletRequestBuilder start() {
         return post("/admin/runs").with(admin()).with(csrf())
-                .param("theme", "market").param("style", "pixar").param("levels", "3").param("difficulty", "2").param("seed", "7");
+                .param("theme", "market").param("style", "animated-3d").param("levels", "3").param("difficulty", "2").param("seed", "7");
     }
 
     private static Run run(Run.Status status) {
         var call = new Run.ModelCall("image", "cloudflare", "flux", Duration.ofSeconds(3));
         return new Run(ID, status, "market", "", 2, 7,
-                List.of(new Run.Level(LEVEL, "ghibli", Run.LevelStatus.BUILT, "", List.of(call))), "", "abc",
+                List.of(new Run.Level(LEVEL, "painted-anime", Run.LevelStatus.BUILT, "", List.of(call))), "", "abc",
                 Instant.parse("2026-12-16T03:00:00Z"));
     }
 

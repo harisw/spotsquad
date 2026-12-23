@@ -97,6 +97,9 @@ class WatchedModels:
     def detect(self, png: bytes, labels: Sequence[str]) -> Reply:
         return self._ask("vision", partial(self._detector.detect, png, labels))
 
+    def require_available(self) -> None:
+        self._detector.require_available()
+
     def _ask(self, capability: str, call: Callable[[], Reply]) -> Reply:
         self._before()
         started = time.perf_counter()
@@ -108,6 +111,7 @@ class WatchedModels:
                 provider=reply.provider,
                 model=reply.model,
                 duration_ms=duration_ms,
+                cost_micros=reply.cost_micros,
             )
         )
         return reply
@@ -158,6 +162,7 @@ class Runs:
             else:
                 _reopen(run)
             self._check_still_known(run)
+            self._replace_gone_styles(run)
             if len(self._queue) >= MAX_RUNS:
                 raise QueueFullError(f"{MAX_RUNS} runs are waiting or running")
 
@@ -191,6 +196,7 @@ class Runs:
         for run in waiting:
             try:
                 self._check_still_known(run)
+                self._replace_gone_styles(run)
             except InvalidRunError as error:
                 self._give_up(run, str(error))
                 continue
@@ -247,12 +253,15 @@ class Runs:
             raise InvalidRunError(f"levels must be between 1 and {MAX_LEVELS}")
 
     def _check_still_known(self, run: pb.Run) -> None:
-        """A saved run can be older than the themes and styles."""
+        """A saved run can be older than the themes."""
         if run.theme not in self.themes:
             raise InvalidRunError(f"the theme {run.theme} no longer exists")
-        gone = {level.style for level in run.levels} - self.styles.keys()
-        if gone:
-            raise InvalidRunError(f"these styles no longer exist: {sorted(gone)}")
+
+    def _replace_gone_styles(self, run: pb.Run) -> None:
+        """A renamed style mustn't block a daily run: it would hold up every day after it too."""
+        for index, level in enumerate(run.levels, start=1):
+            if level.status == pb.LEVEL_STATUS_PENDING and level.style not in self.styles:
+                level.style = random_style(self.styles, level_seed(run.seed, index)).slug
 
     def _queued(self, run_id: str) -> pb.Run | None:
         for run, _ in self._queue:
@@ -299,7 +308,6 @@ class Runs:
                 with self._change(run):
                     run.status = pb.RUN_STATUS_RUNNING
                 self._build_levels(run, self.themes[run.theme])
-                shutil.rmtree(self._work / run.run_id, ignore_errors=True)
             except RunStoppedError:
                 interrupted = True
             except QuotaExhaustedError as stopped:
@@ -315,6 +323,8 @@ class Runs:
                 _put_back(final)
             else:
                 _close(final, error)
+            if not _can_continue(final):  # else a retry still needs the pictures, which cost money
+                shutil.rmtree(self._work / run.run_id, ignore_errors=True)
             try:
                 self._store.save_run(final.run_id, _to_json(final))
             except Exception:
@@ -350,6 +360,7 @@ class Runs:
                 models,
                 models,
                 made_by,
+                paid=[call.cost_micros for call in level.calls if call.capability == "image"],
             )
             if isinstance(outcome, Built):
                 self._store.save_level(run.run_id, level.name, outcome.bundle)

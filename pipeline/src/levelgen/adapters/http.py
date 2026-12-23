@@ -21,7 +21,7 @@ class ProviderError(RuntimeError):
 
 
 class ProviderDownError(ProviderError):
-    """The provider can't answer right now (a 5xx). Another one still might."""
+    """This model can't answer: its provider is down (5xx) or it is gone (404). Try another."""
 
 
 class Throttle:
@@ -111,9 +111,10 @@ class ApiClient:
                 )
             if response.status_code == 402:
                 raise QuotaExhaustedError(f"out of credits: {response.text[:300]}")
-            if response.status_code >= 500:
+            if response.status_code == 404 or response.status_code >= 500:
                 raise ProviderDownError(f"HTTP {response.status_code}: {response.text[:300]}")
-            response.raise_for_status()
+            if not response.is_success:  # with the body: it says what was wrong
+                raise ProviderError(f"HTTP {response.status_code}: {response.text[:300]}")
             data: dict[str, Any] = response.json()
             if "error" in data:  # never treat an error body as a result, whatever the status
                 raise _error_in_body(data["error"])
@@ -126,7 +127,7 @@ def _error_in_body(error: object) -> Exception:
     code = error.get("code") if isinstance(error, dict) else None
     if code in (402, 429):  # out of credits, or over the limit
         return QuotaExhaustedError(str(error))
-    if isinstance(code, int) and 500 <= code < 600:
+    if isinstance(code, int) and (code == 404 or 500 <= code < 600):
         return ProviderDownError(str(error))
     return ProviderError(str(error))
 

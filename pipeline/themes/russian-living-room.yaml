@@ -1,0 +1,57 @@
+slug: russian-living-room
+# The style goes first: some models only read the beginning of a long prompt.
+scene_prompt: >-
+  {style}
+
+  A wide, distant view of a very large, old-fashioned Russian living room on a winter evening,
+  seen from high above, as from an inner balcony. The camera is far enough away that a whole
+  armchair is at most {landmark_size} of the picture's shorter side. Tall frosted windows with lace
+  curtains, crowded bookshelves and a tiled stove fill only the top fifth; below them a broad
+  wooden floor is crowded with patterned red carpets, armchairs, sofas, low tables with embroidered
+  cloths, knitted cushions, stacks of books, jam jars, potted plants, floor lamps, sewing baskets
+  and sleeping cats.
+
+  Tucked into that clutter, draw each of these props exactly once, with no second copy or
+  look-alike anywhere. They are small details of a busy scene, never its subject: put each one
+  beside or between other things, never alone on open floor, in a row or in a circle. Each is
+  easy to recognise with nothing covering it, but no bigger than told, even where that is far
+  smaller than in real life. None is in the foreground, on a wall or in the top quarter of the
+  picture:
+
+  {objects}
+
+  No text, no logos, no known characters.
+aspect_ratio: "3:2"
+# Every size below is at scale 1.0; the difficulty multiplies them (see difficulty.py).
+landmark: armchair # sets the camera distance, and the objects are sized next to it
+landmark_size: 0.14
+rules:
+  area: { left: 0.02, top: 0.22, right: 0.95, bottom: 0.98 } # the play area. Edges from the top-left corner, not margins
+  min_side: 0.03
+  max_side: 0.20
+  gap: 0.01
+  min_iou: 0.5
+# size: the long side to ask for. Models tend to draw bigger, so stay well under max_side.
+objects:
+  - { slug: samovar, label: small brass samovar, name: Samovar, size: 0.09 }
+  - { slug: matryoshka, label: red matryoshka doll, name: Matryoshka, size: 0.08 }
+  - { slug: balalaika, label: small toy balalaika, name: Balalaika, size: 0.09 }
+  - { slug: ushanka, label: grey fur hat with ear flaps, name: Fur hat, size: 0.08 }
+  - { slug: felt-boots, label: pair of grey felt boots, name: Felt boots, size: 0.09 }
+  - { slug: jewelled-egg, label: jewelled golden egg on a stand, name: Jewelled egg, size: 0.06, shape: ELLIPSE }
+  - { slug: cosmonaut-helmet, label: white cosmonaut helmet, name: Cosmonaut helmet, size: 0.08 }
+  - { slug: toy-bear, label: wooden bear on wheels, name: Wooden bear, size: 0.09 }
+  - { slug: tea-glass, label: glass of tea in a silver holder, name: Tea glass, size: 0.06 }
+  - { slug: ballet-shoes, label: pair of pink ballet shoes, name: Ballet shoes, size: 0.07 }
+  - { slug: space-rocket, label: toy space rocket, name: Space rocket, size: 0.11 }
+  - { slug: metronome, label: wooden metronome, name: Metronome, size: 0.07 }
+  - { slug: abacus, label: wooden abacus, name: Abacus, size: 0.09 }
+  - { slug: camera, label: vintage camera, name: Camera, size: 0.07 }
+  - { slug: spinning-top, label: striped wooden spinning top, name: Spinning top, size: 0.06 }
+  - { slug: boxing-glove, label: red boxing glove, name: Boxing glove, size: 0.07 }
+  - { slug: chess-knight, label: large wooden chess knight, name: Chess knight, size: 0.09 }
+  - { slug: ice-skates, label: pair of white ice skates, name: Ice skates, size: 0.08 }
+  - { slug: radio, label: old portable radio with an antenna, name: Radio, size: 0.08 }
+  - { slug: penguin, label: toy penguin, name: Penguin, size: 0.08 }
+  - { slug: oil-lantern, label: old oil lantern, name: Oil lantern, size: 0.08 }
+  - { slug: compass, label: brass compass, name: Compass, size: 0.06, shape: ELLIPSE }

@@ -10,21 +10,24 @@ scene_prompt: >-
   tables with checked cloths, chairs, pizzas, bowls of pasta, bread baskets, crates of tomatoes
   and lemons, potted basil, waiters and guests.
 
-  Hidden among the clutter on the floor, draw each of these exactly once, with no second copy
-  or look-alike anywhere. Each is fully visible, recognisable and drawn at the size given,
-  even where that is smaller than in real life. None is in the foreground, on a wall or in the
-  top quarter of the picture:
+  Tucked into that clutter, draw each of these props exactly once, with no second copy or
+  look-alike anywhere. They are small details of a busy scene, never its subject: put each one
+  beside or between other things, never alone on open floor, in a row or in a circle. Each is
+  easy to recognise with nothing covering it, but no bigger than told, even where that is far
+  smaller than in real life. None is in the foreground, on a wall or in the top quarter of the
+  picture:
 
   {objects}
 
   No text, no logos, no known characters.
 aspect_ratio: "3:2"
 # Every size below is at scale 1.0; the difficulty multiplies them (see difficulty.py).
-landmark_size: 0.14 # a dining table
+landmark: dining table # sets the camera distance, and the objects are sized next to it
+landmark_size: 0.14
 rules:
   area: { left: 0.02, top: 0.22, right: 0.95, bottom: 0.98 } # the play area. Edges from the top-left corner, not margins
   min_side: 0.03
-  max_side: 0.15
+  max_side: 0.20
   gap: 0.01
   min_iou: 0.5
 # size: the long side to ask for. Models tend to draw bigger, so stay well under max_side.
@@ -43,13 +46,13 @@ objects:
   - { slug: boxing-glove, label: red boxing glove, name: Boxing glove, size: 0.07 }
   - { slug: globe, label: desk globe on a stand, name: Globe, size: 0.09 }
   - { slug: alarm-clock, label: red alarm clock, name: Alarm clock, size: 0.07, shape: ELLIPSE }
-  - { slug: cowboy-boot, label: brown cowboy boot, name: Cowboy boot, size: 0.09 }
+  - { slug: garlic, label: bunch of garlic, name: Garlic, size: 0.08 }
   - { slug: marble-bust, label: white marble bust, name: Marble bust, size: 0.09 }
-  - { slug: game-controller, label: grey game controller, name: Game controller, size: 0.07 }
-  - { slug: magic-lamp, label: golden magic lamp, name: Magic lamp, size: 0.08 }
-  - { slug: roller-skate, label: blue roller skate, name: Roller skate, size: 0.08 }
+  - { slug: pepper-mill, label: tall wooden pepper mill, name: Pepper mill, size: 0.08 }
+  - { slug: moka-cup, label: red moka cup on a saucer, name: Moka cup, size: 0.07 }
+  - { slug: cheese-grater, label: metal cheese grater, name: Cheese grater, size: 0.08 }
   - { slug: snow-globe, label: snow globe, name: Snow globe, size: 0.07, shape: ELLIPSE }
   - { slug: garden-gnome, label: garden gnome with a red hat, name: Garden gnome, size: 0.10 }
   - { slug: crown, label: golden crown, name: Crown, size: 0.07 }
   - { slug: watering-can, label: watering can, name: Watering can, size: 0.10 }
-  - { slug: dinosaur, label: green toy dinosaur, name: Dinosaur, size: 0.10 }
+  - { slug: chef-hat, label: tall white chef's hat, name: Chef's hat, size: 0.08 }

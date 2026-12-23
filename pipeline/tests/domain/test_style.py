@@ -11,7 +11,14 @@ STYLES = load_styles(PIPELINE / "styles.yaml")
 
 
 def test_the_committed_styles() -> None:
-    assert list(STYLES) == ["ghibli", "disney", "pixar", "comic-book", "adult-satire"]
+    assert list(STYLES) == [
+        "painted-anime",
+        "storybook",
+        "animated-3d",
+        "comic-book",
+        "adult-satire",
+        "adventure",
+    ]
 
 
 def test_a_seed_always_gives_the_same_style_and_every_style_gets_its_turn() -> None:

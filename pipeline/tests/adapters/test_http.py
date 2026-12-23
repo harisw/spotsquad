@@ -57,6 +57,16 @@ def test_a_server_error_that_stays_means_the_provider_is_down() -> None:
         client(lambda _: httpx.Response(503)).post("images", {})
 
 
+def test_a_model_that_is_gone_lets_another_one_answer() -> None:
+    with pytest.raises(ProviderDownError, match="No endpoints found"):
+        client(lambda _: httpx.Response(404, text="No endpoints found")).post("images", {})
+
+
+def test_a_refused_request_says_why() -> None:
+    with pytest.raises(ProviderError, match="HTTP 400: bad image"):
+        client(lambda _: httpx.Response(400, text="bad image")).post("images", {})
+
+
 def test_no_credits_left_counts_as_a_used_up_quota_and_is_not_retried() -> None:
     sleeps: list[float] = []
     with pytest.raises(QuotaExhaustedError, match="credits"):
@@ -66,7 +76,12 @@ def test_no_credits_left_counts_as_a_used_up_quota_and_is_not_retried() -> None:
 
 @pytest.mark.parametrize(
     ("code", "error"),
-    [(402, QuotaExhaustedError), (429, QuotaExhaustedError), (502, ProviderDownError)],
+    [
+        (402, QuotaExhaustedError),
+        (429, QuotaExhaustedError),
+        (502, ProviderDownError),
+        (404, ProviderDownError),
+    ],
 )
 def test_a_status_inside_a_200_counts_like_a_real_one(code: int, error: type[Exception]) -> None:
     body = {"error": {"code": code, "message": "upstream"}}

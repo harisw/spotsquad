@@ -6,14 +6,16 @@ independent, though: scaling out later means one process per level, not a rewrit
 """
 
 import hashlib
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
+from opentelemetry.trace import Status, StatusCode
 from pydantic import BaseModel, ConfigDict
 from structlog.contextvars import bound_contextvars
 
+from levelgen.application.budget import CappedGenerator
 from levelgen.application.bundle import LevelInfo, RunInfo
 from levelgen.application.level import Built, LevelOutcome, Rejected, build_level
 from levelgen.application.ports import (
@@ -76,20 +78,29 @@ def run_level(
     generator: ImageGenerator,
     detector: Detector,
     run: RunInfo,
+    paid: Sequence[int] = (),
 ) -> LevelOutcome | Failed:
-    """Build one level. Only what stops the whole run is raised."""
+    """Build one level. Only what stops the whole run is raised.
+
+    `paid` is what each picture of an earlier try cost, so a retry doesn't get a new budget.
+    """
+    capped = CappedGenerator(generator, paid)
     with (
         bound_contextvars(level_slug=info.level),
-        tracer.start_as_current_span(f"level {info.level}", attributes={"style": style.slug}),
+        tracer.start_as_current_span(
+            f"level {info.level}", attributes={"style": style.slug}
+        ) as span,
     ):
         try:
-            outcome = build_level(info, folder, theme, style, difficulty, generator, detector, run)
+            outcome = build_level(info, folder, theme, style, difficulty, capped, detector, run)
         except QuotaExhaustedError, RunStoppedError:
             raise
         except Exception as error:
             # One broken level must not cost the others: log it with its traceback.
             log.exception("level.failed")
-            return Failed(f"{type(error).__name__}: {error}")
+            reason = f"{type(error).__name__}: {error}"
+            span.set_status(Status(StatusCode.ERROR, reason))  # caught here, so the span can't tell
+            return Failed(reason)
         match outcome:
             case Built(attempts=attempts):
                 log.info("level.built", attempts=attempts, style=style.slug)

@@ -1,6 +1,6 @@
 from levelgen.domain.detection import Detection
 from levelgen.domain.geometry import Box
-from levelgen.domain.selection import Selection, select_answers
+from levelgen.domain.selection import Selection, disputed_objects, select_answers
 from levelgen.domain.theme import ObjectSpec, Theme
 
 GOOD = Box(0.10, 0.50, 0.15, 0.58)  # inside the play area, a fair size on 600 x 400
@@ -86,3 +86,11 @@ def test_same_seed_same_answers(theme: Theme) -> None:
 
     assert slugs(1) == slugs(1)
     assert {tuple(slugs(s)) for s in range(10)} != {tuple(slugs(1))}  # the seed does matter
+
+
+def test_only_objects_that_every_pass_saw_once_are_disputed(theme: Theme) -> None:
+    agreed, moved, missed, doubled = theme.objects[:4]
+    elsewhere = Box(0.5, 0.8, 0.55, 0.88)
+    first = [seen(agreed), seen(moved), seen(missed), seen(doubled)]
+    second = [seen(agreed), seen(moved, elsewhere), seen(doubled), seen(doubled, elsewhere)]
+    assert disputed_objects(theme.objects[:4], [first, second], 0.5) == [moved]

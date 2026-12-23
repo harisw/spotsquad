@@ -10,6 +10,16 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from levelgen.contract import Extent, Fraction, Shape, Slug
 from levelgen.domain.difficulty import DIFFICULTIES, Difficulty
 
+# How big to draw an object next to the theme's landmark: image models can compare two things, but
+# they can't measure a percentage. Each says less than was meant, because models draw bigger.
+# (up to this share of the landmark, what the prompt says)
+SIZES_IN_WORDS = (
+    (0.30, "about a fifth as long as"),
+    (0.55, "about a third as long as"),
+    (0.80, "about half as long as"),
+)
+BIGGEST_IN_WORDS = "about two thirds as long as"
+
 
 class ThemeModel(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -64,7 +74,8 @@ class Theme(ThemeModel):
     slug: Slug
     scene_prompt: str = Field(min_length=1)  # uses {objects}, {style} and {landmark_size}
     aspect_ratio: str = Field(default="3:2", pattern=r"^\d+:\d+$")
-    landmark_size: Extent  # a familiar thing in the scene at scale 1.0: sets the camera distance
+    landmark: str = Field(min_length=1)  # a familiar thing in the scene, to size the objects by
+    landmark_size: Extent  # its size at scale 1.0: sets the camera distance
     rules: Rules = Rules()
     objects: list[ObjectSpec]
 
@@ -88,13 +99,27 @@ class Theme(ThemeModel):
         return random.Random(seed).sample(self.objects, difficulty.candidates)
 
     def scene_text(self, requested: list[ObjectSpec], scale: float, look: str) -> str:
-        listing = "\n".join(
-            f"- {o.label} (longest side about {o.size * scale:.0%} of the picture's shorter side)"
-            for o in requested
-        )
         return self.scene_prompt.format(
-            objects=listing, style=look, landmark_size=f"{self.landmark_size * scale:.0%}"
+            objects=self._listing(requested),
+            style=look,
+            landmark_size=f"{self.landmark_size * scale:.0%}",
         )
+
+    def _listing(self, requested: list[ObjectSpec]) -> str:
+        """The objects grouped by size. No scale: they shrink with the landmark."""
+        lines: list[str] = []
+        for words in [*(words for _, words in SIZES_IN_WORDS), BIGGEST_IN_WORDS]:
+            group = [f"- {o.label}" for o in requested if self._size_in_words(o) == words]
+            if group:
+                lines += [f"Each {words} the {self.landmark}:", *group]
+        return "\n".join(lines)
+
+    def _size_in_words(self, spec: ObjectSpec) -> str:
+        share = spec.size / self.landmark_size
+        for limit, words in SIZES_IN_WORDS:
+            if share <= limit:
+                return words
+        return BIGGEST_IN_WORDS
 
 
 def label_key(label: str) -> str:
