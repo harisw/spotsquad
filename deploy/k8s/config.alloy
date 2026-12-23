@@ -1,0 +1,36 @@
+// Every pod's log in this namespace goes to Loki in Grafana Cloud. Read through the Kubernetes API,
+// so Alloy needs no access to the server's disk.
+discovery.kubernetes "pods" {
+  role = "pod"
+  namespaces {
+    own_namespace = true
+  }
+}
+
+// Few labels: run_id and trace_id differ on every run, so they stay in the line.
+discovery.relabel "pods" {
+  targets = discovery.kubernetes.pods.targets
+  rule {
+    source_labels = ["__meta_kubernetes_pod_label_app"]
+    target_label  = "app"
+  }
+  rule {
+    source_labels = ["__meta_kubernetes_pod_container_name"]
+    target_label  = "container"
+  }
+}
+
+loki.source.kubernetes "pods" {
+  targets    = discovery.relabel.pods.output
+  forward_to = [loki.write.grafana.receiver]
+}
+
+loki.write "grafana" {
+  endpoint {
+    url = sys.env("LOKI_URL")
+    basic_auth {
+      username = sys.env("LOKI_USER")
+      password = sys.env("LOKI_TOKEN")
+    }
+  }
+}

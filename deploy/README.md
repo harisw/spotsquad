@@ -250,6 +250,28 @@ what players do, and every curation run. Without these values it sends nothing.
 4. For the "Open trace" link on a run's page, copy the address of any trace in Explore into `CURATION_TRACE_URL` in
    [`backend.yaml`](k8s/backend.yaml), with `{traceId}` in place of the trace's id.
 
+## Logs in Grafana Cloud
+
+[`alloy.yaml`](k8s/alloy.yaml) sends every pod's log to Loki, in the same Grafana Cloud stack. Create its Secret **before**
+the manifest reaches `main`: without it the pod can't start, and Flux reports the deploy as failed. The values are on the
+stack's page in the Grafana Cloud portal, under **Loki > Details**. The token needs the `logs:write` scope.
+
+```bash
+read -rp  "Loki URL (ends in /loki/api/v1/push): " LOKI_URL
+read -rp  "Loki user (a number): " LOKI_USER
+read -rsp "Token: " LOKI_TOKEN; echo
+kubectl -n spotsquad create secret generic grafana-logs \
+  --from-literal=LOKI_URL="$LOKI_URL" \
+  --from-literal=LOKI_USER="$LOKI_USER" \
+  --from-literal=LOKI_TOKEN="$LOKI_TOKEN"
+```
+
+Look in **Explore > Loki**: `{app="pipeline"} | json | event="level.failed"`. The line's `trace_id` (`traceId` in the
+backend's lines) is its trace in Tempo.
+
+Alloy may use 0.1 core and 128 Mi at most. In a local test it took about 0.015 core and 70 Mi while the pods were quiet. In a
+burst it falls behind and catches up. Its volume holds how far it has read, so a restart doesn't send lines twice.
+
 ## Call the pipeline by hand
 
 Only pods labelled `app: backend` get through. The contract isn't served, so `grpcurl` needs the file. This starts a

@@ -1,0 +1,107 @@
+# Sends the pods' logs to Grafana Cloud (config.alloy). Its keys are in the "grafana-logs" Secret,
+# created by hand (see ../README.md).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: alloy
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: alloy
+rules:
+  - apiGroups: [""]
+    resources: [pods, pods/log]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: alloy
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: alloy
+subjects:
+  - kind: ServiceAccount
+    name: alloy
+---
+# How far it has read each log. Without it, every new Alloy pod would send all of them again.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: alloy
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 100Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: alloy
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate # two would send every line twice
+  selector:
+    matchLabels:
+      app: alloy
+  template:
+    metadata:
+      labels:
+        app: alloy
+    spec:
+      serviceAccountName: alloy
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 473 # the image's "alloy" user: its folder is closed to every other
+        runAsGroup: 473
+        fsGroup: 473
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: alloy
+          image: grafana/alloy:v1.23.0
+          args:
+            - run
+            - /etc/alloy/config.alloy
+            - --storage.path=/var/lib/alloy/data
+            - --server.http.listen-addr=0.0.0.0:12345
+            - --disable-reporting
+          envFrom:
+            - secretRef:
+                name: grafana-logs
+          readinessProbe:
+            httpGet:
+              path: /-/ready
+              port: 12345
+          resources:
+            requests:
+              cpu: 20m
+              memory: 80Mi
+            limits:
+              cpu: 100m # in a burst of logs, Alloy falls behind and catches up; the game keeps its CPU
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: config
+              mountPath: /etc/alloy
+            - name: data
+              mountPath: /var/lib/alloy/data
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: config
+          configMap:
+            name: alloy
+        - name: data
+          persistentVolumeClaim:
+            claimName: alloy
+        - name: tmp
+          emptyDir: {}

@@ -10,6 +10,12 @@ resources:
   - frontend.yaml
   - pipeline.yaml
   - ingress.yaml
+  - alloy.yaml
+# The generated name changes with the file, so Alloy restarts when its config does.
+configMapGenerator:
+  - name: alloy
+    files:
+      - config.alloy
 # The full git SHA of a commit whose CI run on main pushed the images.
 images:
   - name: ghcr.io/harisw/spotsquad-backend
