@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
+from opentelemetry.trace import Status, StatusCode
 from pydantic import BaseModel, ConfigDict
 from structlog.contextvars import bound_contextvars
 
@@ -80,7 +81,9 @@ def run_level(
     """Build one level. Only what stops the whole run is raised."""
     with (
         bound_contextvars(level_slug=info.level),
-        tracer.start_as_current_span(f"level {info.level}", attributes={"style": style.slug}),
+        tracer.start_as_current_span(
+            f"level {info.level}", attributes={"style": style.slug}
+        ) as span,
     ):
         try:
             outcome = build_level(info, folder, theme, style, difficulty, generator, detector, run)
@@ -89,7 +92,9 @@ def run_level(
         except Exception as error:
             # One broken level must not cost the others: log it with its traceback.
             log.exception("level.failed")
-            return Failed(f"{type(error).__name__}: {error}")
+            reason = f"{type(error).__name__}: {error}"
+            span.set_status(Status(StatusCode.ERROR, reason))  # caught here, so the span can't tell
+            return Failed(reason)
         match outcome:
             case Built(attempts=attempts):
                 log.info("level.built", attempts=attempts, style=style.slug)

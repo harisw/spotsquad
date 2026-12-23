@@ -20,5 +20,8 @@ management:
       exposure:
         include: health
 logging:
+  structured:
+    format:
+      console: logstash   # JSON with the traceId, for Loki
   level:
     org.hibernate.SQL: info
