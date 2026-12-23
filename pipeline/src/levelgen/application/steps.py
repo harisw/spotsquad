@@ -16,6 +16,8 @@ from levelgen.domain.detection import BoxFormat
 from levelgen.log import log
 from levelgen.tracing import tracer
 
+STEP_VERSION = 2  # bump when a step's code changes what it makes: old cache entries go stale
+
 
 class StepRecord(Step):
     """What is kept on disk about a step: the bundle's record, plus how to read the data again."""

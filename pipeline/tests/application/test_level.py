@@ -7,9 +7,11 @@ import pytest
 
 from levelgen.application.bundle import LevelInfo, RunInfo
 from levelgen.application.level import MAX_ATTEMPTS, Built, LevelOutcome, Rejected, build_level
+from levelgen.application.looking import MAX_ZOOMS
 from levelgen.application.ports import QuotaExhaustedError, Reply
 from levelgen.contract import read_bundle
 from levelgen.domain.detection import BoxFormat
+from levelgen.domain.geometry import Box
 from levelgen.domain.theme import Theme
 from tests.conftest import INK, SMALL, FakeDetector, FakeGenerator, seen, spread_out
 
@@ -107,3 +109,57 @@ def test_no_picture_is_bought_when_nobody_can_check_it(tmp_path: Path, theme: Th
     with pytest.raises(QuotaExhaustedError):
         build(tmp_path, theme, generator, Down([]))
     assert generator.prompts == []
+
+
+def shifted(boxes: list[tuple[str, list[int]]]) -> list[tuple[str, list[int]]]:
+    """The same objects, each box half its width too far to the right."""
+    result: list[tuple[str, list[int]]] = []
+    for label, (x1, y1, x2, y2) in boxes:
+        half = (x2 - x1) // 2
+        result.append((label, [x1 + half, y1, x2 + half, y2]))
+    return result
+
+
+def close_up(truth: list[int], looked_at: list[int]) -> list[int]:
+    """Where the object at `truth` is in the close-up around `looked_at`."""
+    frame = Box(*(n / 1000 for n in looked_at)).surroundings(600, 400)
+    x1, y1, x2, y2 = (n / 1000 for n in truth)
+    return [
+        round((x1 - frame.left) / frame.width * 1000),
+        round((y1 - frame.top) / frame.height * 1000),
+        round((x2 - frame.left) / frame.width * 1000),
+        round((y2 - frame.top) / frame.height * 1000),
+    ]
+
+
+def test_a_closer_look_settles_a_dispute(tmp_path: Path, theme: Theme) -> None:
+    boxes = spread_out(theme.request(INFO.seed, SMALL))
+    moved = [*boxes[:3], *shifted(boxes[3:])]
+    zooms: list[list[tuple[str, list[int]]]] = []
+    for seen_by_pass in (boxes, moved):
+        for (label, truth), (_, looked_at) in zip(boxes[3:], seen_by_pass[3:], strict=True):
+            zooms.append([(label, close_up(truth, looked_at))])
+    generator = FakeGenerator()
+    detector = FakeDetector(boxes, moved, *zooms)
+
+    outcome = build(tmp_path, theme, generator, detector)
+
+    assert isinstance(outcome, Built) and outcome.attempts == 1
+    assert (len(generator.prompts), detector.calls) == (1, 2 + 6)  # 3 objects, a zoom per pass
+    manifest, _ = read_bundle(outcome.bundle)
+    assert sum("-zoom-" in step.name for step in manifest.provenance.steps) == 6
+
+
+def test_no_closer_look_when_there_are_enough_answers(tmp_path: Path, theme: Theme) -> None:
+    boxes = spread_out(theme.request(INFO.seed, SMALL))
+    detector = FakeDetector(boxes, [*boxes[:4], *shifted(boxes[4:])])
+    assert isinstance(build(tmp_path, theme, FakeGenerator(), detector), Built)
+    assert detector.calls == 2
+
+
+def test_the_close_ups_of_a_picture_are_limited(tmp_path: Path, theme: Theme) -> None:
+    boxes = spread_out(theme.request(INFO.seed, SMALL))
+    detector = FakeDetector(boxes, shifted(boxes), [], [], [], [], [], [], [], [], [], [], boxes)
+    outcome = build(tmp_path, theme, FakeGenerator(), detector)
+    assert isinstance(outcome, Built) and outcome.attempts == 2
+    assert detector.calls == 2 + MAX_ZOOMS + 2  # all 6 were disputed, which would take 12
