@@ -10,4 +10,3 @@ image:
 vision:
   - { provider: openrouter, model: "nvidia/nemotron-3.5-super-vl:free", free: true, box_format: xyxy-1000 }
   - { provider: openrouter, model: "google/gemma-4-31b-it:free", free: true, box_format: yxyx-1000 }
-  - { provider: openrouter, model: "meta/muse-ember-1.1:free", free: true, box_format: xyxy-1000 }
