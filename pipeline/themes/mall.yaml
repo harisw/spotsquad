@@ -10,17 +10,20 @@ scene_prompt: >-
   benches, potted palms, plain shopping bags, gift boxes, trolleys, café tables, clothes racks
   and shoppers.
 
-  Hidden among the clutter on the floor, draw each of these exactly once, with no second copy
-  or look-alike anywhere. Each is fully visible, recognisable and drawn at the size given,
-  even where that is smaller than in real life. None is in the foreground, on a wall or in the
-  top quarter of the picture:
+  Tucked into that clutter, draw each of these props exactly once, with no second copy or
+  look-alike anywhere. They are small details of a busy scene, never its subject: put each one
+  beside or between other things, never alone on open floor, in a row or in a circle. Each is
+  easy to recognise with nothing covering it, but no bigger than told, even where that is far
+  smaller than in real life. None is in the foreground, on a wall or in the top quarter of the
+  picture:
 
   {objects}
 
   No text, no logos, no known characters.
 aspect_ratio: "3:2"
 # Every size below is at scale 1.0; the difficulty multiplies them (see difficulty.py).
-landmark_size: 0.14 # a kiosk
+landmark: kiosk # sets the camera distance, and the objects are sized next to it
+landmark_size: 0.14
 rules:
   area: { left: 0.02, top: 0.22, right: 0.95, bottom: 0.98 } # the play area. Edges from the top-left corner, not margins
   min_side: 0.03
