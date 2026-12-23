@@ -48,11 +48,11 @@ objects:
   - { slug: crown, label: golden crown, name: Crown, size: 0.07 }
   - { slug: chess-knight, label: large wooden chess knight, name: Chess knight, size: 0.09 }
   - { slug: snow-globe, label: snow globe, name: Snow globe, size: 0.07, shape: ELLIPSE }
-  - { slug: cowboy-boot, label: brown cowboy boot, name: Cowboy boot, size: 0.09 }
+  - { slug: straw-shoes, label: pair of woven straw shoes, name: Straw shoes, size: 0.08 }
   - { slug: birdcage, label: empty golden birdcage, name: Birdcage, size: 0.10 }
   - { slug: rocking-horse, label: wooden rocking horse, name: Rocking horse, size: 0.11 }
-  - { slug: space-rocket, label: toy space rocket, name: Space rocket, size: 0.11 }
+  - { slug: spinning-top, label: striped wooden spinning top, name: Spinning top, size: 0.06 }
   - { slug: typewriter, label: old black typewriter, name: Typewriter, size: 0.09 }
-  - { slug: magic-lamp, label: golden magic lamp, name: Magic lamp, size: 0.08 }
+  - { slug: lotus-lantern, label: pink paper lotus lantern, name: Lotus lantern, size: 0.08, shape: ELLIPSE }
   - { slug: skateboard, label: skateboard, name: Skateboard, size: 0.11 }
-  - { slug: treasure-chest, label: small treasure chest, name: Treasure chest, size: 0.09 }
+  - { slug: jewellery-box, label: black lacquered jewellery box, name: Jewellery box, size: 0.08 }

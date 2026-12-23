@@ -79,9 +79,9 @@ objects:
   - { slug: crown, label: golden crown, name: Crown, size: 0.07 }
   - { slug: cello, label: cello, name: Cello, size: 0.12 }
   - { slug: teapot, label: blue teapot, name: Teapot, size: 0.08 }
-  - { slug: bowling-pin, label: white bowling pin, name: Bowling pin, size: 0.09 }
+  - { slug: tennis-racket, label: tennis racket, name: Tennis racket, size: 0.11 }
   - { slug: space-rocket, label: toy space rocket, name: Space rocket, size: 0.11 }
-  - { slug: sewing-machine, label: vintage sewing machine, name: Sewing machine, size: 0.09 }
+  - { slug: picnic-basket, label: wicker picnic basket with a checked cloth, name: Picnic basket, size: 0.09 }
   - { slug: pirate-hat, label: black pirate hat, name: Pirate hat, size: 0.08 }
-  - { slug: magic-lamp, label: golden magic lamp, name: Magic lamp, size: 0.08 }
+  - { slug: binoculars, label: black binoculars, name: Binoculars, size: 0.07 }
   - { slug: dinosaur, label: green toy dinosaur, name: Dinosaur, size: 0.10 }

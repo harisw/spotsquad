@@ -55,7 +55,7 @@ objects:
   - { slug: telephone, label: old black telephone, name: Telephone, size: 0.09 }
   - { slug: music-box, label: open music box with a tiny ballerina, name: Music box, size: 0.08 }
   - { slug: opera-glasses, label: golden opera glasses, name: Opera glasses, size: 0.07 }
-  - { slug: glasses, label: pair of round glasses, name: Glasses, size: 0.07 }
+  - { slug: glasses, label: pair of round glasses, name: Glasses, size: 0.07, shape: ELLIPSE }
   - { slug: perfume-bottle, label: purple perfume bottle with a spray bulb, name: Perfume bottle, size: 0.07 }
   - { slug: hand-mirror, label: silver hand mirror, name: Hand mirror, size: 0.08 }
   - { slug: porcelain-cat, label: white porcelain cat, name: Porcelain cat, size: 0.08 }

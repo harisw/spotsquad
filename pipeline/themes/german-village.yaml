@@ -46,13 +46,13 @@ objects:
   - { slug: trumpet, label: brass trumpet, name: Trumpet, size: 0.10 }
   - { slug: typewriter, label: old black typewriter, name: Typewriter, size: 0.09 }
   - { slug: telescope, label: telescope on a tripod, name: Telescope, size: 0.12 }
-  - { slug: pirate-hat, label: black pirate hat, name: Pirate hat, size: 0.08 }
+  - { slug: straw-hat, label: straw hat with a blue ribbon, name: Straw hat, size: 0.08 }
   - { slug: sailing-boat, label: toy sailing boat, name: Sailing boat, size: 0.10 }
-  - { slug: cactus, label: cactus in a pot, name: Cactus, size: 0.09 }
-  - { slug: toy-robot, label: tin toy robot, name: Toy robot, size: 0.09 }
-  - { slug: anchor, label: iron anchor, name: Anchor, size: 0.11 }
+  - { slug: beehive, label: woven straw beehive, name: Beehive, size: 0.08 }
+  - { slug: milk-can, label: old metal milk can, name: Milk can, size: 0.09 }
+  - { slug: horseshoe, label: iron horseshoe, name: Horseshoe, size: 0.07 }
   - { slug: rubber-duck, label: yellow rubber duck, name: Rubber duck, size: 0.06 }
   - { slug: kite, label: diamond-shaped kite, name: Kite, size: 0.11 }
   - { slug: camera, label: vintage camera, name: Camera, size: 0.07 }
-  - { slug: beach-ball, label: striped beach ball, name: Beach ball, size: 0.07, shape: ELLIPSE }
+  - { slug: wooden-clog, label: single wooden clog, name: Wooden clog, size: 0.08 }
   - { slug: sewing-machine, label: vintage sewing machine, name: Sewing machine, size: 0.09 }

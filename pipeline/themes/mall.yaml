@@ -32,15 +32,15 @@ rules:
   min_iou: 0.5
 # size: the long side to ask for. Models tend to draw bigger, so stay well under max_side.
 objects:
-  - { slug: anchor, label: iron anchor, name: Anchor, size: 0.11 }
+  - { slug: beach-ball, label: striped beach ball, name: Beach ball, size: 0.07, shape: ELLIPSE }
   - { slug: pepper-mill, label: tall wooden pepper mill, name: Pepper mill, size: 0.08 }
   - { slug: oil-lantern, label: old oil lantern, name: Oil lantern, size: 0.08 }
   - { slug: treasure-chest, label: small treasure chest, name: Treasure chest, size: 0.09 }
   - { slug: gramophone, label: gramophone, name: Gramophone, size: 0.11 }
   - { slug: sewing-machine, label: vintage sewing machine, name: Sewing machine, size: 0.09 }
   - { slug: cello, label: cello, name: Cello, size: 0.12 }
-  - { slug: milk-can, label: old metal milk can, name: Milk can, size: 0.09 }
-  - { slug: beehive, label: woven straw beehive, name: Beehive, size: 0.08 }
+  - { slug: game-controller, label: grey game controller, name: Game controller, size: 0.07 }
+  - { slug: sunglasses, label: pair of red sunglasses, name: Sunglasses, size: 0.07 }
   - { slug: accordion, label: red accordion, name: Accordion, size: 0.09 }
   - { slug: hourglass, label: hourglass, name: Hourglass, size: 0.08 }
   - { slug: candelabra, label: silver candelabra, name: Candelabra, size: 0.10 }
@@ -55,4 +55,4 @@ objects:
   - { slug: typewriter, label: old black typewriter, name: Typewriter, size: 0.09 }
   - { slug: snow-globe, label: snow globe, name: Snow globe, size: 0.07, shape: ELLIPSE }
   - { slug: watering-can, label: watering can, name: Watering can, size: 0.10 }
-  - { slug: wagon-wheel, label: wooden wagon wheel, name: Wagon wheel, size: 0.10, shape: ELLIPSE }
+  - { slug: headphones, label: pair of blue headphones, name: Headphones, size: 0.08 }

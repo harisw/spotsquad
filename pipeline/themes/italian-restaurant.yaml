@@ -46,13 +46,13 @@ objects:
   - { slug: boxing-glove, label: red boxing glove, name: Boxing glove, size: 0.07 }
   - { slug: globe, label: desk globe on a stand, name: Globe, size: 0.09 }
   - { slug: alarm-clock, label: red alarm clock, name: Alarm clock, size: 0.07, shape: ELLIPSE }
-  - { slug: cowboy-boot, label: brown cowboy boot, name: Cowboy boot, size: 0.09 }
+  - { slug: garlic, label: bunch of garlic, name: Garlic, size: 0.08 }
   - { slug: marble-bust, label: white marble bust, name: Marble bust, size: 0.09 }
-  - { slug: game-controller, label: grey game controller, name: Game controller, size: 0.07 }
-  - { slug: magic-lamp, label: golden magic lamp, name: Magic lamp, size: 0.08 }
-  - { slug: roller-skate, label: blue roller skate, name: Roller skate, size: 0.08 }
+  - { slug: pepper-mill, label: tall wooden pepper mill, name: Pepper mill, size: 0.08 }
+  - { slug: moka-cup, label: red moka cup on a saucer, name: Moka cup, size: 0.07 }
+  - { slug: cheese-grater, label: metal cheese grater, name: Cheese grater, size: 0.08 }
   - { slug: snow-globe, label: snow globe, name: Snow globe, size: 0.07, shape: ELLIPSE }
   - { slug: garden-gnome, label: garden gnome with a red hat, name: Garden gnome, size: 0.10 }
   - { slug: crown, label: golden crown, name: Crown, size: 0.07 }
   - { slug: watering-can, label: watering can, name: Watering can, size: 0.10 }
-  - { slug: dinosaur, label: green toy dinosaur, name: Dinosaur, size: 0.10 }
+  - { slug: chef-hat, label: tall white chef's hat, name: Chef's hat, size: 0.08 }

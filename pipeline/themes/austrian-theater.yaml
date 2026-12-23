@@ -50,9 +50,9 @@ objects:
   - { slug: knight-helmet, label: silver knight's helmet with a red plume, name: Knight's helmet, size: 0.08 }
   - { slug: ventriloquist-dummy, label: ventriloquist dummy in a checked jacket, name: Ventriloquist dummy, size: 0.10 }
   - { slug: harp, label: golden harp, name: Harp, size: 0.12 }
-  - { slug: football, label: black and white football, name: Football, size: 0.06, shape: ELLIPSE }
+  - { slug: hand-mirror, label: silver hand mirror, name: Hand mirror, size: 0.08 }
   - { slug: pretzel, label: large soft pretzel, name: Pretzel, size: 0.07 }
   - { slug: teapot, label: blue teapot, name: Teapot, size: 0.08 }
-  - { slug: skateboard, label: skateboard, name: Skateboard, size: 0.11 }
-  - { slug: dinosaur, label: green toy dinosaur, name: Dinosaur, size: 0.10 }
-  - { slug: traffic-cone, label: orange traffic cone, name: Traffic cone, size: 0.08 }
+  - { slug: feather-fan, label: black feather fan, name: Feather fan, size: 0.09 }
+  - { slug: dragon-puppet, label: green dragon puppet, name: Dragon puppet, size: 0.10 }
+  - { slug: megaphone, label: red and white megaphone, name: Megaphone, size: 0.08 }
