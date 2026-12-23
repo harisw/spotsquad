@@ -17,8 +17,8 @@ SIZES_IN_WORDS = (
     (0.30, "about a fifth as long as"),
     (0.55, "about a third as long as"),
     (0.80, "about half as long as"),
-    (float("inf"), "about two thirds as long as"),
 )
+BIGGEST_IN_WORDS = "about two thirds as long as"
 
 
 class ThemeModel(BaseModel):
@@ -107,22 +107,19 @@ class Theme(ThemeModel):
 
     def _listing(self, requested: list[ObjectSpec]) -> str:
         """The objects grouped by size. No scale: they shrink with the landmark."""
-        groups: dict[str, list[str]] = {words: [] for _, words in SIZES_IN_WORDS}
-        for spec in requested:
-            groups[self._size_in_words(spec)].append(f"- {spec.label}")
-        paragraphs = []
-        for words, lines in groups.items():
-            if lines:
-                heading = f"Each {words} the {self.landmark}:"
-                paragraphs.append("\n".join([heading, *lines]))
-        return "\n".join(paragraphs)
+        lines: list[str] = []
+        for words in [*(words for _, words in SIZES_IN_WORDS), BIGGEST_IN_WORDS]:
+            group = [f"- {o.label}" for o in requested if self._size_in_words(o) == words]
+            if group:
+                lines += [f"Each {words} the {self.landmark}:", *group]
+        return "\n".join(lines)
 
     def _size_in_words(self, spec: ObjectSpec) -> str:
         share = spec.size / self.landmark_size
         for limit, words in SIZES_IN_WORDS:
             if share <= limit:
                 return words
-        raise AssertionError("unreachable: the last limit is infinite")
+        return BIGGEST_IN_WORDS
 
 
 def label_key(label: str) -> str:

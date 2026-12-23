@@ -13,32 +13,12 @@ image:
   # - { provider: openrouter, model: bytedance-seed/seedream-5-5, free: false }
 # box_format: how the model writes a box. Find out with spikes/spike.py: a wrong one puts every answer in the wrong place.
 vision:
-  - {
-      provider: openrouter,
-      model: "nvidia/nemotron-3.5-super-vl:free",
-      free: true,
-      box_format: xyxy-1000,
-    }
-  - {
-      provider: openrouter,
-      model: "google/gemma-4-31b-it:free",
-      free: true,
-      box_format: yxyx-1000,
-    }
+  - { provider: openrouter, model: "nvidia/nemotron-3.5-super-vl:free", free: true, box_format: xyxy-1000 }
+  - { provider: openrouter, model: "google/gemma-4-31b-it:free", free: true, box_format: yxyx-1000 }
   # The same two models, paid. Each free one has a single provider, and both can be down for days. A check costs far
   # less than the picture it saves.
   - { provider: openrouter, model: nvidia/nemotron-3.5-super-vl, free: false, box_format: xyxy-1000 }
   - { provider: openrouter, model: google/gemma-4-31b-it, free: false, box_format: yxyx-1000 }
-  # Fill in box_format from the spike before you turn these on.
-  # - {
-  #     provider: openrouter,
-  #     model: "google/gemma-4-26b-a4b-it:free",
-  #     free: true,
-  #     box_format: ???,
-  #   }
-  # - {
-  #     provider: openrouter,
-  #     model: "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
-  #     free: true,
-  #     box_format: ???,
-  #   }
+  # Candidates: their providers were down, so their box_format is still unknown.
+  # - { provider: openrouter, model: "google/gemma-4-26b-a4b-it:free", free: true, box_format: ??? }
+  # - { provider: openrouter, model: "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", free: true, box_format: ??? }

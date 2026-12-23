@@ -1,4 +1,4 @@
-"""What one level may cost. Free models cost nothing, so only pictures count."""
+"""What one level may cost. Looking at a picture costs under a cent, so only pictures count."""
 
 from collections.abc import Sequence
 

@@ -1,6 +1,6 @@
 slug: city-apartment
 # The style goes first: some models only read the beginning of a long prompt.
-# A close view, at eye level: objects are bigger than in the wide scenes, and may be anywhere but the edges.
+# Seen at eye level, so objects may be anywhere but the edges: on walls and shelves too.
 scene_prompt: >-
   {style}
 
