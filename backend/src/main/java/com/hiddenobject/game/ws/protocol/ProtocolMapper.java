@@ -12,14 +12,14 @@ public final class ProtocolMapper {
 
     public static ServerMessage.Snapshot toSnapshot(RoomView view, String youId) {
         List<ServerMessage.PlayerDto> players = view.players().stream()
-                .map(p -> new ServerMessage.PlayerDto(p.player().id(),
-                        p.player().nickname(), p.online()))
+                .map(playerView -> new ServerMessage.PlayerDto(playerView.player().id(),
+                        playerView.player().nickname(), playerView.online()))
                 .toList();
         Level level = view.level();
         List<ServerMessage.FoundDto> found = level == null ? List.of() :
                 level.objects().stream()
-                        .filter(o -> view.foundBy().containsKey(o.slug()))
-                        .map(o -> toFound(o, view.foundBy().get(o.slug())))
+                        .filter(object -> view.foundBy().containsKey(object.slug()))
+                        .map(object -> toFound(object, view.foundBy().get(object.slug())))
                         .toList();
         return new ServerMessage.Snapshot(view.code(), youId, view.state(), view.hostId(),
                 players, level == null ? null : toRound(level, view.mode(), view.timeLeft()), found,
@@ -32,7 +32,7 @@ public final class ProtocolMapper {
 
     public static ServerMessage.ResultDto toResult(RoundResult result) {
         List<ServerMessage.AnswerDto> unfound = result.unfound().stream()
-                .map(o -> new ServerMessage.AnswerDto(o.slug(), toRegion(o.region())))
+                .map(object -> new ServerMessage.AnswerDto(object.slug(), toRegion(object.region())))
                 .toList();
         return new ServerMessage.ResultDto(result.end(), result.elapsed().toMillis(),
                 result.foundCountByPlayer(), unfound);
@@ -40,7 +40,7 @@ public final class ProtocolMapper {
 
     private static ServerMessage.LevelDto toLevel(Level level) {
         List<ServerMessage.ObjectDto> objects = level.objects().stream()
-                .map(o -> new ServerMessage.ObjectDto(o.slug(), o.name()))
+                .map(object -> new ServerMessage.ObjectDto(object.slug(), object.name()))
                 .toList();
         return new ServerMessage.LevelDto(level.imageUrl(), level.width(), level.height(),
                 level.difficulty().number(), objects);

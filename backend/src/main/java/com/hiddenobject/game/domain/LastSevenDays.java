@@ -3,7 +3,7 @@ package com.hiddenobject.game.domain;
 import java.time.LocalDate;
 
 /** The days whose daily puzzle can be played today: today and the six days before it. */
-public record DailyWeek(LocalDate today) {
+public record LastSevenDays(LocalDate today) {
     private static final int DAYS = 7;
 
     public LocalDate firstDay() {

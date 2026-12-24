@@ -65,15 +65,15 @@ public final class Room {
         boolean known = players.containsKey(player.id());
         if (!known && players.size() >= MAX_PLAYERS) return new JoinResult.Full();
         players.putIfAbsent(player.id(), player);
-        int before = connections.getOrDefault(player.id(), 0);
-        connections.put(player.id(), before +1);
-        return new JoinResult.Joined(before == 0, view());
+        int openSockets = connections.getOrDefault(player.id(), 0);
+        connections.put(player.id(), openSockets + 1);
+        return new JoinResult.Joined(openSockets == 0, view());
     }
 
     public DisconnectResult disconnect(String playerId) {
-        int left = connections.getOrDefault(playerId, 0) - 1;
-        if (left > 0) {
-            connections.put(playerId, left);
+        int remainingSockets = connections.getOrDefault(playerId, 0) - 1;
+        if (remainingSockets > 0) {
+            connections.put(playerId, remainingSockets);
             return new DisconnectResult(false, hostId());
         }
         connections.remove(playerId);
@@ -101,7 +101,7 @@ public final class Room {
 
         Instant until = cooldownUntil.get(playerId);
         if (until != null && now.isBefore(until)) {
-            return new ClickOutcome.CoolingDown(Duration.between(now, until));
+            return new ClickOutcome.CoolingDown();
         }
 
         for (HiddenObject object : level.objects()) {

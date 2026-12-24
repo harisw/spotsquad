@@ -47,10 +47,11 @@ class ReplicaPresence implements SmartLifecycle {
     @Scheduled(initialDelay = 30_000, fixedDelay = 30_000)
     void leaveForDeadReplicas() {
         for (String replica : redis.opsForSet().members(REPLICAS)) {
-            if (replica.equals(connections.replicaId()) || Boolean.TRUE.equals(redis.hasKey(aliveKey(replica)))) continue;
-            Boolean claimed = redis.opsForValue().setIfAbsent("spotsquad:cleanup:" + replica, connections.replicaId(),
+            boolean isThisReplica = replica.equals(connections.replicaId());
+            if (isThisReplica || redis.hasKey(aliveKey(replica))) continue;
+            boolean claimed = redis.opsForValue().setIfAbsent("spotsquad:cleanup:" + replica, connections.replicaId(),
                     Duration.ofMinutes(1));
-            if (!Boolean.TRUE.equals(claimed)) continue;
+            if (!claimed) continue;
             String socketsKey = RoomConnections.socketsKey(replica);
             Map<String, String> sockets = redis.<String, String>opsForHash().entries(socketsKey);
             log.warn("Replica {} stopped without leaving: leaving for its {} sockets", replica, sockets.size());

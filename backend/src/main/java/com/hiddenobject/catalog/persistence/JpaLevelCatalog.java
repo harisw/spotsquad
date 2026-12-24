@@ -2,7 +2,7 @@ package com.hiddenobject.catalog.persistence;
 
 import com.hiddenobject.game.application.LevelCatalog;
 import com.hiddenobject.game.domain.DailySummary;
-import com.hiddenobject.game.domain.DailyWeek;
+import com.hiddenobject.game.domain.LastSevenDays;
 import com.hiddenobject.game.domain.Difficulty;
 import com.hiddenobject.game.domain.HiddenObject;
 import com.hiddenobject.game.domain.Level;
@@ -30,10 +30,10 @@ class JpaLevelCatalog implements LevelCatalog {
     }
 
     @Override
-    @Observed(name = "level.load", contextualName = "load random level") // a proxy, like @Transactional
+    @Observed(name = "level.load", contextualName = "load random level")
     @Transactional(readOnly = true)
     public Optional<Level> findRandomLevel(Difficulty difficulty, LocalDate today, String locale) {
-        List<Long> ids = levels.findRandomPool(difficulty.number(), new DailyWeek(today).firstDay());
+        List<Long> ids = levels.findRandomPool(difficulty.number(), new LastSevenDays(today).firstDay());
         if (ids.isEmpty()) return Optional.empty();
         Long id = ids.get(ThreadLocalRandom.current().nextInt(ids.size()));
         return Optional.of(getLevel(id, locale));
@@ -48,38 +48,39 @@ class JpaLevelCatalog implements LevelCatalog {
 
     @Override
     public List<DailySummary> findDailiesOfWeek(LocalDate today) {
-        return levels.findDailies(new DailyWeek(today).firstDay(), today).stream()
+        return levels.findDailies(new LastSevenDays(today).firstDay(), today).stream()
                 .map(row -> new DailySummary(row.getDate(), new Difficulty(row.getDifficulty()), row.getTheme()))
                 .toList();
     }
 
     private Level getLevel(Long id, String locale) {
-        LevelEntity entity = levels.findWithObjectsById(id).orElseThrow();
-
-        List<Long> objectIds = entity.getObjects().stream().map(lo -> lo.getObject().getId()).toList();
-        Map<Long, String> nameById = new HashMap<>();
-        for (ObjectNameEntity n : names.findByObjectIdInAndLocaleIn(objectIds, List.of(locale, FALLBACK_LOCALE))) {
-            if (n.getLocale().equals(locale)) {
-                nameById.put(n.getObjectId(), n.getName());
-            } else {
-                nameById.putIfAbsent(n.getObjectId(), n.getName());
-            }
-        }
-        return toDomain(entity, nameById);
+        LevelEntity level = levels.findWithObjectsById(id).orElseThrow();
+        List<Long> objectIds = level.getObjects().stream().map(placement -> placement.getObject().getId()).toList();
+        return toDomain(level, findObjectNames(objectIds, locale));
     }
 
-    private static Level toDomain(LevelEntity e, Map<Long, String> nameById) {
-        List<HiddenObject> objects = e.getObjects().stream()
-                .map(lo -> {
-                    ObjectEntity o = lo.getObject();
-                    return new HiddenObject(
-                            o.getSlug(),
-                            nameById.getOrDefault(o.getId(), o.getSlug()),
-                            Region.of(lo.getShape(), lo.getX(), lo.getY(), lo.getW(), lo.getH())
-                    );
-                    })
+    private Map<Long, String> findObjectNames(List<Long> objectIds, String locale) {
+        Map<Long, String> nameById = new HashMap<>();
+        for (ObjectNameEntity objectName : names.findByObjectIdInAndLocaleIn(objectIds, List.of(locale, FALLBACK_LOCALE))) {
+            boolean isFallback = !objectName.getLocale().equals(locale);
+            if (isFallback) nameById.putIfAbsent(objectName.getObjectId(), objectName.getName());
+            else nameById.put(objectName.getObjectId(), objectName.getName());
+        }
+        return nameById;
+    }
+
+    private static Level toDomain(LevelEntity level, Map<Long, String> nameById) {
+        List<HiddenObject> objects = level.getObjects().stream()
+                .map(placement -> toDomain(placement, nameById))
                 .toList();
-        return new Level(e.getId(), e.getImageUrl(), e.getWidth(), e.getHeight(),
-                new Difficulty(e.getDifficulty()), objects);
+        return new Level(level.getId(), level.getImageUrl(), level.getWidth(), level.getHeight(),
+                new Difficulty(level.getDifficulty()), objects);
+    }
+
+    private static HiddenObject toDomain(LevelObjectEntity placement, Map<Long, String> nameById) {
+        ObjectEntity object = placement.getObject();
+        String name = nameById.getOrDefault(object.getId(), object.getSlug());
+        Region region = Region.of(placement.getShape(), placement.getX(), placement.getY(), placement.getW(), placement.getH());
+        return new HiddenObject(object.getSlug(), name, region);
     }
 }

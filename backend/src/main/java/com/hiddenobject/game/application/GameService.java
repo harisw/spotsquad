@@ -2,7 +2,7 @@ package com.hiddenobject.game.application;
 
 import com.hiddenobject.game.GameProperties;
 import com.hiddenobject.game.domain.ClickOutcome;
-import com.hiddenobject.game.domain.DailyWeek;
+import com.hiddenobject.game.domain.LastSevenDays;
 import com.hiddenobject.game.domain.DisconnectResult;
 import com.hiddenobject.game.domain.GameMode;
 import com.hiddenobject.game.domain.GiveUpResult;
@@ -61,13 +61,8 @@ public class GameService {
         Optional<Boolean> isHost = rooms.read(code, room -> room.isHost(playerId));
         if (isHost.isEmpty()) return Optional.empty();
         if (!isHost.get()) return Optional.of(new StartResult.NotHost()); // cheap check first: non-hosts cause no database work
-        String locale = properties.defaultLocale();
         // I/O, outside the room's update
-        Optional<Level> level = switch (choice) {
-            case LevelChoice.Random(var difficulty) -> levels.findRandomLevel(difficulty, today(), locale);
-            case LevelChoice.Daily(var date) when new DailyWeek(today()).contains(date) -> levels.findDailyLevel(date, locale);
-            case LevelChoice.Daily _ -> Optional.empty();
-        };
+        Optional<Level> level = findLevel(choice);
         if (level.isEmpty()) {
             return Optional.of(switch (choice) {
                 case LevelChoice.Random _ -> new StartResult.NoLevel();
@@ -75,6 +70,15 @@ public class GameService {
             });
         }
         return rooms.update(code, room -> room.start(playerId, level.get(), mode)); // re-checked: the host may have left meanwhile
+    }
+
+    private Optional<Level> findLevel(LevelChoice choice) {
+        String locale = properties.defaultLocale();
+        return switch (choice) {
+            case LevelChoice.Random(var difficulty) -> levels.findRandomLevel(difficulty, today(), locale);
+            case LevelChoice.Daily(var date) when new LastSevenDays(today()).contains(date) -> levels.findDailyLevel(date, locale);
+            case LevelChoice.Daily _ -> Optional.empty();
+        };
     }
 
     public WeekOfDailies getDailiesOfThisWeek() {

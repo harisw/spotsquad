@@ -19,6 +19,6 @@ public interface LevelCatalog {
     /** Empty when that day has no puzzle. Doesn't check whether the day is in the current week. */
     Optional<Level> findDailyLevel(LocalDate date, String locale);
 
-    /** The puzzles of the {@link com.hiddenobject.game.domain.DailyWeek} of {@code today}, newest first. */
+    /** The puzzles of the {@link com.hiddenobject.game.domain.LastSevenDays} of {@code today}, newest first. */
     List<DailySummary> findDailiesOfWeek(LocalDate today);
 }

@@ -101,9 +101,9 @@ class GameSocketHandler extends TextWebSocketHandler {
                     .highCardinalityKeyValue("room", connection.roomCode())
                     .observe(() -> {
                         switch (command) {
-                            case ClientMessage.Start(int difficulty, GameMode mode) -> start(connection, difficulty, mode);
+                            case ClientMessage.Start(int difficulty, GameMode mode) -> startRandom(connection, difficulty, mode);
                             case ClientMessage.StartDaily(LocalDate date, GameMode mode) ->
-                                    start(connection, new LevelChoice.Daily(date), mode);
+                                    startRound(connection, new LevelChoice.Daily(date), mode);
                             case ClientMessage.Click(double x, double y) -> click(connection, x, y);
                             case ClientMessage.GiveUp() -> giveUp(connection);
                         }
@@ -126,7 +126,7 @@ class GameSocketHandler extends TextWebSocketHandler {
                 .ifPresent(result -> connections.broadcast(roomCode, new ServerMessage.PlayerLeft(playerId, result.hostId())));
     }
 
-    private void start(RoomConnections.Connection connection, int difficultyNumber, GameMode chosenMode) {
+    private void startRandom(RoomConnections.Connection connection, int difficultyNumber, GameMode chosenMode) {
         Difficulty difficulty;
         try {
             difficulty = new Difficulty(difficultyNumber);
@@ -135,10 +135,10 @@ class GameSocketHandler extends TextWebSocketHandler {
             return;
         }
 
-        start(connection, new LevelChoice.Random(difficulty), chosenMode);
+        startRound(connection, new LevelChoice.Random(difficulty), chosenMode);
     }
 
-    private void start(RoomConnections.Connection connection, LevelChoice choice, GameMode chosenMode) {
+    private void startRound(RoomConnections.Connection connection, LevelChoice choice, GameMode chosenMode) {
         Optional<StartResult> started = game.start(connection.roomCode(), connection.player().id(), choice, chosenMode);
         if (started.isEmpty()) return;
         switch (started.get()) {
@@ -174,14 +174,14 @@ class GameSocketHandler extends TextWebSocketHandler {
         Optional<ClickOutcome> clicked = game.click(connection.roomCode(), connection.player().id(), point);
         if (clicked.isEmpty()) return;
         switch (clicked.get()) {
-            case ClickOutcome.Found(HiddenObject object, String by) ->
-                    connections.broadcast(connection.roomCode(), new ServerMessage.Found(ProtocolMapper.toFound(object, by)));
-            case ClickOutcome.RoundOver(HiddenObject last, String by, RoundResult result) -> {
-                connections.broadcast(connection.roomCode(), new ServerMessage.Found(ProtocolMapper.toFound(last, by)));
+            case ClickOutcome.Found(HiddenObject object, String playerId) ->
+                    connections.broadcast(connection.roomCode(), new ServerMessage.Found(ProtocolMapper.toFound(object, playerId)));
+            case ClickOutcome.RoundOver(HiddenObject lastObject, String playerId, RoundResult result) -> {
+                connections.broadcast(connection.roomCode(), new ServerMessage.Found(ProtocolMapper.toFound(lastObject, playerId)));
                 connections.broadcast(connection.roomCode(), new ServerMessage.RoundOver(ProtocolMapper.toResult(result)));
             }
-            case ClickOutcome.Miss(Point p, Duration cooldown) ->
-                    connections.send(connection, new ServerMessage.Miss(p.x(), p.y(), cooldown.toMillis()));
+            case ClickOutcome.Miss(Point missed, Duration cooldown) ->
+                    connections.send(connection, new ServerMessage.Miss(missed.x(), missed.y(), cooldown.toMillis()));
             case ClickOutcome.CoolingDown _ -> sendError(connection, ErrorCode.COOLING_DOWN);
             case ClickOutcome.AlreadyFound _, ClickOutcome.NotPlaying _ -> { }
         }
