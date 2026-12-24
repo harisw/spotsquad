@@ -20,10 +20,10 @@ public class PublishedLevels {
     public record PublishedLevel(String slug, String imageUrl, int width, int height, int difficulty, String theme,
                                  @Nullable LocalDate featuredOn) {}
 
-    /** Where an object is: the box around it, in fractions of the picture. An ellipse fills its box. */
-    public record Answer(String name, boolean ellipse, double x, double y, double w, double h) {}
+    /** The box around an object, in fractions of the picture. An ellipse fills its box. */
+    public record PlacedObject(String name, boolean ellipse, double x, double y, double w, double h) {}
 
-    public record SolvedLevel(PublishedLevel level, List<Answer> answers) {}
+    public record SolvedLevel(PublishedLevel level, List<PlacedObject> placedObjects) {}
 
     private final JdbcClient jdbc;
 
@@ -31,7 +31,7 @@ public class PublishedLevels {
         this.jdbc = jdbc;
     }
 
-    /** Every level with its answers, the newest first. */
+    /** Newest first. */
     public List<SolvedLevel> findAll() {
         return findSolved("true", Map.of());
     }
@@ -41,7 +41,7 @@ public class PublishedLevels {
     }
 
     private List<SolvedLevel> findSolved(String condition, Map<String, ?> params) {
-        Map<PublishedLevel, List<Answer>> answers = new LinkedHashMap<>();
+        Map<PublishedLevel, List<PlacedObject>> objectsByLevel = new LinkedHashMap<>();
         jdbc.sql("""
                         select l.slug, l.image_url, l.width, l.height, l.difficulty, l.featured_on,
                                coalesce(l.manifest ->> 'theme', l.slug) as theme,
@@ -58,11 +58,11 @@ public class PublishedLevels {
                     var level = new PublishedLevel(row.getString("slug"), row.getString("image_url"),
                             row.getInt("width"), row.getInt("height"), row.getInt("difficulty"), row.getString("theme"),
                             row.getObject("featured_on", LocalDate.class));
-                    answers.computeIfAbsent(level, added -> new ArrayList<>()).add(new Answer(row.getString("name"),
+                    objectsByLevel.computeIfAbsent(level, added -> new ArrayList<>()).add(new PlacedObject(row.getString("name"),
                             row.getString("shape").equals("ELLIPSE"), row.getDouble("x"), row.getDouble("y"),
                             row.getDouble("w"), row.getDouble("h")));
                 });
-        return answers.entrySet().stream().map(entry -> new SolvedLevel(entry.getKey(), entry.getValue())).toList();
+        return objectsByLevel.entrySet().stream().map(entry -> new SolvedLevel(entry.getKey(), entry.getValue())).toList();
     }
 
     /** Those of the slugs that are in the catalog. */
@@ -87,7 +87,10 @@ public class PublishedLevels {
                 .param("slug", slug).query(LocalDate.class).optional();
     }
 
-    /** The theme of a day's puzzle. Empty when the day has none. */
+    public boolean hasDaily(LocalDate date) {
+        return findDailyTheme(date).isPresent();
+    }
+
     public Optional<String> findDailyTheme(LocalDate date) {
         return jdbc.sql("select coalesce(manifest ->> 'theme', slug) from levels where featured_on = :date")
                 .param("date", date).query(String.class).optional();

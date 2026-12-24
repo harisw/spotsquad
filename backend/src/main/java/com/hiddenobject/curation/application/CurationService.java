@@ -75,7 +75,7 @@ public class CurationService {
             return new ApproveResult.Approved(published.findFeaturedDate(level), true); // a second click
         }
         try {
-            importer.check(level, bundle.get());
+            importer.checkBundle(level, bundle.get());
             drafts.copyToApproved(runId, level);
             importer.importBundle(bundle.get());
         } catch (InvalidBundleException invalid) {
@@ -114,7 +114,7 @@ public class CurationService {
             if (!levels.contains(level)) continue;
             try {
                 BundleFiles bundle = drafts.findApprovedBundle(level).orElseThrow();
-                importer.check(level, bundle);
+                importer.checkBundle(level, bundle);
                 importer.importBundle(bundle);
                 imported.add(level);
             } catch (InvalidBundleException invalid) {
@@ -133,6 +133,6 @@ public class CurationService {
 
     /** Whether the day already has its puzzle. */
     public boolean hasDaily(LocalDate date) {
-        return published.findDailyTheme(date).isPresent();
+        return published.hasDaily(date);
     }
 }

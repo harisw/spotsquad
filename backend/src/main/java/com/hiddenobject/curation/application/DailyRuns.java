@@ -40,14 +40,14 @@ public class DailyRuns {
     /** Today, when it has no approved puzzle. The lobby then shows the newest one of the week. */
     public Optional<LocalDate> findTodayWithoutPuzzle() {
         LocalDate today = today();
-        return published.findDailyTheme(today).isPresent() ? Optional.empty() : Optional.of(today);
+        return published.hasDaily(today) ? Optional.empty() : Optional.of(today);
     }
 
     /** Safe to call at any time and as often as you like: a run's id is its date, so a day never gets two. */
     public void startMissing() {
         for (int ahead = 1; ahead <= settings.leadDays(); ahead++) {
             LocalDate date = today().plusDays(ahead);
-            if (published.findDailyTheme(date).isPresent() || !needsTheMachine(date)) continue;
+            if (published.hasDaily(date) || !needsTheMachine(date)) continue;
             if (!start(date)) return; // full or down: the next tick tries again
         }
     }

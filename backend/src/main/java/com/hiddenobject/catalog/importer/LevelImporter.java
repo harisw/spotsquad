@@ -16,6 +16,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
@@ -41,41 +42,26 @@ public class LevelImporter {
     }
 
     /** Refuses a bundle that can't be imported, or that is another level than expected. Changes nothing. */
-    public void check(String level, BundleFiles files) throws IOException {
+    public void checkBundle(String level, BundleFiles files) throws IOException {
         Manifest manifest = json.readValue(files.manifest(), Manifest.class);
         require(manifest.level().equals(level), "the manifest is for " + manifest.level());
-        check(manifest, json.readValue(files.answer(), Answer.class), files.scene());
+        checkRules(manifest, json.readValue(files.answer(), Answer.class), files.scene());
     }
 
     public void importBundle(BundleFiles files) throws IOException {
         String manifestJson = new String(files.manifest(), StandardCharsets.UTF_8);
         Manifest manifest = json.readValue(manifestJson, Manifest.class);
         Answer answer = json.readValue(files.answer(), Answer.class);
-        check(manifest, answer, files.scene());
+        checkRules(manifest, answer, files.scene());
 
-        // Publish first, outside the transaction: an upload can't roll back, so it goes before the
-        // part that can, and it's safe to repeat. The hash in the name means a new picture never
-        // hides behind a cached old one.
+        // With the hash in its name, a new picture never hides behind a cached old one.
         String fileName = manifest.level() + "-" + manifest.image().sha256().substring(0, 8) + ".png";
+        // Before the transaction, because an upload can't roll back.
         String imageUrl = scenes.publish(fileName, files.scene());
 
         transaction.executeWithoutResult(status -> {
             long levelId = upsertLevel(manifest, manifestJson, imageUrl);
-            jdbc.sql("delete from level_objects where level_id = :id").param("id", levelId).update();
-            Map<String, Placement> placements = answer.placements().stream()
-                    .collect(Collectors.toMap(Placement::slug, Function.identity()));
-            for (HiddenObject object : manifest.objects()) {
-                Region region = placements.get(object.slug()).region();
-                jdbc.sql("""
-                                insert into level_objects (level_id, object_id, shape, x, y, w, h)
-                                values (:level, :object, :shape, :x, :y, :w, :h)
-                                """)
-                        .param("level", levelId).param("object", upsertObject(object))
-                        .param("shape", region.shape())
-                        .param("x", region.x()).param("y", region.y())
-                        .param("w", region.w()).param("h", region.h())
-                        .update();
-            }
+            replacePlacements(levelId, manifest.objects(), answer.placements());
         });
         log.info("Imported level {} with {} objects, scene at {}", manifest.level(), manifest.objects().size(), imageUrl);
     }
@@ -101,6 +87,24 @@ public class LevelImporter {
                 .query(Long.class).single();
     }
 
+    private void replacePlacements(long levelId, List<HiddenObject> objects, List<Placement> placements) {
+        jdbc.sql("delete from level_objects where level_id = :id").param("id", levelId).update();
+        Map<String, Placement> placementBySlug = placements.stream()
+                .collect(Collectors.toMap(Placement::slug, Function.identity()));
+        for (HiddenObject object : objects) {
+            Region region = placementBySlug.get(object.slug()).region();
+            jdbc.sql("""
+                            insert into level_objects (level_id, object_id, shape, x, y, w, h)
+                            values (:level, :object, :shape, :x, :y, :w, :h)
+                            """)
+                    .param("level", levelId).param("object", upsertObject(object))
+                    .param("shape", region.shape())
+                    .param("x", region.x()).param("y", region.y())
+                    .param("w", region.w()).param("h", region.h())
+                    .update();
+        }
+    }
+
     private long upsertObject(HiddenObject object) {
         // The object dictionary is shared by every level: the first prompt label stays.
         // "set slug = excluded.slug" changes nothing; it's there so RETURNING gives the id.
@@ -120,29 +124,32 @@ public class LevelImporter {
         return id;
     }
 
-    /** The same rules as the pipeline's read_bundle, checked again: this side trusts nobody either. */
-    private static void check(Manifest manifest, Answer answer, byte[] scene) throws IOException {
+    /** The same rules as the pipeline's read_bundle. */
+    private static void checkRules(Manifest manifest, Answer answer, byte[] scene) throws IOException {
         require(manifest.schemaVersion() == 1 && answer.schemaVersion() == 1, "schema version must be 1");
         require(manifest.level().equals(answer.level()), "manifest and answer describe different levels");
-        require(manifest.difficulty() >= 1 && manifest.difficulty() <= Difficulty.HARDEST,
-                "difficulty must be between 1 and " + Difficulty.HARDEST);
-        Set<String> listed = manifest.objects().stream().map(HiddenObject::slug).collect(Collectors.toSet());
-        Set<String> placed = answer.placements().stream().map(Placement::slug).collect(Collectors.toSet());
-        require(listed.equals(placed) && placed.size() == answer.placements().size(),
+        require(manifest.difficulty() >= Difficulty.EASIEST && manifest.difficulty() <= Difficulty.HARDEST,
+                "difficulty must be between " + Difficulty.EASIEST + " and " + Difficulty.HARDEST);
+        Set<String> listedSlugs = manifest.objects().stream().map(HiddenObject::slug).collect(Collectors.toSet());
+        Set<String> placedSlugs = answer.placements().stream().map(Placement::slug).collect(Collectors.toSet());
+        require(listedSlugs.equals(placedSlugs) && placedSlugs.size() == answer.placements().size(),
                 "every object needs exactly one placement");
-        require(manifest.objects().stream().allMatch(o -> o.names().containsKey("en")),
+        require(manifest.objects().stream().allMatch(object -> object.names().containsKey("en")),
                 "every object needs an English name");
         require(sha256(scene).equals(manifest.image().sha256()), "scene.png does not match its checksum");
         BufferedImage image = ImageIO.read(new ByteArrayInputStream(scene));
         require(image != null && image.getWidth() == manifest.image().width()
                 && image.getHeight() == manifest.image().height(), "scene.png size does not match the manifest");
         for (Placement placement : answer.placements()) {
-            Region r = placement.region();
-            require(Set.of("RECT", "ELLIPSE").contains(r.shape())
-                            && r.x() >= 0 && r.y() >= 0 && r.w() > 0 && r.h() > 0
-                            && r.x() + r.w() <= 1 && r.y() + r.h() <= 1,
-                    "region of " + placement.slug() + " is not inside the image");
+            Region region = placement.region();
+            boolean knownShape = Set.of("RECT", "ELLIPSE").contains(region.shape());
+            require(knownShape && isInsideImage(region), "region of " + placement.slug() + " is not inside the image");
         }
+    }
+
+    private static boolean isInsideImage(Region region) {
+        return region.x() >= 0 && region.y() >= 0 && region.w() > 0 && region.h() > 0
+                && region.x() + region.w() <= 1 && region.y() + region.h() <= 1;
     }
 
     private static String sha256(byte[] data) {

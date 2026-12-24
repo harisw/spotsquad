@@ -44,6 +44,7 @@ class DailyRunsTest {
     void aPipelineThatFinishesEveryRunAtOnce() {
         when(drafts.findRun(anyString())).thenAnswer(call ->
                 Optional.ofNullable(saved.get(call.<String>getArgument(0))).map(run -> new SavedRun(run, Set.of())));
+        when(published.hasDaily(any())).thenAnswer(call -> approved.containsKey(call.<LocalDate>getArgument(0)));
         when(published.findDailyTheme(any())).thenAnswer(call -> Optional.ofNullable(approved.get(call.<LocalDate>getArgument(0))));
         when(pipeline.getThemes()).thenReturn(List.of("market", "park", "beach"));
         when(pipeline.start(any())).thenAnswer(call -> {
