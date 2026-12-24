@@ -2,7 +2,6 @@ package com.hiddenobject.curation.application;
 
 import java.util.List;
 
-/** A run with what became of each level. */
 public record RunReview(Run run, List<LevelReview> levels) {
 
     /** Worked out from where the level is now, never stored: run.json belongs to the pipeline. */
@@ -10,7 +9,7 @@ public record RunReview(Run run, List<LevelReview> levels) {
 
     public record LevelReview(Run.Level level, State state) {}
 
-    public long waiting() {
+    public long countWaiting() {
         return levels.stream().filter(level -> level.state() == State.WAITING).count();
     }
 }

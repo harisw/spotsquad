@@ -20,7 +20,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
-/** Reviewing what the pipeline made: the only way a level gets into the game without a command line. */
 @Service
 public class CurationService {
     private static final Logger log = LoggerFactory.getLogger(CurationService.class);
@@ -43,36 +42,33 @@ public class CurationService {
         return drafts.findRun(runId).map(this::review);
     }
 
-    /** The same for a run as the pipeline reports it right now, which can be newer than what it saved. */
+    /** @param live from the pipeline, so it can be newer than the saved run */
     public RunReview review(Run live) {
-        return review(new SavedRun(live, drafts.findRun(live.id()).map(SavedRun::waiting).orElse(Set.of())));
+        return review(new SavedRun(live, drafts.findRun(live.id()).map(SavedRun::waitingLevels).orElse(Set.of())));
     }
 
     private RunReview review(SavedRun saved) {
         Set<String> inCatalog = published.findExisting(saved.run().levels().stream().map(Run.Level::name).toList());
         List<LevelReview> levels = saved.run().levels().stream()
-                .map(level -> new LevelReview(level, state(level, saved.waiting(), inCatalog)))
+                .map(level -> new LevelReview(level, state(level, saved.waitingLevels(), inCatalog)))
                 .toList();
         return new RunReview(saved.run(), levels);
     }
 
-    private static State state(Run.Level level, Set<String> waiting, Set<String> inCatalog) {
-        boolean draftThere = waiting.contains(level.name());
-        if (inCatalog.contains(level.name())) return draftThere ? State.APPROVED_DRAFT_LEFT : State.APPROVED;
-        if (draftThere) return State.WAITING;
+    private static State state(Run.Level level, Set<String> waitingLevels, Set<String> inCatalog) {
+        boolean hasDraft = waitingLevels.contains(level.name());
+        if (inCatalog.contains(level.name())) return hasDraft ? State.APPROVED_DRAFT_LEFT : State.APPROVED;
+        if (hasDraft) return State.WAITING;
         return level.status() == Run.LevelStatus.BUILT ? State.REJECTED : State.NOT_BUILT;
     }
 
-    /**
-     * Puts a draft into the game. The draft is deleted last, so after a failure everything is still there, and every
-     * step can be repeated: approving twice is harmless.
-     */
+    /** Deletes the draft last, so after a failure it can be approved again. */
     public ApproveResult approve(String runId, String level) {
-        Optional<LocalDate> day = drafts.findRun(runId).flatMap(saved -> saved.run().dailyDate());
+        Optional<LocalDate> dailyDate = drafts.findRun(runId).flatMap(saved -> saved.run().dailyDate());
         Optional<BundleFiles> bundle = drafts.findBundle(runId, level);
         if (bundle.isEmpty()) {
             if (published.findExisting(List.of(level)).isEmpty()) return new ApproveResult.NotFound();
-            return new ApproveResult.Approved(published.findFeaturedDate(level), true); // a second click
+            return new ApproveResult.Approved(published.findFeaturedDate(level), true);
         }
         try {
             importer.checkBundle(level, bundle.get());
@@ -84,7 +80,7 @@ public class CurationService {
             throw new UncheckedIOException(e);
         }
         // Only one level of the run can have the day. The others join the random pool.
-        day.ifPresent(date -> published.feature(level, date));
+        dailyDate.ifPresent(date -> published.feature(level, date));
         log.info("Approved level {} of run {}", level, runId);
         return new ApproveResult.Approved(published.findFeaturedDate(level), deleteDraft(runId, level));
     }
@@ -99,14 +95,14 @@ public class CurationService {
         }
     }
 
-    /** Approved levels the game doesn't have: approved on the command line, or before the database was replaced. */
+    /** For example approved on the command line, or before the database was replaced. */
     public List<String> findNotImported() {
         Set<String> approved = drafts.findApproved();
         Set<String> inCatalog = published.findExisting(approved);
         return approved.stream().filter(level -> !inCatalog.contains(level)).sorted().toList();
     }
 
-    /** Puts approved levels into the game. An invalid one doesn't stop the others. */
+    /** An invalid level doesn't stop the others. */
     public ImportResult importApproved(Collection<String> levels) {
         List<String> imported = new ArrayList<>();
         List<String> problems = new ArrayList<>();
@@ -131,7 +127,6 @@ public class CurationService {
         log.info("Rejected level {} of run {}", level, runId);
     }
 
-    /** Whether the day already has its puzzle. */
     public boolean hasDaily(LocalDate date) {
         return published.hasDaily(date);
     }

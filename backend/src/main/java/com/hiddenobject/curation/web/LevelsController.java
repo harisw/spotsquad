@@ -30,7 +30,7 @@ class LevelsController {
 
     @GetMapping
     String levels(Model model) {
-        model.addAttribute("runs", curation.findRuns().stream().filter(review -> review.waiting() > 0).toList());
+        model.addAttribute("runs", curation.findRuns().stream().filter(review -> review.countWaiting() > 0).toList());
         model.addAttribute("notImported", curation.findNotImported());
         model.addAttribute("published", published.findAll());
         return "admin/levels";

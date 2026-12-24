@@ -59,17 +59,16 @@ class AdminController {
         List<RunReview> runs = curation.findRuns();
         model.addAttribute("runs", runs);
         model.addAttribute("queued", runs.stream().filter(review -> !review.run().isOver()).count());
-        List<String> themes = orNone(pipeline::getThemes);
+        List<String> themes = emptyIfUnavailable(pipeline::getThemes);
         model.addAttribute("themes", themes);
-        model.addAttribute("styles", themes.isEmpty() ? themes : orNone(pipeline::getStyles)); // don't wait for it twice
+        model.addAttribute("styles", themes.isEmpty() ? themes : emptyIfUnavailable(pipeline::getStyles)); // don't wait for it twice
         dailies.findTodayWithoutPuzzle().ifPresent(today -> model.addAttribute("missingDaily", today));
         model.addAttribute("hardest", Difficulty.HARDEST);
         model.addAttribute("seed", ThreadLocalRandom.current().nextInt(1_000_000));
         return "admin/runs";
     }
 
-    /** Empty when the pipeline doesn't answer. The page then says so, and still shows the runs. */
-    private static List<String> orNone(Supplier<List<String>> answer) {
+    private static List<String> emptyIfUnavailable(Supplier<List<String>> answer) {
         try {
             return answer.get();
         } catch (Pipeline.PipelineUnavailableException e) {
@@ -86,7 +85,7 @@ class AdminController {
 
     /** For a run that stopped early, for example when the credits were used up. */
     @PostMapping(RUN + "/continue")
-    String proceed(@PathVariable String run, RedirectAttributes flash) {
+    String continueRun(@PathVariable String run, RedirectAttributes flash) {
         Run stopped = drafts.findRun(run).orElseThrow(AdminController::notFound).run();
         queue(new Pipeline.RunRequest(stopped.id(), stopped.theme(), stopped.style(), stopped.levels().size(),
                 stopped.seed(), stopped.difficulty()), flash);

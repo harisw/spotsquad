@@ -9,8 +9,8 @@ import java.util.Set;
 /** The drafts bucket: every recent run, and its levels until someone has reviewed them. */
 public interface Drafts {
 
-    /** @param waiting the names of the levels whose draft is still there */
-    record SavedRun(Run run, Set<String> waiting) {}
+    /** @param waitingLevels those whose draft is still there */
+    record SavedRun(Run run, Set<String> waitingLevels) {}
 
     /** Newest first. */
     List<SavedRun> findRuns();

@@ -18,27 +18,27 @@ import java.util.stream.Collectors;
 
 /** {@code <run>/run.json} and {@code <run>/<level>/}, as the pipeline writes them (pipeline/README.md, "The service"). */
 class R2Drafts implements Drafts {
-    private static final String RUN = "/run.json";
+    private static final String RUN_FILE = "/run.json";
     private static final String MANIFEST = "manifest.json";
 
     private final ObjectProvider<S3Client> r2; // asked for on first use: the game starts without R2 credentials
     private final JsonMapper json;
-    private final String drafts;
-    private final String bundles;
+    private final String draftsBucket;
+    private final String bundlesBucket;
 
-    R2Drafts(ObjectProvider<S3Client> r2, JsonMapper json, String drafts, String bundles) {
+    R2Drafts(ObjectProvider<S3Client> r2, JsonMapper json, String draftsBucket, String bundlesBucket) {
         this.r2 = r2;
         this.json = json;
-        this.drafts = drafts;
-        this.bundles = bundles;
+        this.draftsBucket = draftsBucket;
+        this.bundlesBucket = bundlesBucket;
     }
 
     @Override
     public List<SavedRun> findRuns() {
-        Set<String> keys = findKeys(drafts, "");
+        Set<String> keys = findKeys(draftsBucket, "");
         return keys.stream()
-                .filter(key -> key.endsWith(RUN))
-                .map(key -> key.substring(0, key.length() - RUN.length()))
+                .filter(key -> key.endsWith(RUN_FILE))
+                .map(key -> key.substring(0, key.length() - RUN_FILE.length()))
                 .flatMap(runId -> findSaved(runId, keys).stream())
                 .sorted(Comparator.comparing((SavedRun saved) -> saved.run().createdAt()).reversed())
                 .toList();
@@ -46,39 +46,39 @@ class R2Drafts implements Drafts {
 
     @Override
     public Optional<SavedRun> findRun(String runId) {
-        return findSaved(runId, findKeys(drafts, runId + "/"));
+        return findSaved(runId, findKeys(draftsBucket, runId + "/"));
     }
 
     private Optional<SavedRun> findSaved(String runId, Set<String> keys) {
-        return findFile(drafts, runId + RUN).map(file -> {
+        return findFile(draftsBucket, runId + RUN_FILE).map(file -> {
             var run = RunMapper.fromJson(new String(file, StandardCharsets.UTF_8));
             // The manifest is written last and deleted last: with one, the draft counts as there.
-            Set<String> waiting = run.levels().stream()
+            Set<String> waitingLevels = run.levels().stream()
                     .map(level -> level.name())
                     .filter(level -> keys.contains(key(runId, level, MANIFEST)))
                     .collect(Collectors.toSet());
-            return new SavedRun(run, waiting);
+            return new SavedRun(run, waitingLevels);
         });
     }
 
     @Override
     public Optional<DraftManifest> findManifest(String runId, String level) {
-        return findFile(drafts, key(runId, level, MANIFEST)).map(file -> json.readValue(file, DraftManifest.class));
+        return findFile(draftsBucket, key(runId, level, MANIFEST)).map(file -> json.readValue(file, DraftManifest.class));
     }
 
     @Override
     public Optional<byte[]> findPreview(String runId, String level) {
-        return findFile(drafts, key(runId, level, "preview.png"));
+        return findFile(draftsBucket, key(runId, level, "preview.png"));
     }
 
     @Override
     public Optional<BundleFiles> findBundle(String runId, String level) {
-        return findBundleIn(drafts, runId + "/" + level);
+        return findBundleIn(draftsBucket, runId + "/" + level);
     }
 
     @Override
     public Set<String> findApproved() {
-        return findKeys(bundles, "").stream()
+        return findKeys(bundlesBucket, "").stream()
                 .filter(key -> key.endsWith("/" + MANIFEST)) // written last: with one, the bundle is complete
                 .map(key -> key.substring(0, key.length() - MANIFEST.length() - 1))
                 .collect(Collectors.toSet());
@@ -86,7 +86,7 @@ class R2Drafts implements Drafts {
 
     @Override
     public Optional<BundleFiles> findApprovedBundle(String level) {
-        return findBundleIn(bundles, level);
+        return findBundleIn(bundlesBucket, level);
     }
 
     private Optional<BundleFiles> findBundleIn(String bucket, String folder) {
@@ -99,15 +99,15 @@ class R2Drafts implements Drafts {
     public void copyToApproved(String runId, String level) {
         for (String file : List.of("scene.png", "answer.json", MANIFEST)) { // the manifest last, like the pipeline
             r2.getObject().copyObject(copy -> copy
-                    .sourceBucket(drafts).sourceKey(key(runId, level, file))
-                    .destinationBucket(bundles).destinationKey(level + "/" + file));
+                    .sourceBucket(draftsBucket).sourceKey(key(runId, level, file))
+                    .destinationBucket(bundlesBucket).destinationKey(level + "/" + file));
         }
     }
 
     @Override
     public void delete(String runId, String level) {
         for (String file : List.of("preview.png", "scene.png", "answer.json", MANIFEST)) {
-            r2.getObject().deleteObject(delete -> delete.bucket(drafts).key(key(runId, level, file)));
+            r2.getObject().deleteObject(delete -> delete.bucket(draftsBucket).key(key(runId, level, file)));
         }
     }
 

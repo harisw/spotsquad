@@ -15,10 +15,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.SplittableRandom;
 
-/**
- * Sees to it that the next days each have a run to pick a puzzle from. It only starts runs: nothing is published
- * until someone approves it, because a model can draw something unfair or inappropriate.
- */
+/** Starts a run for each of the next days. It publishes nothing: a person has to approve what the models draw. */
 @Service
 public class DailyRuns {
     private static final Logger log = LoggerFactory.getLogger(DailyRuns.class);
@@ -37,28 +34,27 @@ public class DailyRuns {
         this.clock = clock;
     }
 
-    /** Today, when it has no approved puzzle. The lobby then shows the newest one of the week. */
     public Optional<LocalDate> findTodayWithoutPuzzle() {
         LocalDate today = today();
         return published.hasDaily(today) ? Optional.empty() : Optional.of(today);
     }
 
-    /** Safe to call at any time and as often as you like: a run's id is its date, so a day never gets two. */
+    /** Safe to repeat: a run's id is its date, so a day never gets two. */
     public void startMissing() {
         for (int ahead = 1; ahead <= settings.leadDays(); ahead++) {
             LocalDate date = today().plusDays(ahead);
-            if (published.hasDaily(date) || !needsTheMachine(date)) continue;
-            if (!start(date)) return; // full or down: the next tick tries again
+            if (published.hasDaily(date) || !needsRun(date)) continue;
+            if (!startRun(date)) return; // the next tick tries again
         }
     }
 
-    /** No run yet, or one that stopped early: the same id continues it. A finished one waits for a person. */
-    private boolean needsTheMachine(LocalDate date) {
+    /** Also when a run stopped early: the same id continues it. */
+    private boolean needsRun(LocalDate date) {
         Optional<SavedRun> saved = drafts.findRun(Run.dailyId(date));
         return saved.isEmpty() || saved.get().run().status() != Run.Status.SUCCEEDED;
     }
 
-    private boolean start(LocalDate date) {
+    private boolean startRun(LocalDate date) {
         List<String> themes;
         try {
             themes = pipeline.getThemes();
