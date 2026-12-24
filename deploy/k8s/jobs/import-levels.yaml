@@ -20,7 +20,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: import-levels
-          image: ghcr.io/harisw/spotsquad-backend:52097f75455b0d82e0b44d54bbdffe116eb27bbe
+          image: ghcr.io/harisw/spotsquad-backend:e39f31ce5f3f0288b0ae23fd0ad82a5fdccbfbd1
           args:
             - --spring.main.web-application-type=none
             - --catalog.import-from=r2://hidden-object-bundles
