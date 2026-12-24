@@ -13,20 +13,15 @@ import java.io.IOException;
 import java.time.Duration;
 
 /**
- * A room counts its players' sockets, on every replica (ADR-16). A replica that stops must give its sockets back,
- * or their players stay "online" forever: the room never expires and its host never changes.
- * <ul>
- *   <li>Stopping normally (a deploy), it leaves for each of its sockets itself, before Redis goes away.</li>
- *   <li>Crashing (an OOM kill, a lost server), it can't. Its heartbeat stops, and another replica leaves for it,
- *   from the record of its sockets that {@link RoomConnections} keeps in Redis.</li>
- * </ul>
+ * Players must not stay online after their replica stops. On a normal stop it leaves for its own sockets; after a
+ * crash its heartbeat stops, and another replica leaves for them (ADR-16).
  */
 @Component
-@ConditionalOnWebApplication // the level import has no sockets
+@ConditionalOnWebApplication
 class ReplicaPresence implements SmartLifecycle {
     private static final Logger log = LoggerFactory.getLogger(ReplicaPresence.class);
     private static final String REPLICAS = "spotsquad:replicas";
-    private static final Duration ALIVE_FOR = Duration.ofSeconds(15); // three missed heartbeats
+    private static final Duration ALIVE_FOR = Duration.ofSeconds(15);
 
     private final StringRedisTemplate redis;
     private final RoomConnections connections;
@@ -49,7 +44,6 @@ class ReplicaPresence implements SmartLifecycle {
     void leaveForDeadReplicas() {
         for (String replica : redis.opsForSet().members(REPLICAS)) {
             if (replica.equals(connections.replicaId()) || Boolean.TRUE.equals(redis.hasKey(aliveKey(replica)))) continue;
-            // Every replica runs this. The first one to claim the dead replica cleans up after it; the rest skip it.
             Boolean claimed = redis.opsForValue().setIfAbsent("spotsquad:cleanup:" + replica, connections.replicaId(),
                     Duration.ofMinutes(1));
             if (!Boolean.TRUE.equals(claimed)) continue;
@@ -74,10 +68,7 @@ class ReplicaPresence implements SmartLifecycle {
         return running;
     }
 
-    /**
-     * Stopped after the web server (its phases are near Integer.MAX_VALUE, and higher phases stop first) and before
-     * the Redis connection factory (phase 0): the sockets are closed, and Redis can still record that they left.
-     */
+    /** Higher phases stop first: this must stop after the web server and before the Redis connection (phase 0). */
     @Override
     public int getPhase() {
         return 1;

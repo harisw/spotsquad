@@ -149,6 +149,40 @@ class RedisRoomStoreTest {
         assertThat(store.read(code, Room::view)).isEmpty();
     }
 
+    @Test
+    void anExpiredRoomsDeadlineIsForgotten() {
+        RedisRoomStore store = replica();
+        String code = store.create();
+        store.update(code, room -> room.join(new Player("ann", "Ann")));
+        store.update(code, room -> room.start("ann", LEVEL, GameMode.TIME_ATTACK));
+        redis.delete("spotsquad:room:" + code);
+        clock.advance(Duration.ofMinutes(2));
+        assertThat(store.findCodesPastDeadline(clock.instant())).containsExactly(code);
+
+        assertThat(store.update(code, Room::endIfTimeUp)).isEmpty();
+
+        assertThat(store.findCodesPastDeadline(clock.instant())).isEmpty();
+    }
+
+    @Test
+    void aCommandRunsAgainWhenAnotherReplicaSavedFirst() {
+        RedisRoomStore store = replica();
+        String code = store.create();
+        List<Integer> playersSeen = new ArrayList<>();
+
+        store.update(code, room -> {
+            playersSeen.add(room.view().players().size());
+            boolean firstRun = playersSeen.size() == 1;
+            if (firstRun) {
+                replica().update(code, other -> other.join(new Player("bob", "Bob")));
+            }
+            return room.join(new Player("ann", "Ann"));
+        });
+
+        assertThat(playersSeen).containsExactly(0, 1);
+        assertThat(store.read(code, Room::view).orElseThrow().players()).hasSize(2);
+    }
+
     private Duration ttlOf(String code) {
         Long millis = redis.getExpire("spotsquad:room:" + code, TimeUnit.MILLISECONDS);
         return Duration.ofMillis(millis == null ? -1 : millis);

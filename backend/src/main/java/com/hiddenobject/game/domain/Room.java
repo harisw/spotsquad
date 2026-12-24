@@ -5,10 +5,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
 
-/**
- * The rules of one room. Not thread-safe, and it needn't be: a store hands each command its own copy, and saves
- * that copy only if nobody saved a newer one meanwhile.
- */
+/** Not thread-safe: every command works on its own copy (see RoomStore.update). */
 public final class Room {
     public static final int MAX_PLAYERS = 4;
     static final Duration WRONG_CLICK_COOLDOWN = Duration.ofSeconds(2);
