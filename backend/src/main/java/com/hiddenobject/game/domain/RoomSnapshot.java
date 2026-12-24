@@ -22,7 +22,7 @@ public record RoomSnapshot(String code, List<Player> players, Map<String, Intege
     }
 
     /** Somebody has a socket open in this room. */
-    public boolean anyoneConnected() {
+    public boolean hasConnectedPlayers() {
         return !connections.isEmpty();
     }
 }

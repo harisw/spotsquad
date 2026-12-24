@@ -89,7 +89,7 @@ class CurationServiceTest {
 
         assertThat(curation.approve(RUN, LEVEL)).isEqualTo(new ApproveResult.Approved(Optional.of(DAY), true));
 
-        assertThat(catalog.dailyLevel(DAY, "en")).hasValueSatisfying(level -> assertThat(level.objects()).hasSize(8));
+        assertThat(catalog.findDailyLevel(DAY, "en")).hasValueSatisfying(level -> assertThat(level.objects()).hasSize(8));
         assertThat(keys("bundles")).containsExactlyInAnyOrder(
                 "city-market/scene.png", "city-market/answer.json", "city-market/manifest.json");
         assertThat(keys("drafts")).containsExactly(RUN + "/run.json"); // the run is still there to look at
@@ -122,11 +122,11 @@ class CurationServiceTest {
             s3.putObject(request -> request.bucket("bundles").key(LEVEL + "/" + file), RequestBody.fromBytes(content));
             s3.putObject(request -> request.bucket("bundles").key("renamed/" + file), RequestBody.fromBytes(content));
         }
-        assertThat(curation.notImported()).containsExactly(LEVEL, "renamed");
+        assertThat(curation.findNotImported()).containsExactly(LEVEL, "renamed");
 
         assertThat(curation.importApproved(List.of(LEVEL, "renamed", "nowhere"))).isEqualTo(
                 new ImportResult(List.of(LEVEL), List.of("renamed: the manifest is for " + LEVEL)));
-        assertThat(curation.notImported()).containsExactly("renamed");
+        assertThat(curation.findNotImported()).containsExactly("renamed");
         assertThat(jdbc.sql("select slug from levels").query(String.class).list()).containsExactly(LEVEL);
     }
 
@@ -156,13 +156,13 @@ class CurationServiceTest {
 
     @Test
     void theReviewPageGetsItsDetails() {
-        assertThat(drafts.manifest(RUN, LEVEL)).hasValueSatisfying(manifest -> {
+        assertThat(drafts.findManifest(RUN, LEVEL)).hasValueSatisfying(manifest -> {
             assertThat(manifest.objects()).hasSize(8);
             assertThat(manifest.provenance().steps()).isNotNull();
         });
-        assertThat(drafts.preview(RUN, LEVEL)).hasValue(new byte[]{1});
-        assertThat(drafts.preview(RUN, "nothing")).isEmpty();
-        assertThat(curation.run("manual-1")).isEmpty();
+        assertThat(drafts.findPreview(RUN, LEVEL)).hasValue(new byte[]{1});
+        assertThat(drafts.findPreview(RUN, "nothing")).isEmpty();
+        assertThat(curation.findRun("manual-1")).isEmpty();
     }
 
     @Test
@@ -170,12 +170,12 @@ class CurationServiceTest {
         String manifest = Files.readString(FIXTURE.resolve("manifest.json"))
                 .replaceFirst("\"seed\": *\\d+", "\"seed\": 12809902078934593399");
         put(draft("manifest.json"), manifest.getBytes(StandardCharsets.UTF_8));
-        assertThat(drafts.manifest(RUN, LEVEL)).hasValueSatisfying(
+        assertThat(drafts.findManifest(RUN, LEVEL)).hasValueSatisfying(
                 found -> assertThat(found.provenance().seed()).isEqualTo("12809902078934593399"));
     }
 
     private State state() {
-        return curation.runs().getFirst().levels().getFirst().state();
+        return curation.findRuns().getFirst().levels().getFirst().state();
     }
 
     private static String draft(String file) {

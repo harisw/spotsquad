@@ -67,10 +67,10 @@ class AdminPagesTest {
     void oneRunningRunWithADraft() {
         jdbc.sql("delete from levels").update();
         var saved = new SavedRun(run(Run.Status.RUNNING), Set.of(LEVEL));
-        when(drafts.runs()).thenReturn(List.of(saved));
-        when(drafts.run(ID)).thenReturn(Optional.of(saved));
-        when(pipeline.themes()).thenReturn(List.of("market", "park"));
-        when(pipeline.styles()).thenReturn(List.of("painted-anime", "animated-3d"));
+        when(drafts.findRuns()).thenReturn(List.of(saved));
+        when(drafts.findRun(ID)).thenReturn(Optional.of(saved));
+        when(pipeline.getThemes()).thenReturn(List.of("market", "park"));
+        when(pipeline.getStyles()).thenReturn(List.of("painted-anime", "animated-3d"));
     }
 
     @Test
@@ -86,7 +86,7 @@ class AdminPagesTest {
 
     @Test
     void stillListsTheRunsWhenThePipelineIsDown() throws Exception {
-        when(pipeline.themes()).thenThrow(new Pipeline.PipelineUnavailableException(new RuntimeException()));
+        when(pipeline.getThemes()).thenThrow(new Pipeline.PipelineUnavailableException(new RuntimeException()));
         mvc.perform(get("/admin").with(admin())).andExpect(status().isOk())
                 .andExpect(content().string(containsString("doesn't answer")))
                 .andExpect(content().string(containsString(ID)));
@@ -95,7 +95,7 @@ class AdminPagesTest {
     @Test
     void saysHowManyRunsAreInTheQueue() throws Exception {
         mvc.perform(get("/admin").with(admin())).andExpect(content().string(containsString("1 waiting or running")));
-        when(drafts.runs()).thenReturn(List.of(new SavedRun(run(Run.Status.SUCCEEDED), Set.of())));
+        when(drafts.findRuns()).thenReturn(List.of(new SavedRun(run(Run.Status.SUCCEEDED), Set.of())));
         mvc.perform(get("/admin").with(admin())).andExpect(content().string(not(containsString("waiting or running"))));
     }
 
@@ -104,7 +104,7 @@ class AdminPagesTest {
         mvc.perform(get("/admin/runs/" + ID).with(admin())).andExpect(content().string(not(containsString("/continue"))));
         var missing = new Run.Level(LEVEL, "painted-anime", Run.LevelStatus.PENDING, "", List.of());
         var stopped = new Run(ID, Run.Status.FAILED, "market", "", 2, 7, List.of(missing), "no credits", "", Instant.EPOCH);
-        when(drafts.run(ID)).thenReturn(Optional.of(new SavedRun(stopped, Set.of())));
+        when(drafts.findRun(ID)).thenReturn(Optional.of(new SavedRun(stopped, Set.of())));
         when(pipeline.start(any())).thenReturn(new StartRunResult.Started(run(Run.Status.QUEUED)));
         mvc.perform(get("/admin/runs/" + ID).with(admin())).andExpect(content().string(containsString("/continue")));
         mvc.perform(post("/admin/runs/" + ID + "/continue").with(admin()).with(csrf()))
@@ -142,8 +142,8 @@ class AdminPagesTest {
     @Test
     void offersToImportApprovedLevelsThatAreNotInTheGame() throws Exception {
         mvc.perform(get("/admin/levels").with(admin())).andExpect(content().string(not(containsString("/levels/import"))));
-        when(drafts.approved()).thenReturn(Set.of("park-001"));
-        when(drafts.approvedBundle("park-001")).thenReturn(Optional.of(new BundleFiles(
+        when(drafts.findApproved()).thenReturn(Set.of("park-001"));
+        when(drafts.findApprovedBundle("park-001")).thenReturn(Optional.of(new BundleFiles(
                 """
                 {"schemaVersion": 1, "level": "park-002", "objects": []}""".getBytes(), new byte[0], new byte[0])));
         mvc.perform(get("/admin/levels").with(admin()))
@@ -176,7 +176,7 @@ class AdminPagesTest {
 
     @Test
     void aFinishedRunIsNotWatched() throws Exception {
-        when(drafts.run(ID)).thenReturn(Optional.of(new SavedRun(run(Run.Status.SUCCEEDED), Set.of())));
+        when(drafts.findRun(ID)).thenReturn(Optional.of(new SavedRun(run(Run.Status.SUCCEEDED), Set.of())));
         mvc.perform(get("/admin/runs/" + ID).with(admin())).andExpect(content().string(not(containsString("/admin/run.js"))));
     }
 
@@ -199,7 +199,7 @@ class AdminPagesTest {
     @Test
     void theReviewPageShowsTheObjectsThePromptsAndTheDay() throws Exception {
         var step = new DraftManifest.Step("a1-scene.png", "cloudflare", "flux", "A <busy> market", 1, 3000);
-        when(drafts.manifest(ID, LEVEL)).thenReturn(Optional.of(new DraftManifest(LEVEL, "market",
+        when(drafts.findManifest(ID, LEVEL)).thenReturn(Optional.of(new DraftManifest(LEVEL, "market",
                 List.of(new DraftManifest.HiddenObject("broom", "a straw broom", Map.of("en", "Broom"))),
                 new DraftManifest.Provenance(BigInteger.valueOf(7), "levelgen 0.1.0", null, List.of(step)))));
         mvc.perform(get("/admin/runs/" + ID + "/levels/" + LEVEL).with(admin())).andExpect(status().isOk())

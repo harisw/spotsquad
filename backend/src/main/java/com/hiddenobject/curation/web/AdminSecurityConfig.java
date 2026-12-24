@@ -47,7 +47,7 @@ class AdminSecurityConfig {
         // The first passkey can't ask for a passkey. Every later one does: otherwise a stolen password
         // would be enough to add a passkey of one's own, and the second factor would be worth nothing.
         AuthorizationManager<RequestAuthorizationContext> enrolment = (authentication, request) ->
-                (noPasskeyYet(jdbc) ? passwordOnly : bothFactors).authorize(authentication, request);
+                (hasNoPasskey(jdbc) ? passwordOnly : bothFactors).authorize(authentication, request);
 
         http.securityMatcher("/admin/**", "/login/**", "/logout", "/webauthn/**", "/default-ui.css")
                 .authorizeHttpRequests(requests -> requests
@@ -66,7 +66,7 @@ class AdminSecurityConfig {
         var toRequestedPage = new SavedRequestAwareAuthenticationSuccessHandler();
         toRequestedPage.setDefaultTargetUrl("/admin");
         return (request, response, authentication) -> {
-            if (noPasskeyYet(jdbc)) {
+            if (hasNoPasskey(jdbc)) {
                 response.sendRedirect(PASSKEY_PAGE);
             } else {
                 toRequestedPage.onAuthenticationSuccess(request, response, authentication);
@@ -74,7 +74,7 @@ class AdminSecurityConfig {
         };
     }
 
-    private static boolean noPasskeyYet(JdbcClient jdbc) {
+    private static boolean hasNoPasskey(JdbcClient jdbc) {
         return jdbc.sql("select count(*) from user_credentials").query(Long.class).single() == 0;
     }
 

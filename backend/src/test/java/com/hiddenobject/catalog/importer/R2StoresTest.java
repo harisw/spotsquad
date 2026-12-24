@@ -47,7 +47,7 @@ class R2StoresTest {
         s3.putObject(request -> request.bucket("bundles").key("half-uploaded/scene.png"), RequestBody.fromBytes(new byte[]{1}));
         R2BundleSource bundles = new R2BundleSource(s3, "bundles");
 
-        assertThat(bundles.levels()).containsExactly("city-market"); // no manifest, not a bundle yet
+        assertThat(bundles.findLevels()).containsExactly("city-market"); // no manifest, not a bundle yet
         BundleFiles files = bundles.read("city-market");
         assertThat(files.scene()).isEqualTo(Files.readAllBytes(FIXTURE.resolve("scene.png")));
 

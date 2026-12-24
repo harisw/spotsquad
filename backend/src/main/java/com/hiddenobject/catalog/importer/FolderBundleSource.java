@@ -14,7 +14,7 @@ class FolderBundleSource implements BundleSource {
     }
 
     @Override
-    public List<String> levels() throws IOException {
+    public List<String> findLevels() throws IOException {
         try (var folders = Files.list(root)) {
             return folders.filter(folder -> Files.isRegularFile(folder.resolve("manifest.json")))
                     .map(folder -> folder.getFileName().toString())

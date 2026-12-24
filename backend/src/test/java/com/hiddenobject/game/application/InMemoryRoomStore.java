@@ -39,7 +39,7 @@ final class InMemoryRoomStore implements RoomStore {
     }
 
     @Override
-    public List<String> pastDeadline(Instant now) {
+    public List<String> findCodesPastDeadline(Instant now) {
         return rooms.values().stream()
                 .map(Room::snapshot)
                 .filter(r -> r.state() == RoomState.PLAYING && r.deadline() != null && !r.deadline().isAfter(now))

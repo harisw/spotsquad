@@ -6,11 +6,11 @@
     <img loading="lazy" th:src="${level.imageUrl()}" th:width="${level.width()}" th:height="${level.height()}"
          alt="The scene, with every hidden object outlined">
     <svg aria-hidden="true" th:attr="viewBox=|0 0 ${level.width()} ${level.height()}|">
-        <th:block th:each="answer : ${solved.answers()}"
-                  th:with="x=${answer.x() * level.width()}, y=${answer.y() * level.height()}, w=${answer.w() * level.width()}, h=${answer.h() * level.height()}">
-            <ellipse th:if="${answer.ellipse()}" th:attr="cx=${x + w / 2},cy=${y + h / 2},rx=${w / 2},ry=${h / 2}"></ellipse>
-            <rect th:unless="${answer.ellipse()}" th:attr="x=${x},y=${y},width=${w},height=${h}"></rect>
-            <text th:if="${named}" th:attr="x=${x},y=${y - 8}" th:text="${answer.name()}"></text>
+        <th:block th:each="object : ${solved.placedObjects()}"
+                  th:with="x=${object.x() * level.width()}, y=${object.y() * level.height()}, w=${object.w() * level.width()}, h=${object.h() * level.height()}">
+            <ellipse th:if="${object.ellipse()}" th:attr="cx=${x + w / 2},cy=${y + h / 2},rx=${w / 2},ry=${h / 2}"></ellipse>
+            <rect th:unless="${object.ellipse()}" th:attr="x=${x},y=${y},width=${w},height=${h}"></rect>
+            <text th:if="${named}" th:attr="x=${x},y=${y - 8}" th:text="${object.name()}"></text>
         </th:block>
     </svg>
 </div>

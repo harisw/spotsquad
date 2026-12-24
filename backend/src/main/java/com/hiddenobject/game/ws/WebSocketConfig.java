@@ -12,6 +12,7 @@ import org.springframework.web.socket.config.annotation.WebSocketConfigurer;
 import org.springframework.web.socket.config.annotation.WebSocketHandlerRegistry;
 
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.Executors;
 
 @Configuration
 @EnableWebSocket
@@ -28,15 +29,16 @@ class WebSocketConfig implements WebSocketConfigurer {
     public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
         registry.addHandler(handler, "/ws")
                 .addInterceptors(new GameHandshakeInterceptor())
-                .setAllowedOrigins(properties.allowedOrigins().toArray(String[]::new));     //Prevent cross-site websocket hijacking
+                .setAllowedOrigins(properties.allowedOrigins().toArray(String[]::new)); // prevents cross-site WebSocket hijacking
     }
 
-    /** Every replica listens to the one channel that carries the rooms' broadcasts (ADR-16). */
     @Bean
-    @ConditionalOnWebApplication // the level import has no sockets, and needs no channel
+    @ConditionalOnWebApplication
     RedisMessageListenerContainer roomEvents(RedisConnectionFactory redis, RoomConnections connections) {
         var container = new RedisMessageListenerContainer();
         container.setConnectionFactory(redis);
+        // One thread, so messages arrive in the order they were sent. The default handles them in parallel.
+        container.setTaskExecutor(Executors.newSingleThreadExecutor(Thread.ofVirtual().factory()));
         container.addMessageListener((message, pattern) ->
                 connections.deliver(new String(message.getBody(), StandardCharsets.UTF_8)),
                 new ChannelTopic(RoomConnections.CHANNEL));

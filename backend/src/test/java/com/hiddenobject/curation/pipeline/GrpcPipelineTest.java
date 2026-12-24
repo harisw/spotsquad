@@ -62,8 +62,8 @@ class GrpcPipelineTest {
 
     @Test
     void readsThemesAndRuns() {
-        assertThat(pipeline.themes()).containsExactly("market", "park");
-        assertThat(pipeline.styles()).containsExactly("animated-3d");
+        assertThat(pipeline.getThemes()).containsExactly("market", "park");
+        assertThat(pipeline.getStyles()).containsExactly("animated-3d");
 
         var started = (StartRunResult.Started) start("daily-2026-12-19");
         assertThat(started.run().status()).isEqualTo(Run.Status.QUEUED);
@@ -87,7 +87,7 @@ class GrpcPipelineTest {
     void aPipelineThatIsDownIsReportedAsThat() throws InterruptedException {
         server.shutdownNow().awaitTermination();
         assertThat(start("manual-1")).isEqualTo(new StartRunResult.Unavailable());
-        assertThatThrownBy(pipeline::themes).isInstanceOf(Pipeline.PipelineUnavailableException.class);
+        assertThatThrownBy(pipeline::getThemes).isInstanceOf(Pipeline.PipelineUnavailableException.class);
         var events = new Events();
         pipeline.watch("manual-1", events);
         assertThat(events.next()).isEqualTo("unavailable");

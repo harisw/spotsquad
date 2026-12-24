@@ -56,20 +56,19 @@ class AdminController {
 
     @GetMapping
     String runs(Model model) {
-        List<RunReview> runs = curation.runs();
+        List<RunReview> runs = curation.findRuns();
         model.addAttribute("runs", runs);
         model.addAttribute("queued", runs.stream().filter(review -> !review.run().isOver()).count());
-        List<String> themes = orNone(pipeline::themes);
+        List<String> themes = emptyIfUnavailable(pipeline::getThemes);
         model.addAttribute("themes", themes);
-        model.addAttribute("styles", themes.isEmpty() ? themes : orNone(pipeline::styles)); // don't wait for it twice
-        dailies.todayWithoutPuzzle().ifPresent(today -> model.addAttribute("missingDaily", today));
+        model.addAttribute("styles", themes.isEmpty() ? themes : emptyIfUnavailable(pipeline::getStyles)); // don't wait for it twice
+        dailies.findTodayWithoutPuzzle().ifPresent(today -> model.addAttribute("missingDaily", today));
         model.addAttribute("hardest", Difficulty.HARDEST);
         model.addAttribute("seed", ThreadLocalRandom.current().nextInt(1_000_000));
         return "admin/runs";
     }
 
-    /** Empty when the pipeline doesn't answer. The page then says so, and still shows the runs. */
-    private static List<String> orNone(Supplier<List<String>> answer) {
+    private static List<String> emptyIfUnavailable(Supplier<List<String>> answer) {
         try {
             return answer.get();
         } catch (Pipeline.PipelineUnavailableException e) {
@@ -86,8 +85,8 @@ class AdminController {
 
     /** For a run that stopped early, for example when the credits were used up. */
     @PostMapping(RUN + "/continue")
-    String proceed(@PathVariable String run, RedirectAttributes flash) {
-        Run stopped = drafts.run(run).orElseThrow(AdminController::notFound).run();
+    String continueRun(@PathVariable String run, RedirectAttributes flash) {
+        Run stopped = drafts.findRun(run).orElseThrow(AdminController::notFound).run();
         queue(new Pipeline.RunRequest(stopped.id(), stopped.theme(), stopped.style(), stopped.levels().size(),
                 stopped.seed(), stopped.difficulty()), flash);
         return "redirect:/admin/runs/" + run;
@@ -106,7 +105,7 @@ class AdminController {
 
     @GetMapping(RUN)
     String run(@PathVariable String run, Model model) {
-        RunReview review = curation.run(run).orElseThrow(AdminController::notFound);
+        RunReview review = curation.findRun(run).orElseThrow(AdminController::notFound);
         model.addAttribute("review", review);
         String traceId = review.run().traceId();
         if (!traceUrl.isBlank() && !traceId.isBlank()) {
@@ -122,8 +121,8 @@ class AdminController {
 
     @GetMapping(LEVEL)
     String level(@PathVariable String run, @PathVariable String level, Model model) {
-        DraftManifest manifest = drafts.manifest(run, level).orElseThrow(AdminController::notFound);
-        RunReview review = curation.run(run).orElseThrow(AdminController::notFound);
+        DraftManifest manifest = drafts.findManifest(run, level).orElseThrow(AdminController::notFound);
+        RunReview review = curation.findRun(run).orElseThrow(AdminController::notFound);
         model.addAttribute("run", review.run());
         model.addAttribute("level", level);
         model.addAttribute("style", review.run().levels().stream()
@@ -138,7 +137,7 @@ class AdminController {
 
     @GetMapping(path = LEVEL + "/preview.png", produces = MediaType.IMAGE_PNG_VALUE)
     ResponseEntity<byte[]> preview(@PathVariable String run, @PathVariable String level) {
-        return ResponseEntity.of(drafts.preview(run, level));
+        return ResponseEntity.of(drafts.findPreview(run, level));
     }
 
     @PostMapping(LEVEL + "/approve")

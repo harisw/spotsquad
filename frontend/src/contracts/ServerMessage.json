@@ -184,11 +184,14 @@
     "PlayerJoined-1" : {
       "type" : "object",
       "properties" : {
+        "hostId" : {
+          "type" : "string"
+        },
         "player" : {
           "$ref" : "#/definitions/PlayerDto"
         }
       },
-      "required" : [ "player" ]
+      "required" : [ "hostId", "player" ]
     },
     "PlayerJoined-2" : {
       "allOf" : [ {

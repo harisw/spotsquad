@@ -14,11 +14,9 @@ class ObjectEntity {
     private Long id;
 
     private String slug;
-    private String promptLabel;
 
     protected ObjectEntity() {}
 
     public Long getId() { return id; }
     public String getSlug() { return slug; }
-    public String getPromptLabel() { return promptLabel; }
 }

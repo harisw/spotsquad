@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
 
+/** Not thread-safe: every command works on its own copy (see RoomStore.update). */
 public final class Room {
     public static final int MAX_PLAYERS = 4;
     static final Duration WRONG_CLICK_COOLDOWN = Duration.ofSeconds(2);
@@ -51,7 +52,7 @@ public final class Room {
         return room;
     }
 
-    public synchronized RoomSnapshot snapshot() {
+    public RoomSnapshot snapshot() {
         return new RoomSnapshot(code, List.copyOf(players.values()), connections, foundBy, cooldownUntil,
                 state, level, mode, startedAt, deadline, result);
     }
@@ -60,26 +61,26 @@ public final class Room {
         return code;
     }
 
-    public synchronized JoinResult join(Player player) {
+    public JoinResult join(Player player) {
         boolean known = players.containsKey(player.id());
         if (!known && players.size() >= MAX_PLAYERS) return new JoinResult.Full();
         players.putIfAbsent(player.id(), player);
-        int before = connections.getOrDefault(player.id(), 0);
-        connections.put(player.id(), before +1);
-        return new JoinResult.Joined(before == 0, view());
+        int openSockets = connections.getOrDefault(player.id(), 0);
+        connections.put(player.id(), openSockets + 1);
+        return new JoinResult.Joined(openSockets == 0, view());
     }
 
-    public synchronized DisconnectResult disconnect(String playerId) {
-        int left = connections.getOrDefault(playerId, 0) - 1;
-        if (left > 0) {
-            connections.put(playerId, left);
+    public DisconnectResult disconnect(String playerId) {
+        int remainingSockets = connections.getOrDefault(playerId, 0) - 1;
+        if (remainingSockets > 0) {
+            connections.put(playerId, remainingSockets);
             return new DisconnectResult(false, hostId());
         }
         connections.remove(playerId);
         return new DisconnectResult(true, hostId());
     }
 
-    public synchronized StartResult start(String playerId, Level nextLevel, GameMode nextMode) {
+    public StartResult start(String playerId, Level nextLevel, GameMode nextMode) {
         if (!playerId.equals(hostId())) return new StartResult.NotHost();
         if (state == RoomState.PLAYING) return new StartResult.AlreadyPlaying();
 
@@ -94,13 +95,13 @@ public final class Room {
         return new StartResult.Started(level, mode);
     }
 
-    public synchronized ClickOutcome click(String playerId, Point point) {
+    public ClickOutcome click(String playerId, Point point) {
         Instant now = clock.instant();
         if (!isRunning(now)) return new ClickOutcome.NotPlaying();
 
         Instant until = cooldownUntil.get(playerId);
         if (until != null && now.isBefore(until)) {
-            return new ClickOutcome.CoolingDown(Duration.between(now, until));
+            return new ClickOutcome.CoolingDown();
         }
 
         for (HiddenObject object : level.objects()) {
@@ -117,7 +118,7 @@ public final class Room {
         return new ClickOutcome.Miss(point, WRONG_CLICK_COOLDOWN);
     }
 
-    public synchronized GiveUpResult giveUp(String playerId) {
+    public GiveUpResult giveUp(String playerId) {
         if (!playerId.equals(hostId())) return new GiveUpResult.NotHost();
         Instant now = clock.instant();
         if (!isRunning(now)) return new GiveUpResult.NotPlaying();
@@ -125,12 +126,12 @@ public final class Room {
     }
 
     /** Ends the round if its time has run out. Empty if there was nothing to end, so it's safe to call at any time. */
-    public synchronized Optional<RoundResult> endIfTimeUp() {
+    public Optional<RoundResult> endIfTimeUp() {
         if (state != RoomState.PLAYING || isRunning(clock.instant())) return Optional.empty();
         return Optional.of(finish(RoundEnd.TIME_UP, deadline)); // the deadline, not now: we may notice a little late
     }
 
-    public synchronized RoomView view() {
+    public RoomView view() {
         List<RoomView.PlayerView> list = new ArrayList<>();
         for (Player p : players.values()) {
             list.add(new RoomView.PlayerView(p, connections.containsKey(p.id())));
@@ -146,7 +147,7 @@ public final class Room {
         return null;
     }
 
-    public synchronized boolean isHost(String playerId) {
+    public boolean isHost(String playerId) {
         return playerId.equals(hostId());
     }
 

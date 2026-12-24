@@ -15,10 +15,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.SplittableRandom;
 
-/**
- * Sees to it that the next days each have a run to pick a puzzle from. It only starts runs: nothing is published
- * until someone approves it, because a model can draw something unfair or inappropriate.
- */
+/** Starts a run for each of the next days. It publishes nothing: a person has to approve what the models draw. */
 @Service
 public class DailyRuns {
     private static final Logger log = LoggerFactory.getLogger(DailyRuns.class);
@@ -37,31 +34,30 @@ public class DailyRuns {
         this.clock = clock;
     }
 
-    /** Today, when it has no approved puzzle. The lobby then shows the newest one of the week. */
-    public Optional<LocalDate> todayWithoutPuzzle() {
+    public Optional<LocalDate> findTodayWithoutPuzzle() {
         LocalDate today = today();
-        return published.dailyTheme(today).isPresent() ? Optional.empty() : Optional.of(today);
+        return published.hasDaily(today) ? Optional.empty() : Optional.of(today);
     }
 
-    /** Safe to call at any time and as often as you like: a run's id is its date, so a day never gets two. */
+    /** Safe to repeat: a run's id is its date, so a day never gets two. */
     public void startMissing() {
         for (int ahead = 1; ahead <= settings.leadDays(); ahead++) {
             LocalDate date = today().plusDays(ahead);
-            if (published.dailyTheme(date).isPresent() || !needsTheMachine(date)) continue;
-            if (!start(date)) return; // full or down: the next tick tries again
+            if (published.hasDaily(date) || !needsRun(date)) continue;
+            if (!startRun(date)) return; // the next tick tries again
         }
     }
 
-    /** No run yet, or one that stopped early: the same id continues it. A finished one waits for a person. */
-    private boolean needsTheMachine(LocalDate date) {
-        Optional<SavedRun> saved = drafts.run(Run.dailyId(date));
+    /** Also when a run stopped early: the same id continues it. */
+    private boolean needsRun(LocalDate date) {
+        Optional<SavedRun> saved = drafts.findRun(Run.dailyId(date));
         return saved.isEmpty() || saved.get().run().status() != Run.Status.SUCCEEDED;
     }
 
-    private boolean start(LocalDate date) {
+    private boolean startRun(LocalDate date) {
         List<String> themes;
         try {
-            themes = pipeline.themes();
+            themes = pipeline.getThemes();
         } catch (Pipeline.PipelineUnavailableException e) {
             log.warn("No daily run for {}: the pipeline doesn't answer", date);
             return false;
@@ -70,7 +66,7 @@ public class DailyRuns {
             log.warn("No daily run for {}: the pipeline has no themes", date);
             return false;
         }
-        var request = new RunRequest(Run.dailyId(date), theme(date, themes), settings.style(),
+        var request = new RunRequest(Run.dailyId(date), chooseTheme(date, themes), settings.style(),
                 settings.levelsPerRun(), date.toEpochDay(), settings.difficulty());
         return switch (pipeline.start(request)) {
             case StartRunResult.Started(Run run) -> {
@@ -87,17 +83,17 @@ public class DailyRuns {
     }
 
     /** Random, but the same for a date every time, and never the theme of the day before if there's another. */
-    private String theme(LocalDate date, List<String> themes) {
-        Optional<String> dayBefore = themeOf(date.minusDays(1));
+    private String chooseTheme(LocalDate date, List<String> themes) {
+        Optional<String> dayBefore = findTheme(date.minusDays(1));
         List<String> candidates = new ArrayList<>(themes.stream().sorted().toList());
         if (candidates.size() > 1) dayBefore.ifPresent(candidates::remove);
         // Not java.util.Random: with seeds this close together, its first numbers are nearly the same.
         return candidates.get(new SplittableRandom(date.toEpochDay()).nextInt(candidates.size()));
     }
 
-    private Optional<String> themeOf(LocalDate date) {
-        return published.dailyTheme(date)
-                .or(() -> drafts.run(Run.dailyId(date)).map(saved -> saved.run().theme()));
+    private Optional<String> findTheme(LocalDate date) {
+        return published.findDailyTheme(date)
+                .or(() -> drafts.findRun(Run.dailyId(date)).map(saved -> saved.run().theme()));
     }
 
     private LocalDate today() {

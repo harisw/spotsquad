@@ -129,14 +129,14 @@ class RedisRoomStoreTest {
         String code = store.create();
         store.update(code, room -> room.join(new Player("ann", "Ann")));
         store.update(code, room -> room.start("ann", LEVEL, GameMode.TIME_ATTACK));
-        assertThat(store.pastDeadline(clock.instant())).isEmpty();
+        assertThat(store.findCodesPastDeadline(clock.instant())).isEmpty();
 
         clock.advance(Duration.ofMinutes(2));
-        assertThat(store.pastDeadline(clock.instant())).containsExactly(code);
+        assertThat(store.findCodesPastDeadline(clock.instant())).containsExactly(code);
 
         assertThat(store.update(code, Room::endIfTimeUp).orElseThrow()).isPresent();
         assertThat(store.update(code, Room::endIfTimeUp).orElseThrow()).isEmpty(); // the other replicas find nothing
-        assertThat(store.pastDeadline(clock.instant())).isEmpty();
+        assertThat(store.findCodesPastDeadline(clock.instant())).isEmpty();
     }
 
     @Test
@@ -147,6 +147,40 @@ class RedisRoomStoreTest {
 
         assertThat(store.update(code, room -> room.join(new Player("ann", "Ann")))).isEmpty();
         assertThat(store.read(code, Room::view)).isEmpty();
+    }
+
+    @Test
+    void anExpiredRoomsDeadlineIsForgotten() {
+        RedisRoomStore store = replica();
+        String code = store.create();
+        store.update(code, room -> room.join(new Player("ann", "Ann")));
+        store.update(code, room -> room.start("ann", LEVEL, GameMode.TIME_ATTACK));
+        redis.delete("spotsquad:room:" + code);
+        clock.advance(Duration.ofMinutes(2));
+        assertThat(store.findCodesPastDeadline(clock.instant())).containsExactly(code);
+
+        assertThat(store.update(code, Room::endIfTimeUp)).isEmpty();
+
+        assertThat(store.findCodesPastDeadline(clock.instant())).isEmpty();
+    }
+
+    @Test
+    void aCommandRunsAgainWhenAnotherReplicaSavedFirst() {
+        RedisRoomStore store = replica();
+        String code = store.create();
+        List<Integer> playersSeen = new ArrayList<>();
+
+        store.update(code, room -> {
+            playersSeen.add(room.view().players().size());
+            boolean firstRun = playersSeen.size() == 1;
+            if (firstRun) {
+                replica().update(code, other -> other.join(new Player("bob", "Bob")));
+            }
+            return room.join(new Player("ann", "Ann"));
+        });
+
+        assertThat(playersSeen).containsExactly(0, 1);
+        assertThat(store.read(code, Room::view).orElseThrow().players()).hasSize(2);
     }
 
     private Duration ttlOf(String code) {

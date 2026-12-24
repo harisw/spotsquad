@@ -22,29 +22,31 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
 
-/**
- * Rooms in Redis (ADR-16): one hash per room, {@code v} (its version) and {@code s} (its snapshot as JSON).
- * A save goes through only if the version is still the one that was read, which makes {@link #update} the room's
- * consistency boundary across every replica, the way {@code synchronized} was inside one JVM.
- */
+/** Rooms in Redis, saved with optimistic locking (ADR-16). */
 @Component
 class RedisRoomStore implements RoomStore {
     private static final String ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O or 1/I for readability
     private static final int CODE_LENGTH = 6;
-    private static final String DEADLINES = "spotsquad:deadlines"; // room code, scored by its round's deadline
-    private static final Duration CONNECTED_ROOM_TTL = Duration.ofHours(24); // a safety net: every save renews it
-    private static final int MAX_ATTEMPTS = 10; // four players clicking every 2 s rarely collide even twice
+    private static final String DEADLINES = "spotsquad:deadlines";
+    private static final String VERSION = "v";
+    private static final String SNAPSHOT = "s";
+    private static final String NEVER_SAVED = "0";
+    private static final Duration CONNECTED_ROOM_TTL = Duration.ofHours(24);
+    private static final int MAX_UPDATE_ATTEMPTS = 10;
 
-    // Writes only if the room's version is still ARGV[1], so two replicas can never both save the same version.
-    private static final RedisScript<Long> SAVE = RedisScript.of("""
-            local v = redis.call('HGET', KEYS[1], 'v') or '0'
-            if v ~= ARGV[1] then return 0 end
-            redis.call('HSET', KEYS[1], 'v', ARGV[2], 's', ARGV[3])
-            redis.call('PEXPIRE', KEYS[1], ARGV[4])
-            if ARGV[5] == '' then redis.call('ZREM', KEYS[2], ARGV[6])
-            else redis.call('ZADD', KEYS[2], ARGV[5], ARGV[6]) end
+    private static final RedisScript<Boolean> SAVE = RedisScript.of("""
+            local room, deadlines = unpack(KEYS)
+            local expectedVersion, snapshot, ttlMillis, deadline, code = unpack(ARGV)
+
+            local version = redis.call('HGET', room, 'v') or '0'
+            if version ~= expectedVersion then return 0 end
+
+            redis.call('HSET', room, 'v', version + 1, 's', snapshot)
+            redis.call('PEXPIRE', room, ttlMillis)
+            if deadline == '' then redis.call('ZREM', deadlines, code)
+            else redis.call('ZADD', deadlines, deadline, code) end
             return 1
-            """, Long.class);
+            """, Boolean.class);
 
     private final StringRedisTemplate redis;
     private final JsonMapper json;
@@ -53,7 +55,6 @@ class RedisRoomStore implements RoomStore {
 
     RedisRoomStore(StringRedisTemplate redis, JsonMapper json, Clock clock) {
         this.redis = redis;
-        // The domain carries no annotations, so the one thing JSON needs to know, which shape a Region is, is added here.
         this.json = json.rebuild().addMixIn(Region.class, RegionJson.class).build();
         this.clock = clock;
     }
@@ -67,53 +68,56 @@ class RedisRoomStore implements RoomStore {
     public String create() {
         while (true) {
             Room room = new Room(newCode(), clock);
-            if (save(room.code(), "0", room.snapshot())) return room.code(); // "0": only if the code is unused
+            if (save(room.code(), NEVER_SAVED, room.snapshot())) return room.code();
         }
     }
 
     @Override
     public <T> Optional<T> read(String code, Function<Room, T> query) {
-        Object saved = redis.opsForHash().get(key(code), "s");
-        if (saved == null) return Optional.empty();
-        return Optional.of(query.apply(Room.restore(parse((String) saved), clock)));
+        String snapshot = redis.<String, String>opsForHash().get(key(code), SNAPSHOT);
+        if (snapshot == null) return Optional.empty();
+
+        Room room = Room.restore(parse(snapshot), clock);
+        return Optional.of(query.apply(room));
     }
 
     @Override
     public <T> Optional<T> update(String code, Function<Room, T> command) {
-        for (int attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-            List<Object> fields = redis.opsForHash().multiGet(key(code), List.of("v", "s"));
-            if (fields.get(0) == null || fields.get(1) == null) {
-                redis.opsForZSet().remove(DEADLINES, code); // it expired: forget its deadline too
+        for (int attempt = 0; attempt < MAX_UPDATE_ATTEMPTS; attempt++) {
+            List<String> saved = redis.<String, String>opsForHash().multiGet(key(code), List.of(VERSION, SNAPSHOT));
+            String version = saved.getFirst();
+            boolean roomExpired = version == null;
+            if (roomExpired) {
+                redis.opsForZSet().remove(DEADLINES, code);
                 return Optional.empty();
             }
-            RoomSnapshot before = parse((String) fields.get(1));
+
+            RoomSnapshot before = parse(saved.getLast());
             Room room = Room.restore(before, clock);
             T result = command.apply(room);
             RoomSnapshot after = room.snapshot();
-            // A refused click or a round that isn't over yet changes nothing: no write, and no conflict for others.
-            if (after.equals(before) || save(code, (String) fields.get(0), after)) return Optional.of(result);
+
+            boolean unchanged = after.equals(before);
+            if (unchanged || save(code, version, after)) return Optional.of(result);
         }
-        throw new IllegalStateException("Room " + code + " kept changing: " + MAX_ATTEMPTS + " saves lost in a row");
+        throw new IllegalStateException("Room " + code + " kept changing: " + MAX_UPDATE_ATTEMPTS + " saves lost in a row");
     }
 
     @Override
-    public List<String> pastDeadline(Instant now) {
-        var codes = redis.opsForZSet().rangeByScore(DEADLINES, Double.NEGATIVE_INFINITY, now.toEpochMilli());
-        return codes == null ? List.of() : List.copyOf(codes);
+    public List<String> findCodesPastDeadline(Instant now) {
+        return List.copyOf(redis.opsForZSet().rangeByScore(DEADLINES, Double.NEGATIVE_INFINITY, now.toEpochMilli()));
     }
 
-    private boolean save(String code, String expectedVersion, RoomSnapshot room) {
-        String nextVersion = String.valueOf(Long.parseLong(expectedVersion) + 1);
-        Duration ttl = room.anyoneConnected() ? CONNECTED_ROOM_TTL : Room.EMPTY_ROOM_TTL;
-        String deadline = room.state() == RoomState.PLAYING && room.deadline() != null
-                ? String.valueOf(room.deadline().toEpochMilli()) : "";
-        Long saved = redis.execute(SAVE, List.of(key(code), DEADLINES),
-                expectedVersion, nextVersion, json.writeValueAsString(room), String.valueOf(ttl.toMillis()), deadline, code);
-        return saved != null && saved == 1;
+    private boolean save(String code, String expectedVersion, RoomSnapshot snapshot) {
+        Duration ttl = snapshot.hasConnectedPlayers() ? CONNECTED_ROOM_TTL : Room.EMPTY_ROOM_TTL;
+        boolean clockIsRunning = snapshot.state() == RoomState.PLAYING && snapshot.deadline() != null;
+        String deadline = clockIsRunning ? String.valueOf(snapshot.deadline().toEpochMilli()) : "";
+        return redis.execute(SAVE, List.of(key(code), DEADLINES),
+                expectedVersion, json.writeValueAsString(snapshot), String.valueOf(ttl.toMillis()), deadline, code);
     }
 
-    private RoomSnapshot parse(String saved) {
-        return json.readValue(saved, RoomSnapshot.class);
+    private RoomSnapshot parse(String snapshot) {
+        return json.readValue(snapshot, RoomSnapshot.class);
     }
 
     private static String key(String code) {

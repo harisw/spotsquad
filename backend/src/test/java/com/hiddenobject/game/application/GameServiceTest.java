@@ -156,8 +156,8 @@ class GameServiceTest {
     void theConfiguredZoneDecidesWhenANewDayStarts() {
         clock.advance(Duration.ofHours(15)); // 15:00 UTC is midnight in Tokyo
 
-        assertThat(gameIn("UTC").dailiesOfThisWeek().today()).isEqualTo(TODAY);
-        assertThat(gameIn("Asia/Tokyo").dailiesOfThisWeek().today()).isEqualTo(TODAY.plusDays(1));
+        assertThat(gameIn("UTC").getDailiesOfThisWeek().today()).isEqualTo(TODAY);
+        assertThat(gameIn("Asia/Tokyo").getDailiesOfThisWeek().today()).isEqualTo(TODAY.plusDays(1));
     }
 
     private static final class FakeLevelCatalog implements LevelCatalog {
@@ -166,19 +166,19 @@ class GameServiceTest {
         String lastLocale;
 
         @Override
-        public Optional<Level> randomLevel(Difficulty difficulty, LocalDate today, String locale) {
+        public Optional<Level> findRandomLevel(Difficulty difficulty, LocalDate today, String locale) {
             calls++;
             lastLocale = locale;
             return Optional.of(LEVEL).filter(level -> level.difficulty().equals(difficulty));
         }
 
         @Override
-        public Optional<Level> dailyLevel(LocalDate date, String locale) {
+        public Optional<Level> findDailyLevel(LocalDate date, String locale) {
             return Optional.of(LEVEL).filter(_ -> dailies.contains(date));
         }
 
         @Override
-        public List<DailySummary> dailiesOfWeek(LocalDate today) {
+        public List<DailySummary> findDailiesOfWeek(LocalDate today) {
             return dailies.stream().map(date -> new DailySummary(date, LEVEL.difficulty(), "market")).toList();
         }
     }

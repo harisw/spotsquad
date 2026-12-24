@@ -27,7 +27,7 @@
             <td th:text="${run.dailyDate().orElse(null)} ?: '–'"></td>
             <td th:text="${run.theme()} + ', ' + (${run.style().isEmpty()} ? 'random styles' : ${run.style()}) + ', difficulty ' + ${run.difficulty()}"></td>
             <td th:text="${run.status()}"></td>
-            <td th:text="${review.waiting()}"></td>
+            <td th:text="${review.countWaiting()}"></td>
         </tr>
         </tbody>
     </table>

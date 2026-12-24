@@ -84,6 +84,6 @@ class LevelImporterTest {
 
     @Test
     void listsOnlyCompleteBundles() throws IOException {
-        assertThat(FIXTURES.levels()).containsExactly("city-market");
+        assertThat(FIXTURES.findLevels()).containsExactly("city-market");
     }
 }

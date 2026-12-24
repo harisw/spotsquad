@@ -25,9 +25,9 @@ import java.util.concurrent.atomic.AtomicReference;
 /** The pipeline over gRPC (contracts/pipeline/v1). Every call has a deadline: the admin pages must never hang on it. */
 class GrpcPipeline implements Pipeline {
     private static final Logger log = LoggerFactory.getLogger(GrpcPipeline.class);
-    private static final Duration ANSWER = Duration.ofSeconds(5);
-    private static final Duration START = Duration.ofSeconds(15); // it reads and writes the drafts bucket first
-    private static final Duration WATCH = Duration.ofMinutes(31); // a little longer than the browser's stream
+    private static final Duration ANSWER_TIMEOUT = Duration.ofSeconds(5);
+    private static final Duration START_TIMEOUT = Duration.ofSeconds(15); // it reads and writes the drafts bucket first
+    private static final Duration WATCH_TIMEOUT = Duration.ofMinutes(31); // a little longer than the browser's stream
 
     private final LevelPipelineServiceGrpc.LevelPipelineServiceBlockingStub calls;
     private final LevelPipelineServiceGrpc.LevelPipelineServiceStub streams;
@@ -40,9 +40,9 @@ class GrpcPipeline implements Pipeline {
     }
 
     @Override
-    public List<String> themes() {
+    public List<String> getThemes() {
         try {
-            return List.copyOf(calls.withDeadlineAfter(ANSWER)
+            return List.copyOf(calls.withDeadlineAfter(ANSWER_TIMEOUT)
                     .listThemes(ListThemesRequest.getDefaultInstance()).getThemesList());
         } catch (StatusRuntimeException e) {
             throw new PipelineUnavailableException(e);
@@ -50,9 +50,9 @@ class GrpcPipeline implements Pipeline {
     }
 
     @Override
-    public List<String> styles() {
+    public List<String> getStyles() {
         try {
-            return List.copyOf(calls.withDeadlineAfter(ANSWER)
+            return List.copyOf(calls.withDeadlineAfter(ANSWER_TIMEOUT)
                     .listStyles(ListStylesRequest.getDefaultInstance()).getStylesList());
         } catch (StatusRuntimeException e) {
             throw new PipelineUnavailableException(e);
@@ -65,15 +65,15 @@ class GrpcPipeline implements Pipeline {
         // Not an Observation: that names its span only at the end, when the sampler has long decided.
         Span span = tracer.spanBuilder().name("curation start run").tag("run.id", request.runId()).start();
         try (var scope = tracer.withSpan(span)) {
-            return startNow(request);
+            return callStartRun(request);
         } finally {
             span.end();
         }
     }
 
-    private StartRunResult startNow(RunRequest request) {
+    private StartRunResult callStartRun(RunRequest request) {
         try {
-            var response = calls.withDeadlineAfter(START).startRun(StartRunRequest.newBuilder()
+            var response = calls.withDeadlineAfter(START_TIMEOUT).startRun(StartRunRequest.newBuilder()
                     .setRunId(request.runId())
                     .setTheme(request.theme())
                     .setStyle(request.style())
@@ -97,7 +97,7 @@ class GrpcPipeline implements Pipeline {
     @Override
     public Subscription watch(String runId, RunListener listener) {
         var watcher = new Watcher(listener);
-        streams.withDeadlineAfter(WATCH).watchRun(WatchRunRequest.newBuilder().setRunId(runId).build(), watcher);
+        streams.withDeadlineAfter(WATCH_TIMEOUT).watchRun(WatchRunRequest.newBuilder().setRunId(runId).build(), watcher);
         return watcher;
     }
 

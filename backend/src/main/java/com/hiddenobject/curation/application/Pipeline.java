@@ -6,10 +6,10 @@ import java.util.List;
 public interface Pipeline {
 
     /** @throws PipelineUnavailableException when it doesn't answer */
-    List<String> themes();
+    List<String> getThemes();
 
     /** @throws PipelineUnavailableException when it doesn't answer */
-    List<String> styles();
+    List<String> getStyles();
 
     /** Queues the run: the pipeline makes one at a time. The id of an unfinished run continues that one. */
     StartRunResult start(RunRequest request);

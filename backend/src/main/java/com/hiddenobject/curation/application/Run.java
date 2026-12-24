@@ -8,10 +8,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * One generation run, as the pipeline reports it.
- *
- * @param style   as asked for: empty means a random one for each level
- * @param error   why it failed or stopped early, else empty
+ * @param style   empty: a random one for each level
  * @param traceId empty when tracing is off
  */
 public record Run(String id, Status status, String theme, String style, int difficulty, long seed, List<Level> levels,
@@ -22,13 +19,9 @@ public record Run(String id, Status status, String theme, String style, int diff
 
     public enum LevelStatus { PENDING, RUNNING, BUILT, REJECTED, FAILED }
 
-    /**
-     * @param name  also its folder in the drafts bucket, and its slug once it's in the catalog
-     * @param style the one it is drawn in
-     */
+    /** @param name also its folder in the drafts bucket, and later its slug in the catalog */
     public record Level(String name, String style, LevelStatus status, String error, List<ModelCall> calls) {}
 
-    /** @param model the one that answered, which is not always the first choice */
     public record ModelCall(String capability, String provider, String model, Duration duration) {}
 
     public Run {
@@ -40,7 +33,7 @@ public record Run(String id, Status status, String theme, String style, int diff
         return DAILY + date;
     }
 
-    /** The day this run makes the puzzle for. Empty for a run started by hand. */
+    /** Empty for a run started by hand. */
     public Optional<LocalDate> dailyDate() {
         if (!id.startsWith(DAILY)) return Optional.empty();
         try {
@@ -50,13 +43,12 @@ public record Run(String id, Status status, String theme, String style, int diff
         }
     }
 
-    /** Whether starting it again would make the levels that are missing. A rejected level isn't tried again. */
+    /** A rejected level isn't tried again. */
     public boolean canContinue() {
         return status == Status.FAILED && levels.stream()
                 .anyMatch(level -> level.status() == LevelStatus.PENDING || level.status() == LevelStatus.FAILED);
     }
 
-    /** Whether the pipeline is done with it. */
     public boolean isOver() {
         return status == Status.SUCCEEDED || status == Status.FAILED;
     }
