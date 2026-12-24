@@ -61,7 +61,7 @@ class GameSocketHandler extends TextWebSocketHandler {
                 connections.send(connection, ProtocolMapper.toSnapshot(view, player.id()));
                 if (firstConnection) {
                     connections.broadcast(code, new ServerMessage.PlayerJoined(
-                            new ServerMessage.PlayerDto(player.id(), player.nickname(), true)));
+                            new ServerMessage.PlayerDto(player.id(), player.nickname(), true), view.hostId()));
                 }
             }
             case JoinResult.Full() -> reject(session, new CloseStatus(4409, "Room is full"));

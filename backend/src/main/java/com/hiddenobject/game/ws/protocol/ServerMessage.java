@@ -27,7 +27,7 @@ public interface ServerMessage {
     record Snapshot(String code, String youId, RoomState state, @Nullable String hostId,
                     List<PlayerDto> players, @Nullable RoundDto round, List<FoundDto> found,
                     @Nullable ResultDto result) implements ServerMessage {}
-    record PlayerJoined(PlayerDto player) implements ServerMessage {}
+    record PlayerJoined(PlayerDto player, String hostId) implements ServerMessage {}
     record PlayerLeft(String playerId, @Nullable String hostId) implements ServerMessage {}
     record RoundStarted(RoundDto round) implements ServerMessage {}
     record Found(FoundDto found) implements ServerMessage {}

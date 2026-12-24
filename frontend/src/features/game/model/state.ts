@@ -60,7 +60,7 @@ function applyServerMessage(state: GameState, msg: ServerMessage, now: number): 
 
   switch (msg.type) {
     case "player_joined":
-      return live({ ...room, players: upsertPlayer(room.players, msg.player) });
+      return live({ ...room, hostId: msg.hostId, players: upsertPlayer(room.players, msg.player) });
     case "player_left":
       return live({
         ...room,
