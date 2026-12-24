@@ -72,6 +72,7 @@ function applyServerMessage(state: GameState, msg: ServerMessage, now: number): 
     case "found":
       // Two backend replicas can publish a moment out of order: a find that arrives after round_over is already in the result.
       if (room.phase !== "PLAYING") return state;
+      if (room.found.some((find) => find.slug === msg.found.slug)) return state; // the snapshot already had it
       return live({ ...room, found: [...room.found, msg.found], notice: null });
     case "miss":
       return live({ ...room, lastMiss: { x: msg.x, y: msg.y, cooldownMs: msg.cooldownMs }, cooldownUntil: now + msg.cooldownMs });

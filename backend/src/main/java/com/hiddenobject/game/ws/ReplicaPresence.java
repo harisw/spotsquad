@@ -11,6 +11,7 @@ import org.springframework.web.socket.CloseStatus;
 
 import java.io.IOException;
 import java.time.Duration;
+import java.util.Map;
 
 /**
  * Players must not stay online after their replica stops. On a normal stop it leaves for its own sockets; after a
@@ -37,7 +38,9 @@ class ReplicaPresence implements SmartLifecycle {
     @Scheduled(fixedDelay = 5_000)
     void heartbeat() {
         redis.opsForValue().set(aliveKey(connections.replicaId()), "1", ALIVE_FOR);
-        redis.opsForSet().add(REPLICAS, connections.replicaId());
+        boolean wasNotListed = redis.opsForSet().add(REPLICAS, connections.replicaId()) == 1;
+        // Another replica took this one for dead and left for its players, so they have to join again.
+        if (wasNotListed) connections.all().forEach(this::close);
     }
 
     @Scheduled(initialDelay = 30_000, fixedDelay = 30_000)
@@ -47,13 +50,14 @@ class ReplicaPresence implements SmartLifecycle {
             Boolean claimed = redis.opsForValue().setIfAbsent("spotsquad:cleanup:" + replica, connections.replicaId(),
                     Duration.ofMinutes(1));
             if (!Boolean.TRUE.equals(claimed)) continue;
-            var sockets = redis.opsForHash().entries(RoomConnections.socketsKey(replica));
+            String socketsKey = RoomConnections.socketsKey(replica);
+            Map<String, String> sockets = redis.<String, String>opsForHash().entries(socketsKey);
             log.warn("Replica {} stopped without leaving: leaving for its {} sockets", replica, sockets.size());
-            for (Object socket : sockets.values()) {
-                String[] roomAndPlayer = ((String) socket).split("\\|", 2);
+            sockets.forEach((sessionId, socket) -> {
+                String[] roomAndPlayer = socket.split("\\|", 2);
                 handler.leave(roomAndPlayer[0], roomAndPlayer[1]);
-            }
-            redis.delete(RoomConnections.socketsKey(replica));
+                redis.opsForHash().delete(socketsKey, sessionId);
+            });
             redis.opsForSet().remove(REPLICAS, replica);
         }
     }
@@ -82,17 +86,21 @@ class ReplicaPresence implements SmartLifecycle {
 
     private void leaveEverything() {
         for (RoomConnections.Connection connection : connections.all()) {
-            connections.unregister(connection.sessionId()).ifPresent(left -> {
-                handler.leave(left.roomCode(), left.player().id());
-                try {
-                    left.out().close(CloseStatus.SERVICE_RESTARTED); // the browser reconnects to another replica
-                } catch (IOException e) {
-                    log.debug("Socket of {} was already closed", left.player().id());
-                }
-            });
+            connections.unregister(connection.sessionId())
+                    .ifPresent(left -> handler.leave(left.roomCode(), left.player().id()));
+            close(connection);
         }
         redis.delete(aliveKey(connections.replicaId()));
         redis.opsForSet().remove(REPLICAS, connections.replicaId());
+    }
+
+    /** The browser then connects again by itself. */
+    private void close(RoomConnections.Connection connection) {
+        try {
+            connection.out().close(CloseStatus.SERVICE_RESTARTED);
+        } catch (IOException e) {
+            log.debug("Socket of {} was already closed", connection.player().id());
+        }
     }
 
     private static String aliveKey(String replica) {

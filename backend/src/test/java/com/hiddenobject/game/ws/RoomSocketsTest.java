@@ -36,6 +36,7 @@ import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
@@ -176,10 +177,8 @@ class RoomSocketsTest {
         assertThat(delivered).containsExactly("first", "second");
     }
 
-    // Known problems, not fixed yet: these tests pass because the problem is there.
-
     @Test
-    void aFindBetweenJoiningAndTheSnapshotIsLost() throws Exception {
+    void aFindBetweenJoiningAndTheSnapshotArrivesAfterIt() throws Exception {
         String code = game.createRoom();
         Browser ann = connect(code, "ann");
         rooms.update(code, room -> room.start("ann", LEVEL, GameMode.COZY));
@@ -187,34 +186,36 @@ class RoomSocketsTest {
         doAnswer(call -> {
             Object joined = call.callRealMethod();
             handler.handleMessage(ann.socket, new TextMessage("{\"type\":\"click\",\"x\":0.5,\"y\":0.5}"));
-            await().until(() -> bob.got("\"type\":\"found\"")); // before his snapshot: the browser ignores it
+            await().until(() -> ann.got("\"type\":\"found\""));
             return joined;
         }).when(game).join(eq(code), eq(new Player("bob", "bob")));
 
         handler.afterConnectionEstablished(bob.socket);
 
-        assertThat(view(code).foundBy()).containsKey("key");
-        assertThat(bob.received).element(1).asString().contains("\"type\":\"snapshot\"", "\"found\":[]");
+        await().until(() -> bob.got("\"type\":\"found\""));
+        assertThat(bob.received).first().asString().contains("\"type\":\"snapshot\"");
     }
 
     @Test
-    void aReplicaWronglyTakenForDeadKeepsItsSocketsButItsPlayersStayOffline() throws Exception {
+    void aReplicaWronglyTakenForDeadMakesItsPlayersJoinAgain() throws Exception {
         String code = game.createRoom();
         Browser ann = connect(code, "ann");
         presence.heartbeat();
-        redis.delete("spotsquad:replica:" + connections.replicaId() + ":alive"); // 15 s without a heartbeat reaching Redis
-
+        redis.delete("spotsquad:replica:" + connections.replicaId() + ":alive");
         otherReplica(handler).leaveForDeadReplicas();
-        presence.heartbeat(); // it was alive all along
+        presence.heartbeat();
+        verify(ann.socket, atLeastOnce()).close(CloseStatus.SERVICE_RESTARTED);
 
+        Browser annAgain = connect(code, "ann");
+        handler.afterConnectionClosed(ann.socket, CloseStatus.SERVICE_RESTARTED);
+        assertThat(online(code)).containsExactly("ann");
+
+        handler.afterConnectionClosed(annAgain.socket, CloseStatus.GOING_AWAY);
         assertThat(online(code)).isEmpty();
-        connections.broadcast(code, new ServerMessage.Ping());
-        await().until(() -> ann.got("ping")); // and yet she's connected
-        assertThat(redis.getExpire("spotsquad:room:" + code, TimeUnit.SECONDS)).isLessThanOrEqualTo(120);
     }
 
     @Test
-    void anInterruptedCleanupLeavesTwiceForTheSameSocket() throws Exception {
+    void anInterruptedCleanupLeavesOnlyOnceForEachSocket() throws Exception {
         String code = game.createRoom();
         for (String player : List.of("ann", "bob")) {
             rooms.update(code, room -> room.join(new Player(player, player))); // the socket on the dead replica
@@ -231,12 +232,14 @@ class RoomSocketsTest {
         }).when(failsOnTheSecond).leave(anyString(), anyString());
 
         assertThatThrownBy(() -> otherReplica(failsOnTheSecond).leaveForDeadReplicas()).hasMessage("Redis is down");
-        assertThat(online(code)).hasSize(2); // right so far: both have their new socket
+        assertThat(online(code)).hasSize(2);
         redis.delete("spotsquad:cleanup:dead"); // a minute later the claim is gone, and someone tries again
         otherReplica(handler).leaveForDeadReplicas();
 
-        assertThat(online(code)).hasSize(1); // both sockets here are still open
+        assertThat(online(code)).hasSize(2);
     }
+
+    // Known problems, not fixed yet: these tests pass because the problem is there.
 
     @Test
     void aSocketThatFallsTooFarBehindIsSilencedButNotClosed() throws Exception {
@@ -249,6 +252,7 @@ class RoomSocketsTest {
             return slow.received.add(call.<TextMessage>getArgument(0).getPayload());
         }).when(slow.socket).sendMessage(any());
         var connection = connections.register(slow.socket, "SLOW", new Player("ann", "Ann"));
+        connection.eventsBeforeSnapshot().release(event -> {});
         try {
             Thread sending = Thread.ofVirtual().start(() -> connections.deliver("SLOW\nfirst"));
             stuck.await();

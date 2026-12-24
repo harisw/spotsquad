@@ -15,12 +15,14 @@ import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorato
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 
 /** This replica's sockets. A broadcast goes through Redis, so it reaches the other replicas' sockets too (ADR-16). */
 @Component
@@ -31,7 +33,25 @@ class RoomConnections {
     private static final int BUFFER_LIMIT_BYTES = 64 * 1024;
     private static final long PING_EVERY_MS = 5_000; // the browser gives up after 15 s of silence
 
-    record Connection(String sessionId, WebSocketSession out, String roomCode, Player player) {}
+    record Connection(String sessionId, WebSocketSession out, String roomCode, Player player,
+                      EventsBeforeSnapshot eventsBeforeSnapshot) {}
+
+    /** The browser ignores events until it has a snapshot, so they wait here until it is sent. */
+    static final class EventsBeforeSnapshot {
+        private final List<String> waiting = new ArrayList<>();
+        private boolean snapshotSent;
+
+        synchronized boolean hold(String event) {
+            if (snapshotSent) return false;
+            return waiting.add(event);
+        }
+
+        synchronized void release(Consumer<String> send) {
+            waiting.forEach(send);
+            waiting.clear();
+            snapshotSent = true;
+        }
+    }
 
     private final JsonMapper json;
     private final ObservationRegistry observations;
@@ -59,7 +79,7 @@ class RoomConnections {
 
     Connection register(WebSocketSession session, String roomCode, Player player) {
         var out = new ConcurrentWebSocketSessionDecorator(session, SEND_TIME_LIMIT_MS, BUFFER_LIMIT_BYTES);
-        Connection connection = new Connection(session.getId(), out, roomCode, player);
+        Connection connection = new Connection(session.getId(), out, roomCode, player, new EventsBeforeSnapshot());
         redis.opsForHash().put(socketsKey(replicaId), connection.sessionId(), roomCode + "|" + player.id());
         bySession.put(connection.sessionId(), connection);
         // Not computeIfAbsent(...).add(...): another thread could remove the empty set between the two calls.
@@ -79,6 +99,7 @@ class RoomConnections {
         return List.copyOf(bySession.values());
     }
 
+    /** Empty if nobody has to leave for this socket (any more). */
     Optional<Connection> unregister(String sessionId) {
         Connection connection = bySession.remove(sessionId);
         if (connection == null) return Optional.empty();
@@ -86,12 +107,17 @@ class RoomConnections {
             set.remove(connection);
             return set.isEmpty() ? null : set; // null removes the room
         });
-        redis.opsForHash().delete(socketsKey(replicaId), sessionId);
-        return Optional.of(connection);
+        boolean anotherReplicaLeftForIt = redis.opsForHash().delete(socketsKey(replicaId), sessionId) == 0;
+        return anotherReplicaLeftForIt ? Optional.empty() : Optional.of(connection);
     }
 
     void send(Connection connection, ServerMessage message) {
         sendRaw(connection, serialize(message));
+    }
+
+    void sendSnapshot(Connection connection, ServerMessage.Snapshot snapshot) {
+        send(connection, snapshot);
+        connection.eventsBeforeSnapshot().release(event -> sendRaw(connection, event));
     }
 
     void broadcast(String roomCode, ServerMessage message) {
@@ -107,8 +133,10 @@ class RoomConnections {
         int newline = event.indexOf('\n');
         if (newline < 0) return;
         String payload = event.substring(newline + 1);
-        byRoom.getOrDefault(event.substring(0, newline), Set.of())
-                .forEach(connection -> sendRaw(connection, payload));
+        for (Connection connection : byRoom.getOrDefault(event.substring(0, newline), Set.of())) {
+            boolean held = connection.eventsBeforeSnapshot().hold(payload);
+            if (!held) sendRaw(connection, payload);
+        }
     }
 
     @Scheduled(initialDelay = PING_EVERY_MS, fixedDelay = PING_EVERY_MS)

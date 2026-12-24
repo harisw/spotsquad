@@ -63,7 +63,7 @@ class GameSocketHandler extends TextWebSocketHandler {
         }
         switch (joined.get()) {
             case JoinResult.Joined(boolean firstConnection, RoomView view) -> {
-                connections.send(connection, ProtocolMapper.toSnapshot(view, player.id()));
+                connections.sendSnapshot(connection, ProtocolMapper.toSnapshot(view, player.id()));
                 if (firstConnection) {
                     connections.broadcast(code, new ServerMessage.PlayerJoined(
                             new ServerMessage.PlayerDto(player.id(), player.nickname(), true), view.hostId()));
