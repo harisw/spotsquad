@@ -35,13 +35,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -239,10 +240,8 @@ class RoomSocketsTest {
         assertThat(online(code)).hasSize(2);
     }
 
-    // Known problems, not fixed yet: these tests pass because the problem is there.
-
     @Test
-    void aSocketThatFallsTooFarBehindIsSilencedButNotClosed() throws Exception {
+    void aSocketThatFallsTooFarBehindIsClosed() throws Exception {
         Browser slow = browser("SLOW", "ann");
         CountDownLatch stuck = new CountDownLatch(1);
         CountDownLatch unblock = new CountDownLatch(1);
@@ -257,28 +256,24 @@ class RoomSocketsTest {
             Thread sending = Thread.ofVirtual().start(() -> connections.deliver("SLOW\nfirst"));
             stuck.await();
             connections.deliver("SLOW\n" + "x".repeat(70_000)); // over the 64 KB buffer
+
+            // Spring's own code. The browser must connect again after it (use-game-socket.ts).
+            verify(slow.socket, timeout(2_000)).close(argThat(status -> status.getCode() == 4500));
             unblock.countDown();
             sending.join();
-            slow.received.clear();
-
-            connections.send(connection, new ServerMessage.Ping());
-
-            assertThat(slow.received).isEmpty(); // from now on she gets nothing, not even a ping
-            verify(slow.socket, never()).close(any());
-            verify(slow.socket, never()).close();
         } finally {
             connections.unregister(slow.socket.getId());
         }
     }
 
     @Test
-    void aFrameThatSaysNullIsNotAnsweredWithBadMessage() throws Exception {
+    void aFrameThatSaysNullIsIgnored() throws Exception {
         String code = game.createRoom();
         Browser ann = connect(code, "ann");
 
-        assertThatThrownBy(() -> handler.handleMessage(ann.socket, new TextMessage("null")))
-                .isInstanceOf(NullPointerException.class); // Spring then closes the socket
-        assertThat(ann.got("bad_message")).isFalse();
+        handler.handleMessage(ann.socket, new TextMessage("null"));
+
+        assertThat(ann.got("error")).isFalse();
     }
 
     private ReplicaPresence otherReplica(GameSocketHandler itsHandler) {

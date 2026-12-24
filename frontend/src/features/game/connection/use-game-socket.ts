@@ -64,8 +64,9 @@ export function useGameSocket(code: string) {
 
       socket.onclose = (event) => {
         clearTimeout(silence);
-        if (event.code >= 4000) {
-          dispatch({ type: "closed", reason: CLOSE_REASONS[event.code] ?? "Disconnected. Reload to rejoin." });
+        const refusedByRoom = event.code in CLOSE_REASONS;
+        if (refusedByRoom) {
+          dispatch({ type: "closed", reason: CLOSE_REASONS[event.code] });
           return;
         }
         retryLater();

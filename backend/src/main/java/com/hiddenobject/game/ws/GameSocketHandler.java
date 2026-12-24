@@ -86,6 +86,8 @@ class GameSocketHandler extends TextWebSocketHandler {
             return;
         }
 
+        if (command == null) return; // the frame said "null"
+
         String name = switch (command) {
             case ClientMessage.Start _ -> "start";
             case ClientMessage.StartDaily _ -> "start_daily";

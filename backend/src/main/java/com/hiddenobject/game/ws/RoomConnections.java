@@ -9,9 +9,11 @@ import org.slf4j.LoggerFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorator;
+import org.springframework.web.socket.handler.SessionLimitExceededException;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
@@ -152,8 +154,19 @@ class RoomConnections {
     private void sendRaw(Connection connection, String payload) {
         try {
             connection.out().sendMessage(new TextMessage(payload));
+        } catch (SessionLimitExceededException tooSlow) {
+            // Closing a stuck socket can take a while, and the other players' messages must not wait for it.
+            Thread.startVirtualThread(() -> close(connection, tooSlow.getStatus()));
         } catch (IOException | RuntimeException e) {
             log.debug("Dropping a message for {}: {}", connection.player().id(), e.getMessage());
+        }
+    }
+
+    void close(Connection connection, CloseStatus status) {
+        try {
+            connection.out().close(status);
+        } catch (IOException e) {
+            log.debug("Socket of {} was already closed", connection.player().id());
         }
     }
 }

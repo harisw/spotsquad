@@ -9,7 +9,6 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
 
-import java.io.IOException;
 import java.time.Duration;
 import java.util.Map;
 
@@ -40,7 +39,9 @@ class ReplicaPresence implements SmartLifecycle {
         redis.opsForValue().set(aliveKey(connections.replicaId()), "1", ALIVE_FOR);
         boolean wasNotListed = redis.opsForSet().add(REPLICAS, connections.replicaId()) == 1;
         // Another replica took this one for dead and left for its players, so they have to join again.
-        if (wasNotListed) connections.all().forEach(this::close);
+        if (wasNotListed) {
+            connections.all().forEach(connection -> connections.close(connection, CloseStatus.SERVICE_RESTARTED));
+        }
     }
 
     @Scheduled(initialDelay = 30_000, fixedDelay = 30_000)
@@ -88,19 +89,10 @@ class ReplicaPresence implements SmartLifecycle {
         for (RoomConnections.Connection connection : connections.all()) {
             connections.unregister(connection.sessionId())
                     .ifPresent(left -> handler.leave(left.roomCode(), left.player().id()));
-            close(connection);
+            connections.close(connection, CloseStatus.SERVICE_RESTARTED);
         }
         redis.delete(aliveKey(connections.replicaId()));
         redis.opsForSet().remove(REPLICAS, connections.replicaId());
-    }
-
-    /** The browser then connects again by itself. */
-    private void close(RoomConnections.Connection connection) {
-        try {
-            connection.out().close(CloseStatus.SERVICE_RESTARTED);
-        } catch (IOException e) {
-            log.debug("Socket of {} was already closed", connection.player().id());
-        }
     }
 
     private static String aliveKey(String replica) {
