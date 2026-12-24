@@ -22,23 +22,18 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * The sockets this replica holds, and the way a broadcast reaches every replica's sockets (ADR-16). A broadcast
- * is published on one Redis channel; every replica, this one included, receives it in {@link #deliver} and sends
- * it to its own sockets in that room. A message for one player goes straight to the socket instead.
- */
+/** This replica's sockets. A broadcast goes through Redis, so it reaches the other replicas' sockets too (ADR-16). */
 @Component
 class RoomConnections {
     static final String CHANNEL = "spotsquad:room-events";
     private static final Logger log = LoggerFactory.getLogger(RoomConnections.class);
     private static final int SEND_TIME_LIMIT_MS = 5_000;
     private static final int BUFFER_LIMIT_BYTES = 64 * 1024;
+    private static final long PING_EVERY_MS = 5_000; // the browser gives up after 15 s of silence
 
     record Connection(String sessionId, WebSocketSession out, String roomCode, Player player) {}
 
     private final JsonMapper json;
-    private static final long PING_EVERY_MS = 5_000; // the browser gives up on a server that is silent for 15 s
-
     private final ObservationRegistry observations;
     private final StringRedisTemplate redis;
     private final String replicaId;
@@ -49,9 +44,8 @@ class RoomConnections {
         this.json = json;
         this.observations = observations;
         this.redis = redis;
-        // The pod's name in Kubernetes. Anything unique will do elsewhere.
-        String hostname = System.getenv("HOSTNAME");
-        this.replicaId = hostname != null && !hostname.isBlank() ? hostname : UUID.randomUUID().toString();
+        String podName = System.getenv("HOSTNAME");
+        this.replicaId = podName != null && !podName.isBlank() ? podName : UUID.randomUUID().toString();
     }
 
     String replicaId() {
@@ -64,18 +58,16 @@ class RoomConnections {
     }
 
     Connection register(WebSocketSession session, String roomCode, Player player) {
-        // Decorator: same interface, plus thread-safe sending with a time and buffer limit.
         var out = new ConcurrentWebSocketSessionDecorator(session, SEND_TIME_LIMIT_MS, BUFFER_LIMIT_BYTES);
         Connection connection = new Connection(session.getId(), out, roomCode, player);
+        redis.opsForHash().put(socketsKey(replicaId), connection.sessionId(), roomCode + "|" + player.id());
         bySession.put(connection.sessionId(), connection);
-        // compute() is atomic per key. computeIfAbsent(...).add(...) is NOT: another thread could
-        // remove the empty set between the two calls, and this player would never get a broadcast.
+        // Not computeIfAbsent(...).add(...): another thread could remove the empty set between the two calls.
         byRoom.compute(roomCode, (code, set) -> {
             Set<Connection> members = set != null ? set : ConcurrentHashMap.newKeySet();
             members.add(connection);
             return members;
         });
-        redis.opsForHash().put(socketsKey(replicaId), connection.sessionId(), roomCode + "|" + player.id());
         return connection;
     }
 
@@ -92,7 +84,7 @@ class RoomConnections {
         if (connection == null) return Optional.empty();
         byRoom.computeIfPresent(connection.roomCode(), (code, set) -> {
             set.remove(connection);
-            return set.isEmpty() ? null : set; // returning null removes the key: the map doesn't grow forever
+            return set.isEmpty() ? null : set; // null removes the room
         });
         redis.opsForHash().delete(socketsKey(replicaId), sessionId);
         return Optional.of(connection);
@@ -102,7 +94,6 @@ class RoomConnections {
         sendRaw(connection, serialize(message));
     }
 
-    /** Observer: every connection in the room, on every replica, is notified. Serialized once, here. */
     void broadcast(String roomCode, ServerMessage message) {
         String type = message.getClass().getSimpleName();
         Observation.createNotStarted("game.broadcast", observations)
@@ -111,7 +102,7 @@ class RoomConnections {
                 .observe(() -> redis.convertAndSend(CHANNEL, roomCode + "\n" + serialize(message)));
     }
 
-    /** A broadcast from the channel: the room's code, a line break, and the message as it goes on the wire. */
+    /** @param event the room's code, a line break, and the message */
     void deliver(String event) {
         int newline = event.indexOf('\n');
         if (newline < 0) return;
@@ -120,7 +111,6 @@ class RoomConnections {
                 .forEach(connection -> sendRaw(connection, payload));
     }
 
-    /** Only to this replica's own sockets: a ping says that this server is alive, so it never crosses pub/sub. */
     @Scheduled(initialDelay = PING_EVERY_MS, fixedDelay = PING_EVERY_MS)
     void ping() {
         String ping = serialize(new ServerMessage.Ping());
@@ -134,7 +124,7 @@ class RoomConnections {
     private void sendRaw(Connection connection, String payload) {
         try {
             connection.out().sendMessage(new TextMessage(payload));
-        } catch (IOException | RuntimeException e) { // closed socket, or the buffer limit was hit
+        } catch (IOException | RuntimeException e) {
             log.debug("Dropping a message for {}: {}", connection.player().id(), e.getMessage());
         }
     }

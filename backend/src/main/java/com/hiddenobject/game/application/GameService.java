@@ -15,6 +15,8 @@ import com.hiddenobject.game.domain.Room;
 import com.hiddenobject.game.domain.StartResult;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationRegistry;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.time.Clock;
@@ -29,6 +31,8 @@ import java.util.Optional;
  */
 @Service
 public class GameService {
+    private static final Logger log = LoggerFactory.getLogger(GameService.class);
+
     private final RoomStore rooms;
     private final LevelCatalog levels;
     private final GameProperties properties;
@@ -44,7 +48,6 @@ public class GameService {
         this.observations = observations;
     }
 
-    /** Returns the new room's code. */
     public String createRoom() {
         return rooms.create();
     }
@@ -80,8 +83,6 @@ public class GameService {
     }
 
     public Optional<ClickOutcome> click(String code, String playerId, Point point) {
-        // Timed here, at the domain's boundary: the span includes loading and saving the room, and any retry
-        // after another replica saved it first, while Room stays plain Java.
         return Observation.createNotStarted("game.room.click", observations)
                 .contextualName("room click (includes load, save and retries)")
                 .observe(() -> rooms.update(code, room -> room.click(playerId, point)));
@@ -91,15 +92,16 @@ public class GameService {
         return rooms.update(code, room -> room.giveUp(playerId));
     }
 
-    /**
-     * Ends every round whose time has run out. Every replica calls this, and each round is returned once, by the
-     * replica whose save won: on the others the round is already over, and endIfTimeUp finds nothing to end.
-     */
+    /** Every replica calls this, but only the one that ends a round gets it back. */
     public List<EndedRound> endExpiredRounds() {
         List<EndedRound> ended = new ArrayList<>();
         for (String code : rooms.findCodesPastDeadline(clock.instant())) {
-            rooms.update(code, Room::endIfTimeUp).flatMap(result -> result)
-                    .ifPresent(result -> ended.add(new EndedRound(code, result)));
+            try {
+                rooms.update(code, Room::endIfTimeUp).flatMap(result -> result)
+                        .ifPresent(result -> ended.add(new EndedRound(code, result)));
+            } catch (RuntimeException e) {
+                log.warn("Could not end the round in room {}, the next sweep tries again", code, e);
+            }
         }
         return ended;
     }

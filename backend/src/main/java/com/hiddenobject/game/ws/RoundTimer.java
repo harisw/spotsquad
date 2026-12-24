@@ -7,10 +7,7 @@ import com.hiddenobject.game.ws.protocol.ServerMessage;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-/**
- * Announces rounds that ran out of time. One sweep over all rooms instead of a timer per round: there is
- * nothing to cancel when a round ends early. The room itself refuses late clicks, so a late sweep is harmless.
- */
+/** One sweep over all rooms instead of a timer per round, so there is nothing to cancel when a round ends early. */
 @Component
 class RoundTimer {
     private final GameService game;
