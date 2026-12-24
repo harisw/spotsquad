@@ -32,28 +32,28 @@ class JpaLevelCatalog implements LevelCatalog {
     @Override
     @Observed(name = "level.load", contextualName = "load random level") // a proxy, like @Transactional
     @Transactional(readOnly = true)
-    public Optional<Level> randomLevel(Difficulty difficulty, LocalDate today, String locale) {
+    public Optional<Level> findRandomLevel(Difficulty difficulty, LocalDate today, String locale) {
         List<Long> ids = levels.findRandomPool(difficulty.number(), new DailyWeek(today).firstDay());
         if (ids.isEmpty()) return Optional.empty();
         Long id = ids.get(ThreadLocalRandom.current().nextInt(ids.size()));
-        return Optional.of(load(id, locale));
+        return Optional.of(getLevel(id, locale));
     }
 
     @Override
     @Observed(name = "level.load", contextualName = "load daily level")
     @Transactional(readOnly = true)
-    public Optional<Level> dailyLevel(LocalDate date, String locale) {
-        return levels.findIdByFeaturedOn(date).map(id -> load(id, locale));
+    public Optional<Level> findDailyLevel(LocalDate date, String locale) {
+        return levels.findIdByFeaturedOn(date).map(id -> getLevel(id, locale));
     }
 
     @Override
-    public List<DailySummary> dailiesOfWeek(LocalDate today) {
+    public List<DailySummary> findDailiesOfWeek(LocalDate today) {
         return levels.findDailies(new DailyWeek(today).firstDay(), today).stream()
                 .map(row -> new DailySummary(row.getDate(), new Difficulty(row.getDifficulty()), row.getTheme()))
                 .toList();
     }
 
-    private Level load(Long id, String locale) {
+    private Level getLevel(Long id, String locale) {
         LevelEntity entity = levels.findWithObjectsById(id).orElseThrow();
 
         List<Long> objectIds = entity.getObjects().stream().map(lo -> lo.getObject().getId()).toList();

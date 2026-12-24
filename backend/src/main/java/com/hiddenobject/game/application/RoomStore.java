@@ -27,5 +27,5 @@ public interface RoomStore {
     <T> Optional<T> update(String code, Function<Room, T> command);
 
     /** Codes of the rooms whose round deadline is at or before {@code now}. */
-    List<String> pastDeadline(Instant now);
+    List<String> findCodesPastDeadline(Instant now);
 }

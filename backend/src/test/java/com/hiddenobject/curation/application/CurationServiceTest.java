@@ -89,7 +89,7 @@ class CurationServiceTest {
 
         assertThat(curation.approve(RUN, LEVEL)).isEqualTo(new ApproveResult.Approved(Optional.of(DAY), true));
 
-        assertThat(catalog.dailyLevel(DAY, "en")).hasValueSatisfying(level -> assertThat(level.objects()).hasSize(8));
+        assertThat(catalog.findDailyLevel(DAY, "en")).hasValueSatisfying(level -> assertThat(level.objects()).hasSize(8));
         assertThat(keys("bundles")).containsExactlyInAnyOrder(
                 "city-market/scene.png", "city-market/answer.json", "city-market/manifest.json");
         assertThat(keys("drafts")).containsExactly(RUN + "/run.json"); // the run is still there to look at

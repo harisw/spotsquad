@@ -97,14 +97,14 @@ class RedisRoomStore implements RoomStore {
     }
 
     @Override
-    public List<String> pastDeadline(Instant now) {
+    public List<String> findCodesPastDeadline(Instant now) {
         var codes = redis.opsForZSet().rangeByScore(DEADLINES, Double.NEGATIVE_INFINITY, now.toEpochMilli());
         return codes == null ? List.of() : List.copyOf(codes);
     }
 
     private boolean save(String code, String expectedVersion, RoomSnapshot room) {
         String nextVersion = String.valueOf(Long.parseLong(expectedVersion) + 1);
-        Duration ttl = room.anyoneConnected() ? CONNECTED_ROOM_TTL : Room.EMPTY_ROOM_TTL;
+        Duration ttl = room.hasConnectedPlayers() ? CONNECTED_ROOM_TTL : Room.EMPTY_ROOM_TTL;
         String deadline = room.state() == RoomState.PLAYING && room.deadline() != null
                 ? String.valueOf(room.deadline().toEpochMilli()) : "";
         Long saved = redis.execute(SAVE, List.of(key(code), DEADLINES),

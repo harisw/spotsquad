@@ -55,14 +55,14 @@ public class GameService {
     }
 
     public Optional<StartResult> start(String code, String playerId, LevelChoice choice, GameMode mode) {
-        Optional<Boolean> host = rooms.read(code, room -> room.isHost(playerId));
-        if (host.isEmpty()) return Optional.empty();
-        if (!host.get()) return Optional.of(new StartResult.NotHost()); // cheap check first: non-hosts cause no database work
+        Optional<Boolean> isHost = rooms.read(code, room -> room.isHost(playerId));
+        if (isHost.isEmpty()) return Optional.empty();
+        if (!isHost.get()) return Optional.of(new StartResult.NotHost()); // cheap check first: non-hosts cause no database work
         String locale = properties.defaultLocale();
         // I/O, outside the room's update
         Optional<Level> level = switch (choice) {
-            case LevelChoice.Random(var difficulty) -> levels.randomLevel(difficulty, today(), locale);
-            case LevelChoice.Daily(var date) when new DailyWeek(today()).contains(date) -> levels.dailyLevel(date, locale);
+            case LevelChoice.Random(var difficulty) -> levels.findRandomLevel(difficulty, today(), locale);
+            case LevelChoice.Daily(var date) when new DailyWeek(today()).contains(date) -> levels.findDailyLevel(date, locale);
             case LevelChoice.Daily _ -> Optional.empty();
         };
         if (level.isEmpty()) {
@@ -74,9 +74,9 @@ public class GameService {
         return rooms.update(code, room -> room.start(playerId, level.get(), mode)); // re-checked: the host may have left meanwhile
     }
 
-    public WeekOfDailies dailiesOfThisWeek() {
+    public WeekOfDailies getDailiesOfThisWeek() {
         LocalDate today = today();
-        return new WeekOfDailies(today, levels.dailiesOfWeek(today));
+        return new WeekOfDailies(today, levels.findDailiesOfWeek(today));
     }
 
     public Optional<ClickOutcome> click(String code, String playerId, Point point) {
@@ -97,7 +97,7 @@ public class GameService {
      */
     public List<EndedRound> endExpiredRounds() {
         List<EndedRound> ended = new ArrayList<>();
-        for (String code : rooms.pastDeadline(clock.instant())) {
+        for (String code : rooms.findCodesPastDeadline(clock.instant())) {
             rooms.update(code, Room::endIfTimeUp).flatMap(result -> result)
                     .ifPresent(result -> ended.add(new EndedRound(code, result)));
         }

@@ -14,11 +14,11 @@ import java.util.Optional;
  */
 public interface LevelCatalog {
     /** Any level that isn't a daily puzzle of this week or of a day to come. Empty when no level is left. */
-    Optional<Level> randomLevel(Difficulty difficulty, LocalDate today, String locale);
+    Optional<Level> findRandomLevel(Difficulty difficulty, LocalDate today, String locale);
 
     /** Empty when that day has no puzzle. Doesn't check whether the day is in the current week. */
-    Optional<Level> dailyLevel(LocalDate date, String locale);
+    Optional<Level> findDailyLevel(LocalDate date, String locale);
 
     /** The puzzles of the {@link com.hiddenobject.game.domain.DailyWeek} of {@code today}, newest first. */
-    List<DailySummary> dailiesOfWeek(LocalDate today);
+    List<DailySummary> findDailiesOfWeek(LocalDate today);
 }

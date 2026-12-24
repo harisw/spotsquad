@@ -129,14 +129,14 @@ class RedisRoomStoreTest {
         String code = store.create();
         store.update(code, room -> room.join(new Player("ann", "Ann")));
         store.update(code, room -> room.start("ann", LEVEL, GameMode.TIME_ATTACK));
-        assertThat(store.pastDeadline(clock.instant())).isEmpty();
+        assertThat(store.findCodesPastDeadline(clock.instant())).isEmpty();
 
         clock.advance(Duration.ofMinutes(2));
-        assertThat(store.pastDeadline(clock.instant())).containsExactly(code);
+        assertThat(store.findCodesPastDeadline(clock.instant())).containsExactly(code);
 
         assertThat(store.update(code, Room::endIfTimeUp).orElseThrow()).isPresent();
         assertThat(store.update(code, Room::endIfTimeUp).orElseThrow()).isEmpty(); // the other replicas find nothing
-        assertThat(store.pastDeadline(clock.instant())).isEmpty();
+        assertThat(store.findCodesPastDeadline(clock.instant())).isEmpty();
     }
 
     @Test

@@ -29,7 +29,7 @@ class DailyController {
 
     @GetMapping
     DailiesOfWeek ofThisWeek() {
-        WeekOfDailies week = game.dailiesOfThisWeek();
+        WeekOfDailies week = game.getDailiesOfThisWeek();
         List<Daily> dailies = week.dailies().stream()
                 .map(daily -> new Daily(daily.date(), daily.difficulty().number(), daily.theme()))
                 .toList();

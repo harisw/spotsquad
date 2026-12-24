@@ -58,7 +58,7 @@ class GameSocketHandler extends TextWebSocketHandler {
         }
         switch (joined.get()) {
             case JoinResult.Joined(boolean firstConnection, RoomView view) -> {
-                connections.send(connection, ProtocolMapper.snapshot(view, player.id()));
+                connections.send(connection, ProtocolMapper.toSnapshot(view, player.id()));
                 if (firstConnection) {
                     connections.broadcast(code, new ServerMessage.PlayerJoined(
                             new ServerMessage.PlayerDto(player.id(), player.nickname(), true)));
@@ -139,7 +139,7 @@ class GameSocketHandler extends TextWebSocketHandler {
         if (started.isEmpty()) return; // the room expired: nobody is left to tell
         switch (started.get()) {
             case StartResult.Started(Level level, GameMode mode) -> connections.broadcast(c.roomCode(),
-                    new ServerMessage.RoundStarted(ProtocolMapper.round(level, mode, mode.timeLimit().orElse(null))));
+                    new ServerMessage.RoundStarted(ProtocolMapper.toRound(level, mode, mode.timeLimit().orElse(null))));
             case StartResult.NotHost() -> sendError(c, ErrorCode.NOT_HOST);
             case StartResult.AlreadyPlaying() -> sendError(c, ErrorCode.ALREADY_PLAYING);
             case StartResult.NoLevel() -> sendError(c, ErrorCode.NO_LEVEL);
@@ -152,7 +152,7 @@ class GameSocketHandler extends TextWebSocketHandler {
         if (gaveUp.isEmpty()) return;
         switch (gaveUp.get()) {
             case GiveUpResult.Ended(RoundResult result) ->
-                    connections.broadcast(c.roomCode(), new ServerMessage.RoundOver(ProtocolMapper.result(result)));
+                    connections.broadcast(c.roomCode(), new ServerMessage.RoundOver(ProtocolMapper.toResult(result)));
             case GiveUpResult.NotHost() -> sendError(c, ErrorCode.NOT_HOST);
             case GiveUpResult.NotPlaying() -> { } // it ended a moment ago: that news is already on its way
         }
@@ -171,10 +171,10 @@ class GameSocketHandler extends TextWebSocketHandler {
         if (clicked.isEmpty()) return;
         switch (clicked.get()) {
             case ClickOutcome.Found(HiddenObject object, String by) ->
-                    connections.broadcast(c.roomCode(), new ServerMessage.Found(ProtocolMapper.found(object, by)));
+                    connections.broadcast(c.roomCode(), new ServerMessage.Found(ProtocolMapper.toFound(object, by)));
             case ClickOutcome.RoundOver(HiddenObject last, String by, RoundResult result) -> {
-                connections.broadcast(c.roomCode(), new ServerMessage.Found(ProtocolMapper.found(last, by)));
-                connections.broadcast(c.roomCode(), new ServerMessage.RoundOver(ProtocolMapper.result(result)));
+                connections.broadcast(c.roomCode(), new ServerMessage.Found(ProtocolMapper.toFound(last, by)));
+                connections.broadcast(c.roomCode(), new ServerMessage.RoundOver(ProtocolMapper.toResult(result)));
             }
             case ClickOutcome.Miss(Point p, Duration cooldown) ->
                     connections.send(c, new ServerMessage.Miss(p.x(), p.y(), cooldown.toMillis()));
