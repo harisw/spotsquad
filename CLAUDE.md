@@ -42,7 +42,7 @@ A change is done when the checks for every module it touches pass.
 Room, host, player, round, level, difficulty, mode (cozy, time attack), hidden object, region, find, miss, cooldown, give up, unfound. Use these exact words in code and commits. A *miss* is a wrong click; an object nobody found is *unfound*.
 
 - **Bounded contexts:** Game (core: rooms, rounds, clicks), Catalog (levels, objects and localized names in Postgres), Session (who the player is), Curation (runs, drafts, review, approval).
-- **Aggregate:** `Room` is the root, and its `synchronized` methods are the consistency boundary. Everything that changes room state goes through it.
+- **Aggregate:** `Room` is the root, and everything that changes room state is one of its methods, run through `RoomStore.update`. That is the consistency boundary: it saves only if nobody saved the room meanwhile, and otherwise runs the method again. `Room` itself has no lock.
 - **Value objects** are records that validate themselves in their constructors.
 - **Expected outcomes are sealed result types** (`JoinResult`, `StartResult`, `ClickOutcome`, `GiveUpResult`, `DisconnectResult`). Exceptions are only for bugs and broken infrastructure.
 
@@ -59,7 +59,7 @@ Backend:
 5. `curation` sees `catalog` only through `LevelImporter`, `PublishedLevels` and the bundle types, and `game` only through `Difficulty`. Nothing imports `curation`, and `curation.application` has no gRPC, AWS or web types.
 6. No package cycles.
 
-Decide under the room lock, and do I/O outside it. Micrometer stays at the boundaries, never in the domain.
+Decide inside `RoomStore.update`, and do I/O outside it. Micrometer stays at the boundaries, never in the domain.
 
 Frontend:
 
