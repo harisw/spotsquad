@@ -11,7 +11,6 @@ import org.springframework.web.socket.CloseStatus;
 
 import java.io.IOException;
 import java.time.Duration;
-import java.util.Set;
 
 /**
  * A room counts its players' sockets, on every replica (ADR-16). A replica that stops must give its sockets back,
@@ -48,9 +47,7 @@ class ReplicaPresence implements SmartLifecycle {
 
     @Scheduled(initialDelay = 30_000, fixedDelay = 30_000)
     void leaveForDeadReplicas() {
-        Set<String> replicas = redis.opsForSet().members(REPLICAS);
-        if (replicas == null) return;
-        for (String replica : replicas) {
+        for (String replica : redis.opsForSet().members(REPLICAS)) {
             if (replica.equals(connections.replicaId()) || Boolean.TRUE.equals(redis.hasKey(aliveKey(replica)))) continue;
             // Every replica runs this. The first one to claim the dead replica cleans up after it; the rest skip it.
             Boolean claimed = redis.opsForValue().setIfAbsent("spotsquad:cleanup:" + replica, connections.replicaId(),

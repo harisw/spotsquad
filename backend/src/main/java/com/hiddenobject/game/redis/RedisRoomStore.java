@@ -33,18 +33,18 @@ class RedisRoomStore implements RoomStore {
     private static final int CODE_LENGTH = 6;
     private static final String DEADLINES = "spotsquad:deadlines"; // room code, scored by its round's deadline
     private static final Duration CONNECTED_ROOM_TTL = Duration.ofHours(24); // a safety net: every save renews it
-    private static final int MAX_ATTEMPTS = 10; // four players clicking every 2 s rarely collide even twice
+    private static final int MAX_ATTEMPTS = 10;
 
     // Writes only if the room's version is still ARGV[1], so two replicas can never both save the same version.
-    private static final RedisScript<Long> SAVE = RedisScript.of("""
+    private static final RedisScript<Boolean> SAVE = RedisScript.of("""
             local v = redis.call('HGET', KEYS[1], 'v') or '0'
             if v ~= ARGV[1] then return 0 end
-            redis.call('HSET', KEYS[1], 'v', ARGV[2], 's', ARGV[3])
-            redis.call('PEXPIRE', KEYS[1], ARGV[4])
-            if ARGV[5] == '' then redis.call('ZREM', KEYS[2], ARGV[6])
-            else redis.call('ZADD', KEYS[2], ARGV[5], ARGV[6]) end
+            redis.call('HSET', KEYS[1], 'v', v + 1, 's', ARGV[2])
+            redis.call('PEXPIRE', KEYS[1], ARGV[3])
+            if ARGV[4] == '' then redis.call('ZREM', KEYS[2], ARGV[5])
+            else redis.call('ZADD', KEYS[2], ARGV[4], ARGV[5]) end
             return 1
-            """, Long.class);
+            """, Boolean.class);
 
     private final StringRedisTemplate redis;
     private final JsonMapper json;
@@ -82,7 +82,7 @@ class RedisRoomStore implements RoomStore {
     public <T> Optional<T> update(String code, Function<Room, T> command) {
         for (int attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
             List<Object> fields = redis.opsForHash().multiGet(key(code), List.of("v", "s"));
-            if (fields.get(0) == null || fields.get(1) == null) {
+            if (fields.get(0) == null) {
                 redis.opsForZSet().remove(DEADLINES, code); // it expired: forget its deadline too
                 return Optional.empty();
             }
@@ -98,18 +98,15 @@ class RedisRoomStore implements RoomStore {
 
     @Override
     public List<String> findCodesPastDeadline(Instant now) {
-        var codes = redis.opsForZSet().rangeByScore(DEADLINES, Double.NEGATIVE_INFINITY, now.toEpochMilli());
-        return codes == null ? List.of() : List.copyOf(codes);
+        return List.copyOf(redis.opsForZSet().rangeByScore(DEADLINES, Double.NEGATIVE_INFINITY, now.toEpochMilli()));
     }
 
     private boolean save(String code, String expectedVersion, RoomSnapshot room) {
-        String nextVersion = String.valueOf(Long.parseLong(expectedVersion) + 1);
         Duration ttl = room.hasConnectedPlayers() ? CONNECTED_ROOM_TTL : Room.EMPTY_ROOM_TTL;
         String deadline = room.state() == RoomState.PLAYING && room.deadline() != null
                 ? String.valueOf(room.deadline().toEpochMilli()) : "";
-        Long saved = redis.execute(SAVE, List.of(key(code), DEADLINES),
-                expectedVersion, nextVersion, json.writeValueAsString(room), String.valueOf(ttl.toMillis()), deadline, code);
-        return saved != null && saved == 1;
+        return redis.execute(SAVE, List.of(key(code), DEADLINES),
+                expectedVersion, json.writeValueAsString(room), String.valueOf(ttl.toMillis()), deadline, code);
     }
 
     private RoomSnapshot parse(String saved) {
