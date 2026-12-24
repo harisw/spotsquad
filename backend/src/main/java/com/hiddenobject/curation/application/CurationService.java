@@ -35,21 +35,21 @@ public class CurationService {
         this.published = published;
     }
 
-    public List<RunReview> runs() {
-        return drafts.runs().stream().map(this::review).toList();
+    public List<RunReview> findRuns() {
+        return drafts.findRuns().stream().map(this::review).toList();
     }
 
-    public Optional<RunReview> run(String runId) {
-        return drafts.run(runId).map(this::review);
+    public Optional<RunReview> findRun(String runId) {
+        return drafts.findRun(runId).map(this::review);
     }
 
     /** The same for a run as the pipeline reports it right now, which can be newer than what it saved. */
     public RunReview review(Run live) {
-        return review(new SavedRun(live, drafts.run(live.id()).map(SavedRun::waiting).orElse(Set.of())));
+        return review(new SavedRun(live, drafts.findRun(live.id()).map(SavedRun::waiting).orElse(Set.of())));
     }
 
     private RunReview review(SavedRun saved) {
-        Set<String> inCatalog = published.among(saved.run().levels().stream().map(Run.Level::name).toList());
+        Set<String> inCatalog = published.findExisting(saved.run().levels().stream().map(Run.Level::name).toList());
         List<LevelReview> levels = saved.run().levels().stream()
                 .map(level -> new LevelReview(level, state(level, saved.waiting(), inCatalog)))
                 .toList();
@@ -68,11 +68,11 @@ public class CurationService {
      * step can be repeated: approving twice is harmless.
      */
     public ApproveResult approve(String runId, String level) {
-        Optional<LocalDate> day = drafts.run(runId).flatMap(saved -> saved.run().dailyDate());
-        Optional<BundleFiles> bundle = drafts.bundle(runId, level);
+        Optional<LocalDate> day = drafts.findRun(runId).flatMap(saved -> saved.run().dailyDate());
+        Optional<BundleFiles> bundle = drafts.findBundle(runId, level);
         if (bundle.isEmpty()) {
-            if (published.among(List.of(level)).isEmpty()) return new ApproveResult.NotFound();
-            return new ApproveResult.Approved(published.featuredOn(level), true); // a second click
+            if (published.findExisting(List.of(level)).isEmpty()) return new ApproveResult.NotFound();
+            return new ApproveResult.Approved(published.findFeaturedDate(level), true); // a second click
         }
         try {
             importer.check(level, bundle.get());
@@ -86,7 +86,7 @@ public class CurationService {
         // Only one level of the run can have the day. The others join the random pool.
         day.ifPresent(date -> published.feature(level, date));
         log.info("Approved level {} of run {}", level, runId);
-        return new ApproveResult.Approved(published.featuredOn(level), deleteDraft(runId, level));
+        return new ApproveResult.Approved(published.findFeaturedDate(level), deleteDraft(runId, level));
     }
 
     private boolean deleteDraft(String runId, String level) {
@@ -100,9 +100,9 @@ public class CurationService {
     }
 
     /** Approved levels the game doesn't have: approved on the command line, or before the database was replaced. */
-    public List<String> notImported() {
-        Set<String> approved = drafts.approved();
-        Set<String> inCatalog = published.among(approved);
+    public List<String> findNotImported() {
+        Set<String> approved = drafts.findApproved();
+        Set<String> inCatalog = published.findExisting(approved);
         return approved.stream().filter(level -> !inCatalog.contains(level)).sorted().toList();
     }
 
@@ -110,10 +110,10 @@ public class CurationService {
     public ImportResult importApproved(Collection<String> levels) {
         List<String> imported = new ArrayList<>();
         List<String> problems = new ArrayList<>();
-        for (String level : notImported()) {
+        for (String level : findNotImported()) {
             if (!levels.contains(level)) continue;
             try {
-                BundleFiles bundle = drafts.approvedBundle(level).orElseThrow();
+                BundleFiles bundle = drafts.findApprovedBundle(level).orElseThrow();
                 importer.check(level, bundle);
                 importer.importBundle(bundle);
                 imported.add(level);
@@ -133,6 +133,6 @@ public class CurationService {
 
     /** Whether the day already has its puzzle. */
     public boolean hasDaily(LocalDate date) {
-        return published.dailyTheme(date).isPresent();
+        return published.findDailyTheme(date).isPresent();
     }
 }

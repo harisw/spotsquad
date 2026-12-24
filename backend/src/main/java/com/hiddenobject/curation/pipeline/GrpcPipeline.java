@@ -40,7 +40,7 @@ class GrpcPipeline implements Pipeline {
     }
 
     @Override
-    public List<String> themes() {
+    public List<String> getThemes() {
         try {
             return List.copyOf(calls.withDeadlineAfter(ANSWER)
                     .listThemes(ListThemesRequest.getDefaultInstance()).getThemesList());
@@ -50,7 +50,7 @@ class GrpcPipeline implements Pipeline {
     }
 
     @Override
-    public List<String> styles() {
+    public List<String> getStyles() {
         try {
             return List.copyOf(calls.withDeadlineAfter(ANSWER)
                     .listStyles(ListStylesRequest.getDefaultInstance()).getStylesList());

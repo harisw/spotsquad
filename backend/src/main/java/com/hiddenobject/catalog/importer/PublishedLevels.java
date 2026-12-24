@@ -32,15 +32,15 @@ public class PublishedLevels {
     }
 
     /** Every level with its answers, the newest first. */
-    public List<SolvedLevel> all() {
-        return solved("true", Map.of());
+    public List<SolvedLevel> findAll() {
+        return findSolved("true", Map.of());
     }
 
     public Optional<SolvedLevel> find(String slug) {
-        return solved("l.slug = :slug", Map.of("slug", slug)).stream().findFirst();
+        return findSolved("l.slug = :slug", Map.of("slug", slug)).stream().findFirst();
     }
 
-    private List<SolvedLevel> solved(String condition, Map<String, ?> params) {
+    private List<SolvedLevel> findSolved(String condition, Map<String, ?> params) {
         Map<PublishedLevel, List<Answer>> answers = new LinkedHashMap<>();
         jdbc.sql("""
                         select l.slug, l.image_url, l.width, l.height, l.difficulty, l.featured_on,
@@ -66,7 +66,7 @@ public class PublishedLevels {
     }
 
     /** Those of the slugs that are in the catalog. */
-    public Set<String> among(Collection<String> slugs) {
+    public Set<String> findExisting(Collection<String> slugs) {
         if (slugs.isEmpty()) return Set.of();
         return jdbc.sql("select slug from levels where slug in (:slugs)").param("slugs", slugs)
                 .query(String.class).set();
@@ -82,13 +82,13 @@ public class PublishedLevels {
                 .param("slug", slug).param("date", date).update();
     }
 
-    public Optional<LocalDate> featuredOn(String slug) {
+    public Optional<LocalDate> findFeaturedDate(String slug) {
         return jdbc.sql("select featured_on from levels where slug = :slug and featured_on is not null")
                 .param("slug", slug).query(LocalDate.class).optional();
     }
 
     /** The theme of a day's puzzle. Empty when the day has none. */
-    public Optional<String> dailyTheme(LocalDate date) {
+    public Optional<String> findDailyTheme(LocalDate date) {
         return jdbc.sql("select coalesce(manifest ->> 'theme', slug) from levels where featured_on = :date")
                 .param("date", date).query(String.class).optional();
     }

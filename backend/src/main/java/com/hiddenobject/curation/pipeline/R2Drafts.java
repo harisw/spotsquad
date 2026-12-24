@@ -34,23 +34,23 @@ class R2Drafts implements Drafts {
     }
 
     @Override
-    public List<SavedRun> runs() {
-        Set<String> keys = keys(drafts, "");
+    public List<SavedRun> findRuns() {
+        Set<String> keys = findKeys(drafts, "");
         return keys.stream()
                 .filter(key -> key.endsWith(RUN))
                 .map(key -> key.substring(0, key.length() - RUN.length()))
-                .flatMap(runId -> saved(runId, keys).stream())
+                .flatMap(runId -> findSaved(runId, keys).stream())
                 .sorted(Comparator.comparing((SavedRun saved) -> saved.run().createdAt()).reversed())
                 .toList();
     }
 
     @Override
-    public Optional<SavedRun> run(String runId) {
-        return saved(runId, keys(drafts, runId + "/"));
+    public Optional<SavedRun> findRun(String runId) {
+        return findSaved(runId, findKeys(drafts, runId + "/"));
     }
 
-    private Optional<SavedRun> saved(String runId, Set<String> keys) {
-        return get(drafts, runId + RUN).map(file -> {
+    private Optional<SavedRun> findSaved(String runId, Set<String> keys) {
+        return findFile(drafts, runId + RUN).map(file -> {
             var run = RunMapper.fromJson(new String(file, StandardCharsets.UTF_8));
             // The manifest is written last and deleted last: with one, the draft counts as there.
             Set<String> waiting = run.levels().stream()
@@ -62,37 +62,37 @@ class R2Drafts implements Drafts {
     }
 
     @Override
-    public Optional<DraftManifest> manifest(String runId, String level) {
-        return get(drafts, key(runId, level, MANIFEST)).map(file -> json.readValue(file, DraftManifest.class));
+    public Optional<DraftManifest> findManifest(String runId, String level) {
+        return findFile(drafts, key(runId, level, MANIFEST)).map(file -> json.readValue(file, DraftManifest.class));
     }
 
     @Override
-    public Optional<byte[]> preview(String runId, String level) {
-        return get(drafts, key(runId, level, "preview.png"));
+    public Optional<byte[]> findPreview(String runId, String level) {
+        return findFile(drafts, key(runId, level, "preview.png"));
     }
 
     @Override
-    public Optional<BundleFiles> bundle(String runId, String level) {
-        return bundleIn(drafts, runId + "/" + level);
+    public Optional<BundleFiles> findBundle(String runId, String level) {
+        return findBundleIn(drafts, runId + "/" + level);
     }
 
     @Override
-    public Set<String> approved() {
-        return keys(bundles, "").stream()
+    public Set<String> findApproved() {
+        return findKeys(bundles, "").stream()
                 .filter(key -> key.endsWith("/" + MANIFEST)) // written last: with one, the bundle is complete
                 .map(key -> key.substring(0, key.length() - MANIFEST.length() - 1))
                 .collect(Collectors.toSet());
     }
 
     @Override
-    public Optional<BundleFiles> approvedBundle(String level) {
-        return bundleIn(bundles, level);
+    public Optional<BundleFiles> findApprovedBundle(String level) {
+        return findBundleIn(bundles, level);
     }
 
-    private Optional<BundleFiles> bundleIn(String bucket, String folder) {
-        return get(bucket, folder + "/" + MANIFEST).flatMap(manifest ->
-                get(bucket, folder + "/answer.json").flatMap(answer ->
-                        get(bucket, folder + "/scene.png").map(scene -> new BundleFiles(manifest, answer, scene))));
+    private Optional<BundleFiles> findBundleIn(String bucket, String folder) {
+        return findFile(bucket, folder + "/" + MANIFEST).flatMap(manifest ->
+                findFile(bucket, folder + "/answer.json").flatMap(answer ->
+                        findFile(bucket, folder + "/scene.png").map(scene -> new BundleFiles(manifest, answer, scene))));
     }
 
     @Override
@@ -111,13 +111,13 @@ class R2Drafts implements Drafts {
         }
     }
 
-    private Set<String> keys(String bucket, String prefix) {
+    private Set<String> findKeys(String bucket, String prefix) {
         return r2.getObject().listObjectsV2Paginator(list -> list.bucket(bucket).prefix(prefix)).contents().stream()
                 .map(S3Object::key)
                 .collect(Collectors.toSet());
     }
 
-    private Optional<byte[]> get(String bucket, String key) {
+    private Optional<byte[]> findFile(String bucket, String key) {
         try {
             return Optional.of(r2.getObject().getObjectAsBytes(get -> get.bucket(bucket).key(key)).asByteArray());
         } catch (NoSuchKeyException e) {

@@ -42,10 +42,10 @@ class DailyRunsTest {
 
     @BeforeEach
     void aPipelineThatFinishesEveryRunAtOnce() {
-        when(drafts.run(anyString())).thenAnswer(call ->
+        when(drafts.findRun(anyString())).thenAnswer(call ->
                 Optional.ofNullable(saved.get(call.<String>getArgument(0))).map(run -> new SavedRun(run, Set.of())));
-        when(published.dailyTheme(any())).thenAnswer(call -> Optional.ofNullable(approved.get(call.<LocalDate>getArgument(0))));
-        when(pipeline.themes()).thenReturn(List.of("market", "park", "beach"));
+        when(published.findDailyTheme(any())).thenAnswer(call -> Optional.ofNullable(approved.get(call.<LocalDate>getArgument(0))));
+        when(pipeline.getThemes()).thenReturn(List.of("market", "park", "beach"));
         when(pipeline.start(any())).thenAnswer(call -> {
             RunRequest request = call.getArgument(0);
             started.add(request);
@@ -91,7 +91,7 @@ class DailyRunsTest {
         tick();
         verify(pipeline, times(1)).start(any()); // the other days would be refused too
 
-        when(pipeline.themes()).thenThrow(new Pipeline.PipelineUnavailableException(new RuntimeException()));
+        when(pipeline.getThemes()).thenThrow(new Pipeline.PipelineUnavailableException(new RuntimeException()));
         tick();
         verify(pipeline, times(1)).start(any());
     }
@@ -111,7 +111,7 @@ class DailyRunsTest {
 
     @Test
     void theOnlyThemeMayRepeat() {
-        when(pipeline.themes()).thenReturn(List.of("market"));
+        when(pipeline.getThemes()).thenReturn(List.of("market"));
         tick();
         assertThat(started).extracting(RunRequest::theme).containsOnly("market").hasSize(3);
     }
@@ -129,7 +129,7 @@ class DailyRunsTest {
     @Test
     void theDayChangesAtMidnightInTheConfiguredZone() {
         now = Instant.parse("2026-12-16T15:30:00Z"); // half past midnight on the 17th in Seoul
-        assertThat(dailies().todayWithoutPuzzle()).hasValue(LocalDate.of(2026, 12, 17));
+        assertThat(dailies().findTodayWithoutPuzzle()).hasValue(LocalDate.of(2026, 12, 17));
         tick();
         assertThat(ids()).startsWith("daily-2026-12-18");
     }

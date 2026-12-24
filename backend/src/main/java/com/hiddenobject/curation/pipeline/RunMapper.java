@@ -29,21 +29,21 @@ final class RunMapper {
     }
 
     static Run toRun(com.hiddenobject.pipeline.v1.Run run) {
-        return new Run(run.getRunId(), status(run.getStatus()), run.getTheme(), run.getStyle(),
+        return new Run(run.getRunId(), toStatus(run.getStatus()), run.getTheme(), run.getStyle(),
                 run.getDifficulty(), run.getSeed(),
-                run.getLevelsList().stream().map(RunMapper::level).toList(),
-                run.getError(), run.getTraceId(), instant(run.getCreatedAt()));
+                run.getLevelsList().stream().map(RunMapper::toLevel).toList(),
+                run.getError(), run.getTraceId(), toInstant(run.getCreatedAt()));
     }
 
-    private static Run.Level level(Level level) {
+    private static Run.Level toLevel(Level level) {
         var calls = level.getCallsList().stream()
                 .map(call -> new Run.ModelCall(call.getCapability(), call.getProvider(), call.getModel(),
                         Duration.ofMillis(call.getDurationMs())))
                 .toList();
-        return new Run.Level(level.getName(), level.getStyle(), status(level.getStatus()), level.getError(), calls);
+        return new Run.Level(level.getName(), level.getStyle(), toStatus(level.getStatus()), level.getError(), calls);
     }
 
-    private static Run.Status status(RunStatus status) {
+    private static Run.Status toStatus(RunStatus status) {
         return switch (status) {
             case RUN_STATUS_QUEUED -> Run.Status.QUEUED;
             case RUN_STATUS_RUNNING -> Run.Status.RUNNING;
@@ -53,7 +53,7 @@ final class RunMapper {
         };
     }
 
-    private static Run.LevelStatus status(LevelStatus status) {
+    private static Run.LevelStatus toStatus(LevelStatus status) {
         return switch (status) {
             case LEVEL_STATUS_PENDING -> Run.LevelStatus.PENDING;
             case LEVEL_STATUS_RUNNING -> Run.LevelStatus.RUNNING;
@@ -64,7 +64,7 @@ final class RunMapper {
         };
     }
 
-    private static Instant instant(Timestamp timestamp) {
+    private static Instant toInstant(Timestamp timestamp) {
         return Instant.ofEpochSecond(timestamp.getSeconds(), timestamp.getNanos());
     }
 }

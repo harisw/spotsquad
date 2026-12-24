@@ -18,7 +18,7 @@ class R2BundleSource implements BundleSource {
     }
 
     @Override
-    public List<String> levels() {
+    public List<String> findLevels() {
         // The pipeline uploads manifest.json last, so a level with a manifest is complete.
         return s3.listObjectsV2Paginator(request -> request.bucket(bucket)).contents().stream()
                 .map(S3Object::key)

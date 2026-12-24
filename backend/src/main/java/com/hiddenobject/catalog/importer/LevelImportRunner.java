@@ -30,7 +30,7 @@ class LevelImportRunner implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) throws IOException {
-        List<String> levels = bundles.levels();
+        List<String> levels = bundles.findLevels();
         for (String level : levels) {
             importer.importBundle(bundles.read(level));
         }
