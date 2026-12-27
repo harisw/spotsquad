@@ -61,6 +61,16 @@ class JpaLevelCatalogTest {
     }
 
     @Test
+    void anObjectHasItsMeaningIfThereIsOne() {
+        jdbc.sql("delete from object_meanings where slug = 'glasses'").update();
+
+        Level level = catalog.findRandomLevel(new Difficulty(2), TODAY, "en").orElseThrow();
+
+        assertThat(level.objects()).extracting(HiddenObject::meaning)
+                .containsExactlyInAnyOrder("Two long poles joined by steps, for climbing up and down.", null);
+    }
+
+    @Test
     void readsEachRegionWithItsShape() {
         Level level = catalog.findRandomLevel(new Difficulty(2), TODAY, "en").orElseThrow();
 

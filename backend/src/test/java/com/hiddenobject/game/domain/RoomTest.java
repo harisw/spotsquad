@@ -12,8 +12,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class RoomTest {
     private final MutableClock clock = new MutableClock();
     private final Level level = new Level(1, "/levels/test.png", 800, 600, new Difficulty(2), List.of(
-            new HiddenObject("car", "car", Region.of(Region.Shape.ELLIPSE, 0.4, 0.4, 0.2, 0.2)),
-            new HiddenObject("cup", "cup", new Rect(0.0, 0.0, 0.1, 0.1))));
+            new HiddenObject("car", "car", null, Region.of(Region.Shape.ELLIPSE, 0.4, 0.4, 0.2, 0.2)),
+            new HiddenObject("cup", "cup", null, new Rect(0.0, 0.0, 0.1, 0.1))));
     private Room room;
 
     @BeforeEach

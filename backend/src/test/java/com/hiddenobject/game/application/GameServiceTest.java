@@ -21,8 +21,8 @@ class GameServiceTest {
     private static final LevelChoice NORMAL = new LevelChoice.Random(new Difficulty(2));
     private static final LocalDate TODAY = LocalDate.of(2026, 1, 1); // where MutableClock starts
     private static final Level LEVEL = new Level(1, "/levels/test.png", 800, 600, new Difficulty(2), List.of(
-            new HiddenObject("car", "Car", new Rect(0.4, 0.4, 0.2, 0.2)),
-            new HiddenObject("cup", "Cup", new Rect(0.0, 0.0, 0.1, 0.1))));
+            new HiddenObject("car", "Car", null, new Rect(0.4, 0.4, 0.2, 0.2)),
+            new HiddenObject("cup", "Cup", null, new Rect(0.0, 0.0, 0.1, 0.1))));
 
     private final MutableClock clock = new MutableClock();
     private final FakeLevelCatalog catalog = new FakeLevelCatalog();

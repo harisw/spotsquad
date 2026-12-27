@@ -141,6 +141,9 @@
     "ObjectDto" : {
       "type" : "object",
       "properties" : {
+        "meaning" : {
+          "type" : [ "string", "null" ]
+        },
         "name" : {
           "type" : "string"
         },
@@ -148,7 +151,7 @@
           "type" : "string"
         }
       },
-      "required" : [ "name", "slug" ]
+      "required" : [ "meaning", "name", "slug" ]
     },
     "Ping-1" : {
       "type" : "object"

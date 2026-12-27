@@ -17,16 +17,19 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.stream.Collectors;
 
 @Service
 class JpaLevelCatalog implements LevelCatalog {
     private static final String FALLBACK_LOCALE = "en";
     private final LevelRepository levels;
     private final ObjectNameRepository names;
+    private final ObjectMeaningRepository meanings;
 
-    JpaLevelCatalog(LevelRepository levels, ObjectNameRepository names) {
+    JpaLevelCatalog(LevelRepository levels, ObjectNameRepository names, ObjectMeaningRepository meanings) {
         this.levels = levels;
         this.names = names;
+        this.meanings = meanings;
     }
 
     @Override
@@ -56,7 +59,8 @@ class JpaLevelCatalog implements LevelCatalog {
     private Level getLevel(Long id, String locale) {
         LevelEntity level = levels.findWithObjectsById(id).orElseThrow();
         List<Long> objectIds = level.getObjects().stream().map(placement -> placement.getObject().getId()).toList();
-        return toDomain(level, findObjectNames(objectIds, locale));
+        List<String> slugs = level.getObjects().stream().map(placement -> placement.getObject().getSlug()).toList();
+        return toDomain(level, findObjectNames(objectIds, locale), findMeanings(slugs));
     }
 
     private Map<Long, String> findObjectNames(List<Long> objectIds, String locale) {
@@ -69,18 +73,24 @@ class JpaLevelCatalog implements LevelCatalog {
         return nameById;
     }
 
-    private static Level toDomain(LevelEntity level, Map<Long, String> nameById) {
+    private Map<String, String> findMeanings(List<String> slugs) {
+        return meanings.findAllById(slugs).stream()
+                .collect(Collectors.toMap(ObjectMeaningEntity::getSlug, ObjectMeaningEntity::getMeaning));
+    }
+
+    private static Level toDomain(LevelEntity level, Map<Long, String> nameById, Map<String, String> meaningBySlug) {
         List<HiddenObject> objects = level.getObjects().stream()
-                .map(placement -> toDomain(placement, nameById))
+                .map(placement -> toDomain(placement, nameById, meaningBySlug))
                 .toList();
         return new Level(level.getId(), level.getImageUrl(), level.getWidth(), level.getHeight(),
                 new Difficulty(level.getDifficulty()), objects);
     }
 
-    private static HiddenObject toDomain(LevelObjectEntity placement, Map<Long, String> nameById) {
+    private static HiddenObject toDomain(LevelObjectEntity placement, Map<Long, String> nameById,
+                                         Map<String, String> meaningBySlug) {
         ObjectEntity object = placement.getObject();
         String name = nameById.getOrDefault(object.getId(), object.getSlug());
         Region region = Region.of(placement.getShape(), placement.getX(), placement.getY(), placement.getW(), placement.getH());
-        return new HiddenObject(object.getSlug(), name, region);
+        return new HiddenObject(object.getSlug(), name, meaningBySlug.get(object.getSlug()), region);
     }
 }

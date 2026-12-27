@@ -50,8 +50,8 @@ import static org.mockito.Mockito.when;
 @Import(TestcontainersConfiguration.class)
 class RoomSocketsTest {
     private static final Level LEVEL = new Level(1, "/levels/test.png", 800, 600, new Difficulty(2), List.of(
-            new HiddenObject("key", "Key", new Rect(0.4, 0.4, 0.2, 0.2)),
-            new HiddenObject("cup", "Cup", new Rect(0.0, 0.0, 0.1, 0.1))));
+            new HiddenObject("key", "Key", null, new Rect(0.4, 0.4, 0.2, 0.2)),
+            new HiddenObject("cup", "Cup", null, new Rect(0.0, 0.0, 0.1, 0.1))));
     private static final MutableClock CLOCK = new MutableClock();
 
     @TestBean

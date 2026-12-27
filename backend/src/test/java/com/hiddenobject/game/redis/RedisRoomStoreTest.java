@@ -32,8 +32,8 @@ class RedisRoomStoreTest {
     private static StringRedisTemplate redis;
 
     private static final Level LEVEL = new Level(1, "/levels/test.png", 800, 600, new Difficulty(2), List.of(
-            new HiddenObject("key", "Key", new Rect(0.4, 0.4, 0.2, 0.2)),
-            new HiddenObject("cup", "Cup", new Ellipse(0.05, 0.05, 0.05, 0.05))));
+            new HiddenObject("key", "Key", null, new Rect(0.4, 0.4, 0.2, 0.2)),
+            new HiddenObject("cup", "Cup", null, new Ellipse(0.05, 0.05, 0.05, 0.05))));
 
     private final MutableClock clock = new MutableClock();
 

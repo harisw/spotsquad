@@ -14,6 +14,7 @@ Open a room, share the link, and search the same crowded scene together. Spot th
 
 - **Play together in real time.** Finds, misses and players joining show up on every screen over WebSocket.
 - **Pick your challenge.** Three difficulties, and two modes: cozy has no clock, time attack gives you two minutes. Stuck? The host can give up, and everyone sees the answers.
+- **Learn the words.** A button next to an object explains what it is.
 - **No sign-up.** Pick a nickname, create a room, send the link.
 - **The server is the referee.** It judges every click, keeps the time, and never sends the answers to the browser before the round is over. If four players click the same object at once, exactly one gets the credit.
 - **Scenes drawn with WebGL2.** A fragment shader draws the picture and the rings around found objects.

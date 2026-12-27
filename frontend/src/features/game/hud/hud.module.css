@@ -569,6 +569,18 @@
   animation: pop 360ms var(--ease-enter);
 }
 
+.meaning {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--navy);
+  border-radius: 50%;
+  background: var(--cream);
+  color: var(--navy);
+  font: 700 0.9rem/1 var(--font-text);
+  cursor: pointer;
+}
+
 /* ---------- Round result ---------- */
 
 .overlay {

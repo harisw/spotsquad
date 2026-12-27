@@ -40,7 +40,7 @@ public final class ProtocolMapper {
 
     private static ServerMessage.LevelDto toLevel(Level level) {
         List<ServerMessage.ObjectDto> objects = level.objects().stream()
-                .map(object -> new ServerMessage.ObjectDto(object.slug(), object.name()))
+                .map(object -> new ServerMessage.ObjectDto(object.slug(), object.name(), object.meaning()))
                 .toList();
         return new ServerMessage.LevelDto(level.imageUrl(), level.width(), level.height(),
                 level.difficulty().number(), objects);
