@@ -5,6 +5,7 @@ With gateway.py this is the composition root: only they know which adapters exis
 
 import json
 import subprocess
+import sys
 import uuid
 from contextlib import ExitStack
 from datetime import UTC, datetime
@@ -17,8 +18,16 @@ import typer
 
 from levelgen.adapters.local_store import LocalBundleStore
 from levelgen.adapters.openrouter import available_models, openrouter_client
-from levelgen.adapters.r2_store import R2BundleStore, r2_client
+from levelgen.adapters.r2_store import R2BundleStore, R2DraftStore, r2_client
 from levelgen.application.bundle import approve as approve_bundle
+from levelgen.application.costs import (
+    DAY_COLUMNS,
+    LEVEL_COLUMNS,
+    day_rows,
+    level_rows,
+    saved_runs,
+    write_csv,
+)
 from levelgen.application.ports import BundleStore
 from levelgen.application.runner import RunSettings, run_levels
 from levelgen.contract import json_schemas
@@ -34,6 +43,11 @@ app = typer.Typer(no_args_is_help=True, help="Generate hidden-object level bundl
 class BundleStoreKind(StrEnum):
     LOCAL = "local"
     R2 = "r2"
+
+
+class CostGrouping(StrEnum):
+    LEVEL = "level"
+    DAY = "day"
 
 
 # Secrets come from the environment (.env); the options exist so --help documents them.
@@ -141,6 +155,29 @@ def approve(
             store = R2BundleStore(client, r2_bundles_bucket)
     target = approve_bundle(work / run_id / level / "bundle", store)
     typer.echo(f"approved {target}")
+
+
+@app.command()
+def costs(
+    cloudflare_account: CloudflareAccount,
+    r2_access_key_id: R2AccessKey,
+    r2_secret_access_key: R2SecretKey,
+    drafts_bucket: Annotated[str, typer.Option(envvar="R2_DRAFTS_BUCKET")] = "hidden-object-drafts",
+    by: CostGrouping = CostGrouping.LEVEL,
+    out: Annotated[Path | None, typer.Option(help="Default: print it.", dir_okay=False)] = None,
+) -> None:
+    """Export what the service's runs cost, as CSV. It only reads the drafts bucket."""
+    client = r2_client(cloudflare_account, r2_access_key_id, r2_secret_access_key)
+    rows = level_rows(saved_runs(R2DraftStore(client, drafts_bucket)))
+    columns = LEVEL_COLUMNS
+    if by is CostGrouping.DAY:
+        columns, rows = DAY_COLUMNS, day_rows(rows)
+    if out is None:
+        write_csv(sys.stdout, columns, rows)
+        return
+    with out.open("w", encoding="utf-8", newline="") as file:
+        write_csv(file, columns, rows)
+    typer.echo(f"wrote {len(rows)} rows to {out}")
 
 
 @app.command("models")

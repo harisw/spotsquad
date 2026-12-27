@@ -139,6 +139,17 @@ uv run --env-file .env levelgen-server
 docker build --build-context contracts=contracts pipeline    # from the repo root: the contract is outside this folder
 ```
 
+## Costs
+
+What the service's runs cost, as CSV, read from the drafts bucket. It changes nothing and asks no model.
+
+```bash
+uv run --env-file .env levelgen costs --out levels.csv           # one row per level
+uv run --env-file .env levelgen costs --by day --out days.csv    # one row per day (UTC)
+```
+
+A day is the day a run was created. Runs made with `levelgen run` on your own disk are not included.
+
 ## Commands
 
 ```bash
