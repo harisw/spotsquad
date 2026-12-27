@@ -121,6 +121,36 @@ class RoomTest {
     }
 
     @Test
+    void theRoomSharesThreeHintsPerLevel() {
+        room.start("ann", level, GameMode.COZY);
+
+        assertThat(room.hint()).isInstanceOfSatisfying(HintResult.Hinted.class, hint -> {
+            assertThat(hint.object().slug()).isEqualTo("car");
+            assertThat(hint.area()).isEqualTo(new Rect(0.5, 0.5, 0.25, 0.25)); // the cell with the car's centre
+            assertThat(hint.hintsLeft()).isEqualTo(2);
+        });
+        assertThat(room.hint()).isInstanceOfSatisfying(HintResult.Hinted.class,
+                hint -> assertThat(hint.object().slug()).isEqualTo("cup")); // not the same one again
+        assertThat(room.hint()).isInstanceOf(HintResult.Hinted.class);
+        assertThat(room.hint()).isInstanceOf(HintResult.NoneLeft.class);
+        assertThat(room.view().foundBy()).isEmpty();
+
+        room.giveUp("ann");
+        assertThat(room.hint()).isInstanceOf(HintResult.NotPlaying.class);
+        room.start("ann", level, GameMode.COZY);
+        assertThat(room.view().hintsLeft()).isEqualTo(3);
+    }
+
+    @Test
+    void aHintSkipsWhatIsFound() {
+        room.start("ann", level, GameMode.COZY);
+        room.click("ann", new Point(0.5, 0.5));
+
+        assertThat(room.hint()).isInstanceOfSatisfying(HintResult.Hinted.class,
+                hint -> assertThat(hint.object().slug()).isEqualTo("cup"));
+    }
+
+    @Test
     void hostMovesToTheNextOnlinePlayer() {
         room.disconnect("ann");
         assertThat(room.view().hostId()).isEqualTo("bob");

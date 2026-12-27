@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useGameSocket } from "./connection/use-game-socket";
 import { useGameSounds } from "./audio/use-game-sounds";
 import { SceneView } from "./scene/scene-view";
-import type { Answer, ErrorCode } from "./model/messages";
+import type { Answer, ErrorCode, Region } from "./model/messages";
 import { useDailies } from "@/shared/api/dailies";
 import { nextDaily } from "./model/dailies";
 import { DEFAULT_SETTINGS, startMessage, type RoundSettings, type StartMessage } from "./model/settings";
@@ -28,6 +28,7 @@ const NOTICE_TEXT: Record<ErrorCode, string> = {
   no_level: "There are no levels of that difficulty yet. Pick another one.",
   no_daily: "That puzzle isn't available any more. Pick another one.",
   bad_click: "That click was outside the picture.",
+  no_hints_left: "No hints left for this level.",
   cooling_down: "Easy, still cooling down from the last miss.",
 };
 
@@ -67,6 +68,7 @@ export function GameRoom({ code }: { code: string }) {
     <Room
       room={state.room}
       onStart={send}
+      onHint={() => send({ type: "hint" })}
       onGiveUp={() => send({ type: "give_up" })}
       onPick={(x, y) => send({ type: "click", x, y })}
     />
@@ -75,9 +77,10 @@ export function GameRoom({ code }: { code: string }) {
 
 const NO_ANSWERS: readonly Answer[] = []; // one constant, so the scene doesn't redraw on every render
 
-function Room({ room, onStart, onGiveUp, onPick }: {
+function Room({ room, onStart, onHint, onGiveUp, onPick }: {
   room: RoomState;
   onStart: (message: StartMessage) => void;
+  onHint: () => void;
   onGiveUp: () => void;
   onPick: (x: number, y: number) => void;
 }) {
@@ -142,7 +145,7 @@ function Room({ room, onStart, onGiveUp, onPick }: {
 
       <div className={styles.layout}>
         <section className={styles.board} aria-label="The picture">
-          <RoundBar room={room} isHost={isHost} onGiveUp={onGiveUp} />
+          <RoundBar room={room} isHost={isHost} onHint={onHint} onGiveUp={onGiveUp} />
           {room.level ? (
             <div className={styles.scene} data-cooling={coolingDown || undefined}>
               <SceneView
@@ -184,6 +187,12 @@ function Room({ room, onStart, onGiveUp, onPick }: {
                 >
                   ✕
                 </span>
+              )}
+
+              {room.lastHint && room.phase === "PLAYING" && (
+                <div key={`hint-${room.hintsLeft}`} className={styles.hint} style={hintPosition(room.lastHint.area)}>
+                  <p role="status">Look around here for the {objectName(room, room.lastHint.slug)}</p>
+                </div>
               )}
 
               {latestFound && (
@@ -245,6 +254,10 @@ function Room({ room, onStart, onGiveUp, onPick }: {
       )}
     </main>
   );
+}
+
+function hintPosition({ x, y, w, h }: Region): CSSProperties {
+  return { left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${h * 100}%` };
 }
 
 function objectName(room: RoomState, slug: string): string {

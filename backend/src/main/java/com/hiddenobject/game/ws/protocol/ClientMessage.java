@@ -12,6 +12,7 @@ import java.util.Objects;
         @JsonSubTypes.Type(value = ClientMessage.Start.class, name = "start"),
         @JsonSubTypes.Type(value = ClientMessage.StartDaily.class, name = "start_daily"),
         @JsonSubTypes.Type(value = ClientMessage.Click.class, name = "click"),
+        @JsonSubTypes.Type(value = ClientMessage.Hint.class, name = "hint"),
         @JsonSubTypes.Type(value = ClientMessage.GiveUp.class, name = "give_up"),
 })
 public sealed interface ClientMessage {
@@ -28,5 +29,6 @@ public sealed interface ClientMessage {
         }
     }
     record Click(double x, double y) implements ClientMessage {}
+    record Hint() implements ClientMessage {}
     record GiveUp() implements ClientMessage {}
 }

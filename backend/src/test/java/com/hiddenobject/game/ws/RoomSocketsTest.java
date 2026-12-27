@@ -267,6 +267,22 @@ class RoomSocketsTest {
     }
 
     @Test
+    void everyoneSeesAHintButOnlyTheAskerHearsThereIsNoneLeft() throws Exception {
+        String code = game.createRoom();
+        Browser ann = connect(code, "ann");
+        Browser bob = connect(code, "bob");
+        rooms.update(code, room -> room.start("ann", LEVEL, GameMode.COZY));
+
+        for (int i = 0; i <= Room.HINTS_PER_LEVEL; i++) {
+            handler.handleMessage(bob.socket, new TextMessage("{\"type\":\"hint\"}"));
+        }
+
+        await().until(() -> ann.got("\"type\":\"hint\"", "\"hintsLeft\":0"));
+        assertThat(bob.got("no_hints_left")).isTrue();
+        assertThat(ann.got("no_hints_left")).isFalse();
+    }
+
+    @Test
     void aFrameThatSaysNullIsIgnored() throws Exception {
         String code = game.createRoom();
         Browser ann = connect(code, "ann");

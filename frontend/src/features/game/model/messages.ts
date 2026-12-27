@@ -16,4 +16,5 @@ export type RoundResult = ServerMessageOf<"round_over">["result"];
 export type Answer = RoundResult["unfound"][number];
 export type FoundObject = ServerMessageOf<"found">["found"];
 export type Region = FoundObject["region"];
+export type Hint = Pick<ServerMessageOf<"hint">, "slug" | "area">;
 export type ErrorCode = ServerMessageOf<"error">["code"];

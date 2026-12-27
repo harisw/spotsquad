@@ -146,6 +146,28 @@
   animation: toast 2600ms var(--ease-enter) forwards;
 }
 
+/* It fades after a delay, which stays the same with reduced motion. */
+.hint {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  border: 4px dashed var(--navy);
+  border-radius: 50%;
+  outline: 4px solid var(--peach);
+  scale: 1.42; /* a circle around the whole cell, corners included */
+  pointer-events: none;
+  animation: vanish 400ms var(--ease) 6s forwards;
+}
+.hint p {
+  scale: 0.7;
+  padding: 2px 10px;
+  border-radius: var(--radius-s);
+  background: var(--peach);
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-align: center;
+}
+
 .cooldown {
   position: absolute;
   left: 50%;
@@ -203,7 +225,13 @@
   background: var(--peach);
   outline: 3px solid var(--tan);
 }
-.giveUp {
+.roundActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.roundAction {
   min-height: 40px;
   padding: 0.5em 1.1em;
   --btn-bg: var(--sand);
@@ -787,6 +815,11 @@
 }
 @keyframes fade {
   from {
+    opacity: 0;
+  }
+}
+@keyframes vanish {
+  to {
     opacity: 0;
   }
 }

@@ -6,6 +6,7 @@ import com.hiddenobject.game.domain.LastSevenDays;
 import com.hiddenobject.game.domain.DisconnectResult;
 import com.hiddenobject.game.domain.GameMode;
 import com.hiddenobject.game.domain.GiveUpResult;
+import com.hiddenobject.game.domain.HintResult;
 import com.hiddenobject.game.domain.JoinResult;
 import com.hiddenobject.game.domain.Level;
 import com.hiddenobject.game.domain.LevelChoice;
@@ -90,6 +91,10 @@ public class GameService {
         return Observation.createNotStarted("game.room.click", observations)
                 .contextualName("room click (includes load, save and retries)")
                 .observe(() -> rooms.update(code, room -> room.click(playerId, point)));
+    }
+
+    public Optional<HintResult> hint(String code) {
+        return rooms.update(code, Room::hint);
     }
 
     /** False if there is no such level (any more). */

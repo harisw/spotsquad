@@ -3,7 +3,7 @@ import styles from "./how-to-play.module.css";
 const STEPS = [
   { title: "Open a room", text: "Pick a nickname, create a room and send the link to up to three friends. Nobody has to sign up." },
   { title: "Search together", text: "Everyone gets the same picture and the same list. When one of you finds an object, it lights up on every screen." },
-  { title: "Mind the misses", text: "Click on nothing and you sit out for two seconds. Play cozy with no clock, or race the two-minute time attack." },
+  { title: "Mind the misses", text: "Click on nothing and you sit out for two seconds. Play cozy with no clock, or race the two-minute time attack. Stuck? You have three hints per level." },
 ];
 
 export function HowToPlay() {

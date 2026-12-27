@@ -9,4 +9,9 @@ public record Rect(double x, double y, double w, double h) implements Region {
     public boolean contains(Point p) {
         return p.x() >= x && p.x() <= x + w && p.y() >= y && p.y() <= y + h;
     }
+
+    @Override
+    public Point center() {
+        return new Point(x + w / 2, y + h / 2);
+    }
 }

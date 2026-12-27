@@ -10,6 +10,6 @@ import java.util.Map;
  */
 public record RoomView(String code, RoomState state, String hostId, List<PlayerView> players,
                        Level level, GameMode mode, Duration timeLeft, Map<String, String> foundBy,
-                       RoundResult result) {
+                       int hintsLeft, RoundResult result) {
     public record PlayerView(Player player, boolean online) {}
 }

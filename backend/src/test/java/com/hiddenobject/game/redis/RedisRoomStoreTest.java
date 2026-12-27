@@ -70,6 +70,7 @@ class RedisRoomStoreTest {
         String code = store.create();
         store.update(code, room -> room.join(new Player("ann", "Ann")));
         store.update(code, room -> room.start("ann", LEVEL, GameMode.TIME_ATTACK));
+        store.update(code, Room::hint);
         store.update(code, room -> room.click("ann", new Point(0.9, 0.9))); // a miss: a cooldown to keep
 
         RoomSnapshot saved = store.read(code, Room::snapshot).orElseThrow();
@@ -77,7 +78,24 @@ class RedisRoomStoreTest {
         assertThat(saved.level()).isEqualTo(LEVEL); // both shapes of Region survive JSON
         assertThat(saved.state()).isEqualTo(RoomState.PLAYING);
         assertThat(saved.cooldownUntil()).containsKey("ann");
+        assertThat(saved.hinted()).containsExactly("key");
         assertThat(replica().read(code, Room::snapshot)).contains(saved);
+    }
+
+    @Test
+    void aRoomSavedBeforeADeployGoesOnAfterIt() {
+        RedisRoomStore store = replica();
+        String code = store.create();
+        store.update(code, room -> room.join(new Player("ann", "Ann")));
+        store.update(code, room -> room.start("ann", LEVEL, GameMode.COZY));
+        String key = "spotsquad:room:" + code;
+        String saved = redis.<String, String>opsForHash().get(key, "s");
+        String fromTheOldVersion = saved.replace("\"hinted\":[],", "")
+                .replace("\"meaning\":null,", "");
+        assertThat(fromTheOldVersion).doesNotContain("hinted", "meaning");
+        redis.opsForHash().put(key, "s", fromTheOldVersion);
+
+        assertThat(store.update(code, Room::hint)).containsInstanceOf(HintResult.Hinted.class);
     }
 
     @RepeatedTest(20)

@@ -92,6 +92,7 @@ class GameSocketHandler extends TextWebSocketHandler {
             case ClientMessage.Start _ -> "start";
             case ClientMessage.StartDaily _ -> "start_daily";
             case ClientMessage.Click _ -> "click";
+            case ClientMessage.Hint _ -> "hint";
             case ClientMessage.GiveUp _ -> "give_up";
         };
         try {
@@ -105,6 +106,7 @@ class GameSocketHandler extends TextWebSocketHandler {
                             case ClientMessage.StartDaily(LocalDate date, GameMode mode) ->
                                     startRound(connection, new LevelChoice.Daily(date), mode);
                             case ClientMessage.Click(double x, double y) -> click(connection, x, y);
+                            case ClientMessage.Hint() -> hint(connection);
                             case ClientMessage.GiveUp() -> giveUp(connection);
                         }
                     });
@@ -143,11 +145,21 @@ class GameSocketHandler extends TextWebSocketHandler {
         if (started.isEmpty()) return;
         switch (started.get()) {
             case StartResult.Started(Level level, GameMode mode) -> connections.broadcast(connection.roomCode(),
-                    new ServerMessage.RoundStarted(ProtocolMapper.toRound(level, mode, mode.timeLimit().orElse(null))));
+                    new ServerMessage.RoundStarted(ProtocolMapper.toRound(level, mode, mode.timeLimit().orElse(null), Room.HINTS_PER_LEVEL)));
             case StartResult.NotHost() -> sendError(connection, ErrorCode.NOT_HOST);
             case StartResult.AlreadyPlaying() -> sendError(connection, ErrorCode.ALREADY_PLAYING);
             case StartResult.NoLevel() -> sendError(connection, ErrorCode.NO_LEVEL);
             case StartResult.NoDaily() -> sendError(connection, ErrorCode.NO_DAILY);
+        }
+    }
+
+    private void hint(RoomConnections.Connection connection) {
+        Optional<HintResult> asked = game.hint(connection.roomCode());
+        if (asked.isEmpty()) return;
+        switch (asked.get()) {
+            case HintResult.Hinted hint -> connections.broadcast(connection.roomCode(), ProtocolMapper.toHint(hint));
+            case HintResult.NoneLeft() -> sendError(connection, ErrorCode.NO_HINTS_LEFT);
+            case HintResult.NotPlaying() -> { }
         }
     }
 
