@@ -143,6 +143,21 @@ class AdminPagesTest {
     }
 
     @Test
+    void deletesTheSelectedLevels() throws Exception {
+        jdbc.sql("""
+                insert into levels (slug, image_url, width, height)
+                values ('one', '/1.png', 1, 1), ('two', '/2.png', 1, 1), ('three', '/3.png', 1, 1)""").update();
+        mvc.perform(post("/admin/levels/delete").with(admin()).with(csrf()).param("level", "one", "two"))
+                .andExpect(redirectedUrl("/admin/levels"))
+                .andExpect(flash().attribute("done", startsWith("Deleted ")));
+        assertThat(jdbc.sql("select slug from levels").query(String.class).list()).containsExactly("three");
+
+        mvc.perform(post("/admin/levels/delete").with(admin()).with(csrf()))
+                .andExpect(flash().attribute("problem", startsWith("Nothing deleted")));
+        assertThat(jdbc.sql("select slug from levels").query(String.class).list()).containsExactly("three");
+    }
+
+    @Test
     void offersToImportApprovedLevelsThatAreNotInTheGame() throws Exception {
         mvc.perform(get("/admin/levels").with(admin())).andExpect(content().string(not(containsString("/levels/import"))));
         when(drafts.findApproved()).thenReturn(Set.of("park-001"));

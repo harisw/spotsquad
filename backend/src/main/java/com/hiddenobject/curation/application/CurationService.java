@@ -127,6 +127,18 @@ public class CurationService {
         log.info("Rejected level {} of run {}", level, runId);
     }
 
+    /**
+     * For good: the approved bundles go too, or the next import would bring the levels back. They go first, so after a
+     * failure the levels are still listed and can be deleted again. Returns those that were in the game.
+     */
+    public Set<String> deleteLevels(Collection<String> levels) {
+        Set<String> inCatalog = published.findExisting(levels);
+        inCatalog.forEach(drafts::deleteApproved);
+        published.delete(inCatalog);
+        log.info("Deleted levels {}", inCatalog);
+        return inCatalog;
+    }
+
     public boolean hasDaily(LocalDate date) {
         return published.hasDaily(date);
     }

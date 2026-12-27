@@ -131,6 +131,19 @@ class CurationServiceTest {
     }
 
     @Test
+    void aDeletedLevelCanNotBeImportedAgain() {
+        curation.approve(RUN, LEVEL);
+        jdbc.sql("insert into levels (slug, image_url, width, height) values ('other', '/x.png', 1, 1)").update();
+        jdbc.sql("insert into level_reports (level_id, player_id, reason) select id, 'ann', 'too dark' from levels").update();
+
+        assertThat(curation.deleteLevels(List.of(LEVEL, "nowhere"))).containsExactly(LEVEL);
+
+        assertThat(jdbc.sql("select slug from levels").query(String.class).list()).containsExactly("other");
+        assertThat(keys("bundles")).isEmpty();
+        assertThat(curation.findNotImported()).isEmpty();
+    }
+
+    @Test
     void aFailedImportLeavesTheDraftAlone() {
         put(draft("scene.png"), new byte[]{1, 2, 3});
         assertThat(curation.approve(RUN, LEVEL)).isInstanceOf(ApproveResult.Invalid.class);

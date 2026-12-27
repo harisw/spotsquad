@@ -31,6 +31,8 @@ public interface Drafts {
 
     Optional<BundleFiles> findApprovedBundle(String level);
 
+    void deleteApproved(String level);
+
     /** Deletes the level's folder, and nothing else of the run. */
     void delete(String runId, String level);
 }

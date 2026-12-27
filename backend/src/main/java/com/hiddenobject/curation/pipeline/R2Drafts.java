@@ -111,6 +111,13 @@ class R2Drafts implements Drafts {
         }
     }
 
+    @Override
+    public void deleteApproved(String level) {
+        for (String file : List.of(MANIFEST, "answer.json", "scene.png")) { // the manifest first: no import finds half a bundle
+            r2.getObject().deleteObject(delete -> delete.bucket(bundlesBucket).key(level + "/" + file));
+        }
+    }
+
     private Set<String> findKeys(String bucket, String prefix) {
         return r2.getObject().listObjectsV2Paginator(list -> list.bucket(bucket).prefix(prefix)).contents().stream()
                 .map(S3Object::key)

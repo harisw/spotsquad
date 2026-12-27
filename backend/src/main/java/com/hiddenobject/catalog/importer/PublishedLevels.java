@@ -82,6 +82,12 @@ public class PublishedLevels {
                 .param("slug", slug).query(Report.class).list();
     }
 
+    /** Placements and reports go with a level. Its objects stay: other levels use them. */
+    public void delete(Collection<String> slugs) {
+        if (slugs.isEmpty()) return;
+        jdbc.sql("delete from levels where slug in (:slugs)").param("slugs", slugs).update();
+    }
+
     /** Those of the slugs that are in the catalog. */
     public Set<String> findExisting(Collection<String> slugs) {
         if (slugs.isEmpty()) return Set.of();

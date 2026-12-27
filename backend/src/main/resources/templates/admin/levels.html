@@ -31,7 +31,8 @@
 
     <h2>In the game</h2>
     <p th:if="${published.isEmpty()}">No levels yet.</p>
-    <ul class="levels" th:unless="${published.isEmpty()}">
+    <form th:unless="${published.isEmpty()}" th:action="@{/admin/levels/delete}" method="post" data-confirm-delete>
+    <ul class="levels">
         <li th:each="solved : ${published}" th:with="level=${solved.level()}">
             <a th:href="@{/admin/levels/{slug}(slug=${level.slug()})}">
                 <th:block th:replace="~{admin/scene :: scene(${solved}, false)}"></th:block>
@@ -39,8 +40,12 @@
             </a>
             <small th:text="${level.theme()} + ', difficulty ' + ${level.difficulty()} + (${level.featuredOn()} ? ', daily of ' + ${level.featuredOn()} : '')"></small>
             <strong th:if="${level.reportCount() > 0}" th:text="'Reports: ' + ${level.reportCount()}"></strong>
+            <label class="tick"><input type="checkbox" name="level" th:value="${level.slug()}"> Select</label>
         </li>
     </ul>
+    <button>Delete the selected levels</button>
+    </form>
 </main>
+<script th:src="@{/admin/confirm-delete.js}" type="module"></script>
 </body>
 </html>
