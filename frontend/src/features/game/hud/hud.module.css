@@ -62,6 +62,10 @@
   align-items: start;
 }
 
+.layout:has(.side:empty) {
+  grid-template-columns: 1fr;
+}
+
 /* ---------- The board: the picture on a navy tray ---------- */
 
 .board {

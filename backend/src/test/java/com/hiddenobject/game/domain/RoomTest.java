@@ -18,7 +18,7 @@ class RoomTest {
 
     @BeforeEach
     void setUp() {
-        room = new Room("TEST", clock);
+        room = new Room("TEST", false, clock);
         room.join(new Player("ann", "Ann"));
         room.join(new Player("bob", "Bob"));
     }
@@ -148,6 +148,17 @@ class RoomTest {
 
         assertThat(room.hint()).isInstanceOfSatisfying(HintResult.Hinted.class,
                 hint -> assertThat(hint.object().slug()).isEqualTo("cup"));
+    }
+
+    @Test
+    void aSoloRoomIsOnlyForItsFirstPlayer() {
+        Room solo = new Room("SOLO", true, clock);
+        Player ann = new Player("ann", "Ann");
+        solo.join(ann);
+        solo.disconnect("ann");
+
+        assertThat(solo.join(new Player("bob", "Bob"))).isInstanceOf(JoinResult.Full.class);
+        assertThat(solo.join(ann)).isInstanceOf(JoinResult.Joined.class);
     }
 
     @Test

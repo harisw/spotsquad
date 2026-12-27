@@ -113,7 +113,7 @@ class RoomSocketsTest {
 
     @Test
     void everyoneIsToldWhenAReturningHostIsHostAgain() throws Exception {
-        String code = game.createRoom();
+        String code = game.createRoom(false);
         Browser ann = connect(code, "ann");
         Browser bob = connect(code, "bob");
         handler.afterConnectionClosed(ann.socket, CloseStatus.GOING_AWAY);
@@ -127,7 +127,7 @@ class RoomSocketsTest {
 
     @Test
     void oneFailingRoomDoesNotHideTheRoundOverOfAnother() throws Exception {
-        String code = game.createRoom();
+        String code = game.createRoom(false);
         Browser ann = connect(code, "ann");
         rooms.update(code, room -> room.start("ann", LEVEL, GameMode.TIME_ATTACK));
         doReturn(List.of("BROKEN", code)).when(rooms).findCodesPastDeadline(any());
@@ -141,7 +141,7 @@ class RoomSocketsTest {
 
     @Test
     void aFailedJoinKeepsThePlayersOtherTabOnline() throws Exception {
-        String code = game.createRoom();
+        String code = game.createRoom(false);
         connect(code, "ann");
         Browser secondTab = browser(code, "ann");
         doThrow(new IllegalStateException("Redis is down")).when(game).join(eq(code), any());
@@ -180,7 +180,7 @@ class RoomSocketsTest {
 
     @Test
     void aFindBetweenJoiningAndTheSnapshotArrivesAfterIt() throws Exception {
-        String code = game.createRoom();
+        String code = game.createRoom(false);
         Browser ann = connect(code, "ann");
         rooms.update(code, room -> room.start("ann", LEVEL, GameMode.COZY));
         Browser bob = browser(code, "bob");
@@ -199,7 +199,7 @@ class RoomSocketsTest {
 
     @Test
     void aReplicaWronglyTakenForDeadMakesItsPlayersJoinAgain() throws Exception {
-        String code = game.createRoom();
+        String code = game.createRoom(false);
         Browser ann = connect(code, "ann");
         presence.heartbeat();
         redis.delete("spotsquad:replica:" + connections.replicaId() + ":alive");
@@ -217,7 +217,7 @@ class RoomSocketsTest {
 
     @Test
     void anInterruptedCleanupLeavesOnlyOnceForEachSocket() throws Exception {
-        String code = game.createRoom();
+        String code = game.createRoom(false);
         for (String player : List.of("ann", "bob")) {
             rooms.update(code, room -> room.join(new Player(player, player))); // the socket on the dead replica
             connect(code, player);                                          // the new one, here
@@ -268,7 +268,7 @@ class RoomSocketsTest {
 
     @Test
     void everyoneSeesAHintButOnlyTheAskerHearsThereIsNoneLeft() throws Exception {
-        String code = game.createRoom();
+        String code = game.createRoom(false);
         Browser ann = connect(code, "ann");
         Browser bob = connect(code, "bob");
         rooms.update(code, room -> room.start("ann", LEVEL, GameMode.COZY));
@@ -284,7 +284,7 @@ class RoomSocketsTest {
 
     @Test
     void aFrameThatSaysNullIsIgnored() throws Exception {
-        String code = game.createRoom();
+        String code = game.createRoom(false);
         Browser ann = connect(code, "ann");
 
         handler.handleMessage(ann.socket, new TextMessage("null"));

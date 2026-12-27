@@ -424,6 +424,9 @@
         "round" : {
           "$ref" : "#/definitions/RoundDto-nullable"
         },
+        "solo" : {
+          "type" : "boolean"
+        },
         "state" : {
           "$ref" : "#/definitions/RoomState"
         },
@@ -431,7 +434,7 @@
           "type" : "string"
         }
       },
-      "required" : [ "code", "found", "hostId", "players", "result", "round", "state", "youId" ]
+      "required" : [ "code", "found", "hostId", "players", "result", "round", "solo", "state", "youId" ]
     },
     "Snapshot-2" : {
       "allOf" : [ {

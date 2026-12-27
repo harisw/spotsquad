@@ -140,7 +140,7 @@ function Room({ room, onStart, onHint, onGiveUp, onPick }: {
         <button className={`btn ${styles.sound}`} onClick={toggleMuted} aria-label="Sound" aria-pressed={!muted}>
           <span aria-hidden="true">{muted ? "🔇" : "🔊"}</span>
         </button>
-        <InviteButton code={room.code} />
+        {!room.solo && <InviteButton code={room.code} />}
       </header>
 
       <div className={styles.layout}>
@@ -234,15 +234,17 @@ function Room({ room, onStart, onHint, onGiveUp, onPick }: {
 
         <aside className={styles.side}>
           {room.result?.end !== "CLEARED" && result}
-          <section className={styles.panel} aria-labelledby="players-title">
-            <div className={styles.panelHead}>
-              <h2 id="players-title" className={styles.panelTitle}>
-                Players
-              </h2>
-              <span className={styles.tally}>{room.players.length} / 4</span>
-            </div>
-            <Players room={room} />
-          </section>
+          {!room.solo && (
+            <section className={styles.panel} aria-labelledby="players-title">
+              <div className={styles.panelHead}>
+                <h2 id="players-title" className={styles.panelTitle}>
+                  Players
+                </h2>
+                <span className={styles.tally}>{room.players.length} / 4</span>
+              </div>
+              <Players room={room} />
+            </section>
+          )}
           {room.level && <ObjectList room={room} level={room.level} />}
         </aside>
       </div>
@@ -273,12 +275,14 @@ function WaitingRoom({ room, isHost, onStart, children }: {
   const others = room.players.length - 1;
   return (
     <div className={styles.waitingRoom}>
-      <p className={styles.resultKicker}>Room {room.code}</p>
+      <p className={styles.resultKicker}>{room.solo ? "Solo" : `Room ${room.code}`}</p>
       <h1 className={styles.waitingTitle}>
-        {others > 0 ? `${others + 1} searchers ready` : "Gather your searchers"}
+        {room.solo ? "Just you and the picture" : others > 0 ? `${others + 1} searchers ready` : "Gather your searchers"}
       </h1>
       <p className={styles.waitingLead}>
-        Copy the invite link and send it to up to three friends. Everyone shares one picture and one list.
+        {room.solo
+          ? "Nobody else can join this room. Find everything on the list by yourself."
+          : "Copy the invite link and send it to up to three friends. Everyone shares one picture and one list."}
       </p>
       {isHost ? (
         <>

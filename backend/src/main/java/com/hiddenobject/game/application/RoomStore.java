@@ -11,7 +11,7 @@ import java.util.function.Function;
 public interface RoomStore {
 
     /** Returns the new room's code. */
-    String create();
+    String create(boolean solo);
 
     /** Saves nothing. Empty if there is no such room. */
     <T> Optional<T> read(String code, Function<Room, T> query);

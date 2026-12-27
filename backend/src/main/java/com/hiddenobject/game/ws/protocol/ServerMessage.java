@@ -25,7 +25,7 @@ import java.util.Map;
         @JsonSubTypes.Type(value = ServerMessage.Ping.class, name = "ping")
 })
 public interface ServerMessage {
-    record Snapshot(String code, String youId, RoomState state, @Nullable String hostId,
+    record Snapshot(String code, boolean solo, String youId, RoomState state, @Nullable String hostId,
                     List<PlayerDto> players, @Nullable RoundDto round, List<FoundDto> found,
                     @Nullable ResultDto result) implements ServerMessage {}
     record PlayerJoined(PlayerDto player, String hostId) implements ServerMessage {}

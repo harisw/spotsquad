@@ -4,6 +4,7 @@ export type Phase = "LOBBY" | "PLAYING" | "FINISHED";
 
 export type RoomState = {
   code: string;
+  solo: boolean;
   youId: string;
   phase: Phase;
   hostId: string | null;
@@ -52,7 +53,7 @@ function lastRoom(state: GameState): RoomState | null {
 function applyServerMessage(state: GameState, msg: ServerMessage, now: number): GameState {
   if (msg.type === "snapshot") {
     return live({
-      code: msg.code, youId: msg.youId, phase: msg.state, hostId: msg.hostId,
+      code: msg.code, solo: msg.solo, youId: msg.youId, phase: msg.state, hostId: msg.hostId,
       players: msg.players, ...roundFields(msg.round, now), found: msg.found, lastHint: null,
       cooldownUntil: 0, lastMiss: null, result: msg.result, notice: null,
     });

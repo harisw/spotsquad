@@ -22,9 +22,9 @@ final class InMemoryRoomStore implements RoomStore {
     }
 
     @Override
-    public String create() {
+    public String create(boolean solo) {
         String code = "ROOM" + (rooms.size() + 1);
-        rooms.put(code, new Room(code, clock));
+        rooms.put(code, new Room(code, solo, clock));
         return code;
     }
 

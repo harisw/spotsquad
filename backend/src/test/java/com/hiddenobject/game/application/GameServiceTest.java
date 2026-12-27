@@ -38,7 +38,7 @@ class GameServiceTest {
 
     @BeforeEach
     void setUp() {
-        room = game.createRoom();
+        room = game.createRoom(false);
         game.join(room, new Player("ann", "Ann")); // first to join is the host
         game.join(room, new Player("bob", "Bob"));
     }

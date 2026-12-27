@@ -21,7 +21,7 @@ public final class ProtocolMapper {
                         .filter(object -> view.foundBy().containsKey(object.slug()))
                         .map(object -> toFound(object, view.foundBy().get(object.slug())))
                         .toList();
-        return new ServerMessage.Snapshot(view.code(), youId, view.state(), view.hostId(),
+        return new ServerMessage.Snapshot(view.code(), view.solo(), youId, view.state(), view.hostId(),
                 players, level == null ? null : toRound(level, view.mode(), view.timeLeft(), view.hintsLeft()), found,
                 view.result() == null ? null : toResult(view.result()));
     }

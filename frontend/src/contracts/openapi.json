@@ -56,6 +56,15 @@
     "/api/rooms" : {
       "post" : {
         "operationId" : "create_1",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "solo",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        } ],
         "responses" : {
           "201" : {
             "content" : {

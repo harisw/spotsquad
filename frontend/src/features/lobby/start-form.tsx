@@ -13,6 +13,8 @@ export function StartForm({ joinCode }: { joinCode?: string }) {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const { submitter } = event.nativeEvent as SubmitEvent;
+    const solo = submitter?.getAttribute("value") === "solo";
     setPending(true);
     setError(null);
     try {
@@ -21,7 +23,7 @@ export function StartForm({ joinCode }: { joinCode?: string }) {
         router.push(`/room/${joinCode}`);
         return;
       }
-      const { code } = await unwrap(api.POST("/api/rooms"));
+      const { code } = await unwrap(api.POST("/api/rooms", { params: { query: { solo } } }));
       router.push(`/room/${code}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong");
@@ -63,6 +65,11 @@ export function StartForm({ joinCode }: { joinCode?: string }) {
           <path d="M5 12h13m-5-6 6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </button>
+      {!joinCode && (
+        <button className="btn btn--ghost" type="submit" value="solo" disabled={pending}>
+          Play solo
+        </button>
+      )}
       {error && (
         <p className={styles.error} role="alert">
           {error}

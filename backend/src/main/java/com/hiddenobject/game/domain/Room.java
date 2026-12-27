@@ -15,6 +15,7 @@ public final class Room {
     public static final Duration EMPTY_ROOM_TTL = Duration.ofMinutes(2);
 
     private final String code;
+    private final boolean solo;
     private final Clock clock;
 
     // Insertion order = join order, which decides who becomes host.
@@ -34,14 +35,15 @@ public final class Room {
     private Instant deadline; // null: this round has no time limit
     private RoundResult result; // null until the round is over
 
-    public Room(String code, Clock clock) {
+    public Room(String code, boolean solo, Clock clock) {
         this.code = code;
+        this.solo = solo;
         this.clock = clock;
     }
 
     /** The room as a store saved it. Every rule works on it as if it had never left memory. */
     public static Room restore(RoomSnapshot saved, Clock clock) {
-        Room room = new Room(saved.code(), clock);
+        Room room = new Room(saved.code(), saved.solo(), clock);
         saved.players().forEach(p -> room.players.put(p.id(), p));
         room.connections.putAll(saved.connections());
         room.foundBy.putAll(saved.foundBy());
@@ -57,7 +59,7 @@ public final class Room {
     }
 
     public RoomSnapshot snapshot() {
-        return new RoomSnapshot(code, List.copyOf(players.values()), connections, foundBy, hinted, cooldownUntil,
+        return new RoomSnapshot(code, solo, List.copyOf(players.values()), connections, foundBy, hinted, cooldownUntil,
                 state, level, mode, startedAt, deadline, result);
     }
 
@@ -67,7 +69,8 @@ public final class Room {
 
     public JoinResult join(Player player) {
         boolean known = players.containsKey(player.id());
-        if (!known && players.size() >= MAX_PLAYERS) return new JoinResult.Full();
+        int seats = solo ? 1 : MAX_PLAYERS;
+        if (!known && players.size() >= seats) return new JoinResult.Full();
         players.putIfAbsent(player.id(), player);
         int openSockets = connections.getOrDefault(player.id(), 0);
         connections.put(player.id(), openSockets + 1);
@@ -165,7 +168,7 @@ public final class Room {
         for (Player p : players.values()) {
             list.add(new RoomView.PlayerView(p, connections.containsKey(p.id())));
         }
-        return new RoomView(code, state, hostId(), List.copyOf(list), level, mode, timeLeft(),
+        return new RoomView(code, solo, state, hostId(), List.copyOf(list), level, mode, timeLeft(),
                 Map.copyOf(foundBy), hintsLeft(), result);
     }
 

@@ -49,8 +49,9 @@ public class GameService {
         this.observations = observations;
     }
 
-    public String createRoom() {
-        return rooms.create();
+    /** @param solo nobody but the first player can join */
+    public String createRoom(boolean solo) {
+        return rooms.create(solo);
     }
 
     /** Empty if there is no such room, or it expired. The same holds for every command below. */

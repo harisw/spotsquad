@@ -10,7 +10,7 @@ import java.util.Map;
  * are null before the first round, {@code deadline} when the round has no clock, and {@code result} until the
  * round is over. {@code hinted} is null in a room saved before there were hints.
  */
-public record RoomSnapshot(String code, List<Player> players, Map<String, Integer> connections,
+public record RoomSnapshot(String code, boolean solo, List<Player> players, Map<String, Integer> connections,
                            Map<String, String> foundBy, List<String> hinted, Map<String, Instant> cooldownUntil,
                            RoomState state, Level level, GameMode mode, Instant startedAt, Instant deadline, RoundResult result) {
 
