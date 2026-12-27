@@ -23,4 +23,4 @@ images:
   - name: ghcr.io/harisw/spotsquad-frontend
     newTag: e39f31ce5f3f0288b0ae23fd0ad82a5fdccbfbd1
   - name: ghcr.io/harisw/spotsquad-pipeline
-    newTag: 52097f75455b0d82e0b44d54bbdffe116eb27bbe
+    newTag: 47dc278c29cce486581a4a2a8b251bf69d5a1a83
