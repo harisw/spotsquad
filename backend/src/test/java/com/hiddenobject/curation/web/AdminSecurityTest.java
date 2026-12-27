@@ -3,6 +3,7 @@ package com.hiddenobject.curation.web;
 import com.hiddenobject.TestcontainersConfiguration;
 import com.hiddenobject.curation.CurationProperties;
 import com.hiddenobject.curation.application.Drafts;
+import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -11,7 +12,6 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.FactorGrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -22,6 +22,7 @@ import org.springframework.security.web.webauthn.api.ImmutableCredentialRecord;
 import org.springframework.security.web.webauthn.api.ImmutablePublicKeyCose;
 import org.springframework.security.web.webauthn.api.PublicKeyCredentialType;
 import org.springframework.security.web.webauthn.management.UserCredentialRepository;
+import org.springframework.session.SessionRepository;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -29,8 +30,10 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
+import java.nio.charset.StandardCharsets;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import java.util.Set;
 
@@ -69,6 +72,9 @@ class AdminSecurityTest {
 
     @Autowired
     JdbcClient jdbc;
+
+    @Autowired
+    SessionRepository<?> sessions;
 
     @AfterEach
     void removePasskeys() {
@@ -120,9 +126,11 @@ class AdminSecurityTest {
         mvc.perform(login("correct horse")).andExpect(redirectedUrl("/webauthn/register"));
 
         enrolPasskey();
-        var session = (MockHttpSession) mvc.perform(login("correct horse")).andExpect(redirectedUrl("/admin"))
-                .andReturn().getRequest().getSession();
-        mvc.perform(get("/admin").session(session)).andExpect(header().string("Location", startsWith("/login")));
+        Cookie session = mvc.perform(login("correct horse")).andExpect(redirectedUrl("/admin"))
+                .andReturn().getResponse().getCookies()[0];
+        String sessionId = new String(Base64.getDecoder().decode(session.getValue()), StandardCharsets.UTF_8);
+        assertThat(sessions.findById(sessionId).getMaxInactiveInterval()).isEqualTo(AdminSecurityConfig.IDLE_LIMIT);
+        mvc.perform(get("/admin").cookie(session)).andExpect(header().string("Location", startsWith("/login")));
     }
 
     @Test

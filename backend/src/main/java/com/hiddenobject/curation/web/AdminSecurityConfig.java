@@ -24,6 +24,8 @@ import org.springframework.security.web.authentication.SavedRequestAwareAuthenti
 import org.springframework.security.web.webauthn.management.JdbcPublicKeyCredentialUserEntityRepository;
 import org.springframework.security.web.webauthn.management.JdbcUserCredentialRepository;
 
+import java.time.Duration;
+
 /**
  * Who may curate: one admin, with a password and a passkey. The login and passkey pages are Spring Security's own.
  * The import job runs without a web server, so it has none of this.
@@ -34,6 +36,7 @@ import org.springframework.security.web.webauthn.management.JdbcUserCredentialRe
 class AdminSecurityConfig {
     private static final String ADMIN = "ADMIN";
     private static final String PASSKEY_PAGE = "/webauthn/register";
+    static final Duration IDLE_LIMIT = Duration.ofHours(12);
 
     /** Only these paths have a security chain. The game's requests pass by it and work without a login. */
     @Bean
@@ -66,6 +69,7 @@ class AdminSecurityConfig {
         var toRequestedPage = new SavedRequestAwareAuthenticationSuccessHandler();
         toRequestedPage.setDefaultTargetUrl("/admin");
         return (request, response, authentication) -> {
+            request.getSession().setMaxInactiveInterval((int) IDLE_LIMIT.toSeconds());
             if (hasNoPasskey(jdbc)) {
                 response.sendRedirect(PASSKEY_PAGE);
             } else {

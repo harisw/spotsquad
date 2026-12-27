@@ -23,7 +23,7 @@ spring:
 server:
   servlet:
     session:
-      timeout: 30m           # of doing nothing; also how long an admin stays logged in
+      timeout: 30m           # of doing nothing. The admin gets longer: see AdminSecurityConfig
       cookie:
         name: JSESSIONID     # Spring Session's default is SESSION: keep the name browsers and the load test send
         http-only: true
