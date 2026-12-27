@@ -38,6 +38,7 @@
                 <span th:text="${level.slug()}"></span>
             </a>
             <small th:text="${level.theme()} + ', difficulty ' + ${level.difficulty()} + (${level.featuredOn()} ? ', daily of ' + ${level.featuredOn()} : '')"></small>
+            <strong th:if="${level.reportCount() > 0}" th:text="'Reports: ' + ${level.reportCount()}"></strong>
         </li>
     </ul>
 </main>

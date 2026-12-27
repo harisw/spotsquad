@@ -11,6 +11,10 @@
 
     <h2>Hidden objects</h2>
     <ul><li th:each="object : ${solved.placedObjects()}" th:text="${object.name()}"></li></ul>
+
+    <h2>Reports</h2>
+    <p th:if="${reports.isEmpty()}">No player has reported this level.</p>
+    <ul><li th:each="report : ${reports}" th:text="${report.reportedOn()} + ': ' + ${report.reason()}"></li></ul>
 </main>
 </body>
 </html>

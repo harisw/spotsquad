@@ -181,5 +181,10 @@ class GameServiceTest {
         public List<DailySummary> findDailiesOfWeek(LocalDate today) {
             return dailies.stream().map(date -> new DailySummary(date, LEVEL.difficulty(), "market")).toList();
         }
+
+        @Override
+        public boolean report(long levelId, String playerId, String reason) {
+            throw new UnsupportedOperationException("no use case here reports a level");
+        }
     }
 }

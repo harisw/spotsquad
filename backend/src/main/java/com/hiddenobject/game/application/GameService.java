@@ -92,6 +92,11 @@ public class GameService {
                 .observe(() -> rooms.update(code, room -> room.click(playerId, point)));
     }
 
+    /** False if there is no such level (any more). */
+    public boolean reportLevel(long levelId, String playerId, String reason) {
+        return levels.report(levelId, playerId, reason);
+    }
+
     public Optional<GiveUpResult> giveUp(String code, String playerId) {
         return rooms.update(code, room -> room.giveUp(playerId));
     }

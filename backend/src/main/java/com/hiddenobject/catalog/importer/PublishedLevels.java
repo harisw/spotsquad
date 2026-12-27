@@ -13,12 +13,17 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
-/** What curation may know and decide about levels in the catalog: which are there, and which is a day's puzzle. */
+/**
+ * What curation may know and decide about levels in the catalog: which are there, what players report about them,
+ * and which is a day's puzzle.
+ */
 @Service
 public class PublishedLevels {
     /** @param theme the slug for a level from before manifests were kept */
     public record PublishedLevel(String slug, String imageUrl, int width, int height, int difficulty, String theme,
-                                 @Nullable LocalDate featuredOn) {}
+                                 @Nullable LocalDate featuredOn, int reportCount) {}
+
+    public record Report(String reason, LocalDate reportedOn) {}
 
     /** The box around an object, in fractions of the picture. An ellipse fills its box. */
     public record PlacedObject(String name, boolean ellipse, double x, double y, double w, double h) {}
@@ -45,6 +50,7 @@ public class PublishedLevels {
         jdbc.sql("""
                         select l.slug, l.image_url, l.width, l.height, l.difficulty, l.featured_on,
                                coalesce(l.manifest ->> 'theme', l.slug) as theme,
+                               (select count(*) from level_reports r where r.level_id = l.id) as report_count,
                                coalesce(n.name, o.slug) as name, lo.shape, lo.x, lo.y, lo.w, lo.h
                         from levels l
                         join level_objects lo on lo.level_id = l.id
@@ -57,12 +63,23 @@ public class PublishedLevels {
                 .query(row -> {
                     var level = new PublishedLevel(row.getString("slug"), row.getString("image_url"),
                             row.getInt("width"), row.getInt("height"), row.getInt("difficulty"), row.getString("theme"),
-                            row.getObject("featured_on", LocalDate.class));
+                            row.getObject("featured_on", LocalDate.class), row.getInt("report_count"));
                     objectsByLevel.computeIfAbsent(level, added -> new ArrayList<>()).add(new PlacedObject(row.getString("name"),
                             row.getString("shape").equals("ELLIPSE"), row.getDouble("x"), row.getDouble("y"),
                             row.getDouble("w"), row.getDouble("h")));
                 });
         return objectsByLevel.entrySet().stream().map(entry -> new SolvedLevel(entry.getKey(), entry.getValue())).toList();
+    }
+
+    /** Newest first. */
+    public List<Report> findReports(String slug) {
+        return jdbc.sql("""
+                        select r.reason, r.reported_at::date as reported_on
+                        from level_reports r join levels l on l.id = r.level_id
+                        where l.slug = :slug
+                        order by r.reported_at desc
+                        """)
+                .param("slug", slug).query(Report.class).list();
     }
 
     /** Those of the slugs that are in the catalog. */

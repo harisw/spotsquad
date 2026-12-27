@@ -89,6 +89,9 @@
         "height" : {
           "type" : "integer"
         },
+        "id" : {
+          "type" : "integer"
+        },
         "imageUrl" : {
           "type" : "string"
         },
@@ -102,7 +105,7 @@
           "type" : "integer"
         }
       },
-      "required" : [ "difficulty", "height", "imageUrl", "objects", "width" ]
+      "required" : [ "difficulty", "height", "id", "imageUrl", "objects", "width" ]
     },
     "Map(String,Integer)" : {
       "type" : "object",

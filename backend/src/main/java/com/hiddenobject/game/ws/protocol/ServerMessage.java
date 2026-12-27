@@ -43,7 +43,7 @@ public interface ServerMessage {
     record PlayerDto(String id, String nickname, boolean online) {}
     /** Time left, not a deadline: the browser's clock may disagree with ours. Null when no clock is running. */
     record RoundDto(LevelDto level, GameMode mode, @Nullable Long timeLeftMs) {}
-    record LevelDto(String imageUrl, int width, int height, int difficulty, List<ObjectDto> objects) {}
+    record LevelDto(long id, String imageUrl, int width, int height, int difficulty, List<ObjectDto> objects) {}
     record ObjectDto(String slug, String name, @Nullable String meaning) {} // no region: the answer key stays on the server
     record FoundDto(String slug, String by, RegionDto region) {}
     /** Only ever sent once the round is over: {@code unfound} is the rest of the answer key. */

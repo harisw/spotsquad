@@ -2,6 +2,7 @@ import type { LevelInfo } from "../model/messages";
 import type { RoomState } from "../model/state";
 import { MeaningButton } from "./meaning-button";
 import { Avatar, seatColour } from "./players";
+import { ReportButton } from "./report-button";
 import styles from "./hud.module.css";
 
 export function ObjectList({ room, level }: { room: RoomState; level: LevelInfo }) {
@@ -42,6 +43,7 @@ export function ObjectList({ room, level }: { room: RoomState; level: LevelInfo 
           );
         })}
       </ul>
+      <ReportButton key={level.id} levelId={level.id} />
     </section>
   );
 }

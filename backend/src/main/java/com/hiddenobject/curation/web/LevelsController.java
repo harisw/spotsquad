@@ -52,6 +52,7 @@ class LevelsController {
     String level(@PathVariable String slug, Model model) {
         model.addAttribute("solved", published.find(slug)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)));
+        model.addAttribute("reports", published.findReports(slug));
         return "admin/published-level";
     }
 }

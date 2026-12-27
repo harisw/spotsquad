@@ -56,6 +56,12 @@ class JpaLevelCatalog implements LevelCatalog {
                 .toList();
     }
 
+    @Override
+    @Transactional
+    public boolean report(long levelId, String playerId, String reason) {
+        return levels.saveReport(levelId, playerId, reason) > 0;
+    }
+
     private Level getLevel(Long id, String locale) {
         LevelEntity level = levels.findWithObjectsById(id).orElseThrow();
         List<Long> objectIds = level.getObjects().stream().map(placement -> placement.getObject().getId()).toList();

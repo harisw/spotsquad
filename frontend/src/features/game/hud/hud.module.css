@@ -580,6 +580,26 @@
   font: 700 0.9rem/1 var(--font-text);
   cursor: pointer;
 }
+.reported {
+  margin-top: 12px;
+  font-weight: 600;
+}
+.reason {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0 20px;
+  font-weight: 600;
+}
+.reason textarea {
+  padding: 10px;
+  border: 2px solid var(--navy);
+  border-radius: var(--radius-s);
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  font-weight: 400;
+  resize: vertical;
+}
 
 /* ---------- Round result ---------- */
 

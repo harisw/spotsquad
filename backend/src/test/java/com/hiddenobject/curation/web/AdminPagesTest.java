@@ -123,17 +123,20 @@ class AdminPagesTest {
                 insert into level_objects (level_id, object_id, shape, x, y, w, h)
                 select l.id, o.id, case o.slug when 'test-broom' then 'RECT' else 'ELLIPSE' end, 0.5, 0.5, 0.1, 0.2
                 from levels l, objects o where l.slug = 'old-market' and o.slug like 'test-%'""").update();
+        jdbc.sql("insert into level_reports (level_id, player_id, reason) select id, 'ann', 'two <brooms>' from levels").update();
 
         mvc.perform(get("/admin/levels").with(admin())).andExpect(status().isOk())
                 .andExpect(content().string(containsString("/levels/" + LEVEL + "/preview.png")))
                 .andExpect(content().string(containsString("https://scenes.example/old.png")))
                 .andExpect(content().string(containsString("difficulty 3, daily of 2026-12-01")))
+                .andExpect(content().string(containsString("Reports: 1")))
                 .andExpect(content().string(not(containsString("<text"))));
         mvc.perform(get("/admin/levels/old-market").with(admin())).andExpect(status().isOk())
                 .andExpect(content().string(containsString("viewBox=\"0 0 1000 500\"")))
                 .andExpect(content().string(containsString("<rect x=\"500.0\" y=\"250.0\" width=\"100.0\" height=\"100.0\">")))
                 .andExpect(content().string(containsString("<ellipse cx=\"550.0\" cy=\"300.0\" rx=\"50.0\" ry=\"50.0\">")))
                 .andExpect(content().string(containsString(">Broom</text>")))
+                .andExpect(content().string(containsString("two &lt;brooms&gt;")))
                 .andExpect(content().string(containsString(">test-coin</text>"))); // it has no English name
         mvc.perform(get("/admin/levels/nowhere").with(admin())).andExpect(status().isNotFound());
         mvc.perform(get("/admin/levels")).andExpect(status().is3xxRedirection()); // to the login
