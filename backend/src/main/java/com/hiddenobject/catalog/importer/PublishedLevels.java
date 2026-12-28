@@ -15,7 +15,7 @@ import java.util.Set;
 
 /**
  * What curation may know and decide about levels in the catalog: which are there, what players report about them,
- * and which is a day's puzzle.
+ * which is a day's puzzle, and what their objects mean.
  */
 @Service
 public class PublishedLevels {
@@ -26,6 +26,9 @@ public class PublishedLevels {
     public record Report(String reason, LocalDate reportedOn) {}
 
     public record ReportedLevel(String slug, String imageUrl, String reason, LocalDate reportedOn) {}
+
+    /** @param meaning null if nobody has written one: then the game shows no button for it */
+    public record ObjectMeaning(String slug, String name, @Nullable String meaning) {}
 
     /** The box around an object, in fractions of the picture. An ellipse fills its box. */
     public record PlacedObject(String name, boolean ellipse, double x, double y, double w, double h) {}
@@ -92,6 +95,30 @@ public class PublishedLevels {
                         order by r.reported_at desc
                         """)
                 .query(ReportedLevel.class).list();
+    }
+
+    /** Also those of objects that no level has yet. The ones without a meaning come first. */
+    public List<ObjectMeaning> findMeanings() {
+        return jdbc.sql("""
+                        select slug, coalesce(n.name, slug) as name, m.meaning
+                        from objects o
+                        full join object_meanings m using (slug)
+                        left join object_names n on n.object_id = o.id and n.locale = 'en'
+                        order by m.meaning is not null, name
+                        """)
+                .query(ObjectMeaning.class).list();
+    }
+
+    /** Returns false if there is no such object. */
+    public boolean saveMeaning(String slug, String meaning) {
+        return jdbc.sql("""
+                        insert into object_meanings (slug, meaning)
+                        select slug, :meaning
+                        from (select slug from objects union select slug from object_meanings) known
+                        where slug = :slug
+                        on conflict (slug) do update set meaning = excluded.meaning
+                        """)
+                .param("slug", slug).param("meaning", meaning).update() == 1;
     }
 
     /** Placements and reports go with a level. Its objects stay: other levels use them. */

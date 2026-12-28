@@ -162,6 +162,23 @@ class AdminPagesTest {
     }
 
     @Test
+    void addsAndChangesAMeaning() throws Exception {
+        jdbc.sql("insert into objects (slug, prompt_label) values ('rare-spoon', 'a rare spoon')").update();
+        mvc.perform(get("/admin/meanings").with(admin())).andExpect(status().isOk())
+                .andExpect(content().string(containsString("id=\"rare-spoon\"")))
+                .andExpect(content().string(containsString("used for counting before calculators"))); // no level has an abacus
+
+        for (String meaning : List.of("A spoon.", "A very rare spoon.")) {
+            mvc.perform(saveMeaning("rare-spoon", " " + meaning + " ")).andExpect(redirectedUrl("/admin/meanings#rare-spoon"));
+            assertThat(jdbc.sql("select meaning from object_meanings where slug = 'rare-spoon'").query(String.class).single())
+                    .isEqualTo(meaning);
+        }
+        mvc.perform(saveMeaning("rare-spoon", " ")).andExpect(status().isBadRequest());
+        mvc.perform(saveMeaning("rare-spoon", "x".repeat(501))).andExpect(status().isBadRequest());
+        mvc.perform(saveMeaning("nowhere", "Nothing.")).andExpect(status().isNotFound());
+    }
+
+    @Test
     void deletesTheSelectedLevels() throws Exception {
         jdbc.sql("""
                 insert into levels (slug, image_url, width, height)
@@ -277,6 +294,10 @@ class AdminPagesTest {
     private static MockHttpServletRequestBuilder start() {
         return post("/admin/runs").with(admin()).with(csrf())
                 .param("theme", "market").param("style", "animated-3d").param("levels", "3").param("difficulty", "2").param("seed", "7");
+    }
+
+    private static MockHttpServletRequestBuilder saveMeaning(String slug, String meaning) {
+        return post("/admin/meanings/" + slug).with(admin()).with(csrf()).param("meaning", meaning);
     }
 
     private static Run run(Run.Status status) {

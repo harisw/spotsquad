@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{admin/layout :: head('Meanings')}"></head>
+<body>
+<th:block th:replace="~{admin/layout :: top}"></th:block>
+<main>
+    <h1>Meanings</h1>
+    <p class="muted">What players read when they press the "?" next to an object. A change shows from the next round on. Objects without a meaning come first.</p>
+    <p th:if="${objects.isEmpty()}">No objects yet.</p>
+    <table th:unless="${objects.isEmpty()}">
+        <thead><tr><th>Object</th><th>Meaning</th></tr></thead>
+        <tbody>
+        <tr th:each="object : ${objects}" th:id="${object.slug()}">
+            <td><span th:text="${object.name()}"></span><br><small th:text="${object.slug()}"></small></td>
+            <td><form class="meaning" th:action="@{/admin/meanings/{slug}(slug=${object.slug()})}" method="post">
+                <textarea name="meaning" rows="2" required th:maxlength="${maxLength}" th:aria-label="'Meaning of ' + ${object.name()}" th:text="${object.meaning()}"></textarea>
+                <button>Save</button>
+                <strong role="status" th:if="${saved == object.slug()}">Saved</strong>
+            </form></td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+</body>
+</html>
