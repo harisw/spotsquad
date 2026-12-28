@@ -143,6 +143,25 @@ class AdminPagesTest {
     }
 
     @Test
+    void listsEveryReportWithItsLevel() throws Exception {
+        mvc.perform(get("/admin/reports").with(admin())).andExpect(content().string(containsString("No player has reported")));
+        jdbc.sql("""
+                insert into levels (slug, image_url, width, height)
+                values ('dark-park', '/dark.png', 1, 1), ('fine-park', '/fine.png', 1, 1)""").update();
+        jdbc.sql("""
+                insert into level_reports (level_id, player_id, reason)
+                select id, player, 'too <dark> for ' || player from levels, (values ('ann'), ('bob')) players (player)
+                where slug = 'dark-park'""").update();
+
+        mvc.perform(get("/admin/reports").with(admin())).andExpect(status().isOk())
+                .andExpect(content().string(containsString("href=\"/admin/levels/dark-park\"")))
+                .andExpect(content().string(containsString("too &lt;dark&gt; for ann")))
+                .andExpect(content().string(containsString("too &lt;dark&gt; for bob")))
+                .andExpect(content().string(not(containsString("fine-park"))));
+        mvc.perform(get("/admin/reports")).andExpect(status().is3xxRedirection()); // to the login
+    }
+
+    @Test
     void deletesTheSelectedLevels() throws Exception {
         jdbc.sql("""
                 insert into levels (slug, image_url, width, height)

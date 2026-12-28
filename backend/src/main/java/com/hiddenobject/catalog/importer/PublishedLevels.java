@@ -25,6 +25,8 @@ public class PublishedLevels {
 
     public record Report(String reason, LocalDate reportedOn) {}
 
+    public record ReportedLevel(String slug, String imageUrl, String reason, LocalDate reportedOn) {}
+
     /** The box around an object, in fractions of the picture. An ellipse fills its box. */
     public record PlacedObject(String name, boolean ellipse, double x, double y, double w, double h) {}
 
@@ -80,6 +82,16 @@ public class PublishedLevels {
                         order by r.reported_at desc
                         """)
                 .param("slug", slug).query(Report.class).list();
+    }
+
+    /** One for each report, newest first. */
+    public List<ReportedLevel> findAllReports() {
+        return jdbc.sql("""
+                        select l.slug, l.image_url, r.reason, r.reported_at::date as reported_on
+                        from level_reports r join levels l on l.id = r.level_id
+                        order by r.reported_at desc
+                        """)
+                .query(ReportedLevel.class).list();
     }
 
     /** Placements and reports go with a level. Its objects stay: other levels use them. */
