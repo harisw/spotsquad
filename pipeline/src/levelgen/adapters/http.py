@@ -21,7 +21,7 @@ class ProviderError(RuntimeError):
 
 
 class ProviderDownError(ProviderError):
-    """This model can't answer: its provider is down (5xx) or it is gone (404). Try another."""
+    """This model can't answer: its provider is down or unreachable, or it is gone. Try another."""
 
 
 class Throttle:
@@ -94,9 +94,9 @@ class ApiClient:
             self._throttle.wait()
             try:
                 response = self._http.post(path, json=body)
-            except httpx.TransportError:  # timeouts, resets, DNS: the request may never have landed
+            except httpx.TransportError as error:  # timeouts, resets, DNS: it may never have landed
                 if attempt == self._max_retries:
-                    raise
+                    raise ProviderDownError(f"no connection: {error!r}") from error
                 self._sleep(_backoff(attempt))
                 continue
             retryable = response.status_code == 429 or response.status_code >= 500

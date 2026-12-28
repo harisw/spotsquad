@@ -80,7 +80,7 @@ uv run --env-file .env levelgen --log-json run ...        # JSON log lines, e.g.
 ### Models
 
 [`models.yaml`](models.yaml) lists the models for images and for vision, best first. When one's limit is used up (429)
-or its provider is down (5xx), it rests for as long as the provider says, or an hour, and the next one answers. The run
+or its provider is down (5xx, or no connection), it rests for as long as the provider says, or an hour, and the next one answers. The run
 stops only when all of them are resting. A bad answer never changes the model: the level is simply tried again.
 
 - `free: false` models are skipped without `--allow-paid`.
