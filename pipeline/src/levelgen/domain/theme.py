@@ -81,17 +81,17 @@ class Theme(ThemeModel):
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
-        slugs = [o.slug for o in self.objects]
-        labels = [label_key(o.label) for o in self.objects]
+        slugs = [spec.slug for spec in self.objects]
+        labels = [label_key(spec.label) for spec in self.objects]
         if len(set(slugs)) != len(slugs) or len(set(labels)) != len(labels):
             raise ValueError("object slugs and labels must be unique within a theme")
         most = max(d.candidates for d in DIFFICULTIES.values())
         if len(self.objects) < most:
             raise ValueError(f"need at least {most} objects, for the hardest difficulty")
-        for o in self.objects:
+        for spec in self.objects:
             # Asking for a size the rules then reject would waste a paid drawing.
-            if not self.rules.min_side <= o.size <= self.rules.max_side:
-                raise ValueError(f"{o.slug}: size {o.size} is outside min_side..max_side")
+            if not self.rules.min_side <= spec.size <= self.rules.max_side:
+                raise ValueError(f"{spec.slug}: size {spec.size} is outside min_side..max_side")
         return self
 
     def request(self, seed: int, difficulty: Difficulty) -> list[ObjectSpec]:
@@ -109,7 +109,7 @@ class Theme(ThemeModel):
         """The objects grouped by size. No scale: they shrink with the landmark."""
         lines: list[str] = []
         for words in [*(words for _, words in SIZES_IN_WORDS), BIGGEST_IN_WORDS]:
-            group = [f"- {o.label}" for o in requested if self._size_in_words(o) == words]
+            group = [f"- {spec.label}" for spec in requested if self._size_in_words(spec) == words]
             if group:
                 lines += [f"Each {words} the {self.landmark}:", *group]
         return "\n".join(lines)

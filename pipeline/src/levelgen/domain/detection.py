@@ -25,7 +25,7 @@ class BoxFormat(StrEnum):
     YXYX_1000 = "yxyx-1000"  # [y_min, x_min, y_max, x_max], 0-1000 (Gemini and Gemma)
 
 
-def detection_prompt(labels: Sequence[str], box_format: BoxFormat) -> str:
+def build_detection_prompt(labels: Sequence[str], box_format: BoxFormat) -> str:
     order = (
         "x_min, y_min, x_max, y_max"
         if box_format is BoxFormat.XYXY_1000
@@ -42,6 +42,7 @@ def detection_prompt(labels: Sequence[str], box_format: BoxFormat) -> str:
     )
 
 
+# Models trained on Gemini-style output write "box_2d" whatever the prompt asked for.
 BOX_KEYS = ("box", "box_2d", "bbox")
 
 
@@ -62,7 +63,7 @@ def parse_detections(text: str, box_format: BoxFormat) -> list[Detection]:
         raise DetectionParseError("the reply's JSON is not a list")
     found: list[Detection] = []
     for item in items:
-        detection = _detection(item, box_format)
+        detection = _parse_item(item, box_format)
         if detection is not None:
             found.append(detection)
     if items and not found:
@@ -71,18 +72,22 @@ def parse_detections(text: str, box_format: BoxFormat) -> list[Detection]:
     return found
 
 
-def _detection(item: object, box_format: BoxFormat) -> Detection | None:
+def _parse_item(item: object, box_format: BoxFormat) -> Detection | None:
     """One {"label", "box"} item, or None when it is malformed. The raw reply is kept on disk."""
     if not isinstance(item, dict):
         return None
     label = item.get("label")
-    # Models trained on Gemini-style output write "box_2d" whatever the prompt asked for.
-    numbers = None
+    if not isinstance(label, str):
+        return None
     for key in BOX_KEYS:
         if key in item:
-            numbers = item[key]
-            break
-    if not isinstance(label, str) or not isinstance(numbers, list) or len(numbers) != 4:
+            box = _read_box(item[key], box_format)
+            return None if box is None else Detection(label_key(label), box)
+    return None
+
+
+def _read_box(numbers: object, box_format: BoxFormat) -> Box | None:
+    if not isinstance(numbers, list) or len(numbers) != 4:
         return None
     # bool is a subclass of int in Python: without the second check, true would read as 1.
     if not all(isinstance(n, int | float) and not isinstance(n, bool) for n in numbers):
@@ -93,7 +98,7 @@ def _detection(item: object, box_format: BoxFormat) -> Detection | None:
     left, right, top, bottom = min(x1, x2), max(x1, x2), min(y1, y2), max(y1, y2)
     if left == right or top == bottom:
         return None
-    return Detection(label_key(label), Box(left, top, right, bottom))
+    return Box(left, top, right, bottom)
 
 
 def _to_fraction(coordinate: float) -> float:
