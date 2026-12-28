@@ -66,17 +66,19 @@ def open_models(
     models: ModelList, openrouter_key: str, clients: ExitStack, *, allow_paid: bool
 ) -> tuple[ImageGenerator, Detector]:
     """Build the ports. The HTTP client is opened inside `clients`, which closes it."""
-    image = [entry for entry in models.image if entry.free or allow_paid]
-    vision = [entry for entry in models.vision if entry.free or allow_paid]
-    if not image or not vision:
+    image_entries = [entry for entry in models.image if entry.free or allow_paid]
+    vision_entries = [entry for entry in models.vision if entry.free or allow_paid]
+    if not image_entries or not vision_entries:
         raise ConfigError("no image or vision model left: the others cost money (--allow-paid)")
     if not openrouter_key:
         raise ConfigError("set OPENROUTER_API_KEY")
     # One client for images and vision: it's one account, so they share one throttle.
     openrouter = clients.enter_context(openrouter_client(openrouter_key))
 
-    painters: list[ImageModel] = [OpenRouterImages(openrouter, entry.model) for entry in image]
-    eyes: list[VisionModel] = [
-        OpenRouterVision(openrouter, entry.model, entry.box_format) for entry in vision
+    image_models: list[ImageModel] = [
+        OpenRouterImages(openrouter, entry.model) for entry in image_entries
     ]
-    return FallbackImageGenerator(painters), FallbackDetector(eyes)
+    vision_models: list[VisionModel] = [
+        OpenRouterVision(openrouter, entry.model, entry.box_format) for entry in vision_entries
+    ]
+    return FallbackImageGenerator(image_models), FallbackDetector(vision_models)

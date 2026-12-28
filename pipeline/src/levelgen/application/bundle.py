@@ -64,7 +64,7 @@ def write_bundle(
     picks: Sequence[Pick],
     steps: list[Step],
     run: RunInfo,
-) -> tuple[Manifest, Answer]:
+) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     buffer = io.BytesIO()
     scene.save(buffer, format="PNG")  # providers may send JPEG or WebP; the contract says PNG
@@ -72,28 +72,11 @@ def write_bundle(
     answer = Answer(
         level=info.level,
         placements=[
-            Placement(slug=p.spec.slug, region=to_region(p.box, p.spec.shape)) for p in picks
+            Placement(slug=pick.spec.slug, region=to_region(pick.box, pick.spec.shape))
+            for pick in picks
         ],
     )
-    manifest = Manifest(
-        level=info.level,
-        theme=info.theme,
-        difficulty=info.difficulty,
-        image=SceneImage(width=scene.width, height=scene.height, sha256=sha256_of(scene_png)),
-        objects=[
-            HiddenObject(slug=p.spec.slug, prompt_label=p.spec.label, names={"en": p.spec.name})
-            for p in picks
-        ],
-        provenance=Provenance(
-            run_id=run.run_id,
-            generator=run.generator,
-            git_sha=run.git_sha,
-            created_at=datetime.now(UTC),
-            seed=info.seed,
-            total_cost_micros=sum(s.cost_micros for s in steps),
-            steps=steps,
-        ),
-    )
+    manifest = _build_manifest(info, scene, scene_png, picks, steps, run)
     (folder / "scene.png").write_bytes(scene_png)
     (folder / "answer.json").write_text(
         answer.model_dump_json(by_alias=True, indent=2), encoding="utf-8"
@@ -104,7 +87,38 @@ def write_bundle(
     (folder / "manifest.json").write_text(
         manifest.model_dump_json(by_alias=True, indent=2), encoding="utf-8"
     )
-    return read_bundle(folder)  # what we wrote must pass the same checks as what we import
+    read_bundle(folder)  # what we wrote must pass the same checks as what we import
+
+
+def _build_manifest(
+    info: LevelInfo,
+    scene: Image.Image,
+    scene_png: bytes,
+    picks: Sequence[Pick],
+    steps: list[Step],
+    run: RunInfo,
+) -> Manifest:
+    return Manifest(
+        level=info.level,
+        theme=info.theme,
+        difficulty=info.difficulty,
+        image=SceneImage(width=scene.width, height=scene.height, sha256=sha256_of(scene_png)),
+        objects=[
+            HiddenObject(
+                slug=pick.spec.slug, prompt_label=pick.spec.label, names={"en": pick.spec.name}
+            )
+            for pick in picks
+        ],
+        provenance=Provenance(
+            run_id=run.run_id,
+            generator=run.generator,
+            git_sha=run.git_sha,
+            created_at=datetime.now(UTC),
+            seed=info.seed,
+            total_cost_micros=sum(step.cost_micros for step in steps),
+            steps=steps,
+        ),
+    )
 
 
 def preview(scene: Image.Image, answer: Answer) -> Image.Image:

@@ -161,10 +161,11 @@ def costs(
 ) -> None:
     """Export what the service's runs cost, as CSV. It only reads the drafts bucket."""
     client = r2_client(cloudflare_account, r2_access_key_id, r2_secret_access_key)
-    rows = level_rows(saved_runs(R2DraftStore(client, drafts_bucket)))
-    columns = LEVEL_COLUMNS
+    runs = saved_runs(R2DraftStore(client, drafts_bucket))
     if by is CostGrouping.DAY:
-        columns, rows = DAY_COLUMNS, day_rows(rows)
+        columns, rows = DAY_COLUMNS, day_rows(runs)
+    else:
+        columns, rows = LEVEL_COLUMNS, level_rows(runs)
     if out is None:
         write_csv(sys.stdout, columns, rows)
         return

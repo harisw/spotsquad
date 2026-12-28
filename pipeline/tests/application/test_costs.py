@@ -66,7 +66,7 @@ def test_a_day_charges_rejected_levels_to_the_built_ones() -> None:
         a_run("c", "2026-12-25T01:00:00Z", rejected),
     )
 
-    first, second = day_rows(level_rows(saved_runs(store)))
+    first, second = day_rows(saved_runs(store))
 
     assert first["levels"] == 2
     assert first["total_cost_usd"] == "0.350000"

@@ -105,21 +105,25 @@ class ApiClient:
             if retryable and attempt < self._max_retries and pause <= MAX_PAUSE:
                 self._sleep(pause)
                 continue
-            if response.status_code == 429:
-                raise QuotaExhaustedError(
-                    f"still 429 after retries: {response.text[:300]}", retry_after=retry_after
-                )
-            if response.status_code == 402:
-                raise QuotaExhaustedError(f"out of credits: {response.text[:300]}")
-            if response.status_code == 404 or response.status_code >= 500:
-                raise ProviderDownError(f"HTTP {response.status_code}: {response.text[:300]}")
-            if not response.is_success:  # with the body: it says what was wrong
-                raise ProviderError(f"HTTP {response.status_code}: {response.text[:300]}")
+            _raise_for_status(response, retry_after)
             data: dict[str, Any] = response.json()
             if "error" in data:  # never treat an error body as a result, whatever the status
                 raise _error_in_body(data["error"])
             return data
         raise AssertionError("unreachable: the loop returns or raises")
+
+
+def _raise_for_status(response: httpx.Response, retry_after: float | None) -> None:
+    """Our own errors, with the start of the body: it says what was wrong."""
+    status, body = response.status_code, response.text[:300]
+    if status == 429:
+        raise QuotaExhaustedError(f"still 429 after retries: {body}", retry_after=retry_after)
+    if status == 402:
+        raise QuotaExhaustedError(f"out of credits: {body}")
+    if status == 404 or status >= 500:
+        raise ProviderDownError(f"HTTP {status}: {body}")
+    if not response.is_success:
+        raise ProviderError(f"HTTP {status}: {body}")
 
 
 def _error_in_body(error: object) -> Exception:
