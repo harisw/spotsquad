@@ -9,3 +9,4 @@
 
 # scenes the importer publishes in development (<level>-<sha8>.png): generated from bundles
 frontend/public/levels/*-????????.png
+/loadtest-*
