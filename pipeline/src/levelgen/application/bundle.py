@@ -67,7 +67,7 @@ def write_bundle(
 ) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     buffer = io.BytesIO()
-    scene.save(buffer, format="PNG")  # providers may send JPEG or WebP; the contract says PNG
+    scene.save(buffer, format="PNG")
     scene_png = buffer.getvalue()
     answer = Answer(
         level=info.level,

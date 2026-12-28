@@ -3,7 +3,7 @@
 | Resource | Why |
 | --- | --- |
 | `hidden-object-bundles` (private) | Approved bundles: `<level>/manifest.json`, `answer.json`, `scene.png`. The pipeline writes, the importer reads. Holds the answer keys, so it is never public. |
-| `hidden-object-drafts` (private) | Levels waiting for review: `<run>/run.json` and `<run>/<level>/`. The pipeline service writes, the backend reads and deletes. A lifecycle rule deletes everything after 14 days. Holds answer keys, so it is never public. |
+| `hidden-object-drafts` (private) | Levels waiting for review, and the pictures of rejected ones: `<run>/run.json` and `<run>/<level>/`. The pipeline service writes, the backend reads and deletes. A lifecycle rule deletes everything after 14 days. Holds answer keys, so it is never public. |
 | `hidden-object-scenes` (public, r2.dev) | Scene pictures only, as `<level>-<sha8>.png`. Only the importer writes here. A CORS rule lets the game's origins (`game_origins`) draw them with WebGL. |
 | R2 read/write token (made by hand, not by Terraform) | Read, write and list objects in those three buckets, and nothing else. Used by the pipeline and the backend. |
 

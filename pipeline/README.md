@@ -130,7 +130,7 @@ importer copies the scene to the public bucket. `preview.png` stays local.
 - **The caller picks the run id**, so asking twice is harmless. The same id continues an unfinished run: built and
   rejected levels stay as they are.
 - **Everything it keeps is in the drafts bucket** (`R2_DRAFTS_BUCKET`): `<run>/run.json` after every change, and
-  `<run>/<level>/` with the bundle and its preview. Its own disk is scratch space.
+  `<run>/<level>/` with the bundle and its preview, or `rejected-1.png` and `rejected-2.png` when no picture was good enough. Its own disk is scratch space.
 - **Levels are named `<run>-<number>`**, because the name becomes the slug in the catalog and must stay unique there.
 - **One trace per run**, when `OTEL_EXPORTER_OTLP_ENDPOINT` is set: each level, step and model asked is a span.
 - It has no login. In the cluster, a NetworkPolicy lets only the backend in.

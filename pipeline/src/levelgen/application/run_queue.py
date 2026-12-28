@@ -317,8 +317,11 @@ class Runs:
             with self._update_run(run):
                 level.status = pb.LEVEL_STATUS_RUNNING
             outcome = self._build_one_level(run, level, theme, level_seed(run.seed, index))
-            if isinstance(outcome, Built):
-                self._store.save_level(run.run_id, level.name, outcome.bundle)
+            match outcome:
+                case Built(bundle=bundle):
+                    self._store.save_level(run.run_id, level.name, bundle)
+                case Rejected(pictures=pictures):
+                    self._store.save_rejected(run.run_id, level.name, pictures)
             with self._update_run(run):
                 _record_outcome(level, outcome)
 

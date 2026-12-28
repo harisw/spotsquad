@@ -1,4 +1,5 @@
 import io
+from collections.abc import Sequence
 from pathlib import Path
 
 from google.protobuf import json_format
@@ -27,6 +28,9 @@ class SavedRuns:
         raise AssertionError("an export only reads")
 
     def save_level(self, run_id: str, level: str, folder: Path) -> None:
+        raise AssertionError("an export only reads")
+
+    def save_rejected(self, run_id: str, level: str, pictures: Sequence[Path]) -> None:
         raise AssertionError("an export only reads")
 
 

@@ -30,6 +30,7 @@ class MemoryDrafts:
     def __init__(self) -> None:
         self.runs: dict[str, str] = {}
         self.levels: list[str] = []
+        self.rejected: dict[str, list[bytes]] = {}
 
     def run_ids(self) -> list[str]:
         return sorted(self.runs)
@@ -43,6 +44,9 @@ class MemoryDrafts:
     def save_level(self, run_id: str, level: str, folder: Path) -> None:
         assert (folder / "manifest.json").exists()
         self.levels.append(f"{run_id}/{level}")
+
+    def save_rejected(self, run_id: str, level: str, pictures: Sequence[Path]) -> None:
+        self.rejected[f"{run_id}/{level}"] = [picture.read_bytes() for picture in pictures]
 
 
 class Eyes:
@@ -61,6 +65,13 @@ class Eyes:
 
     def require_available(self) -> None:
         pass
+
+
+class NoEyes(Eyes):
+    """Sees nothing, so every picture is rejected."""
+
+    def detect(self, png: bytes, labels: Sequence[str]) -> Reply:
+        return seen("[]")
 
 
 class BrokenEyes(Eyes):
@@ -158,6 +169,17 @@ def test_a_run_is_watched_to_its_end_and_leaves_drafts(tmp_path: Path) -> None:
     assert drafts.levels == [f"daily-2026-12-19/{level.name}" for level in last.levels]
     saved = json_format.Parse(drafts.runs["daily-2026-12-19"], pb.Run())
     assert saved == last
+
+
+def test_the_pictures_of_a_rejected_level_are_kept(tmp_path: Path) -> None:
+    drafts = MemoryDrafts()
+    with serving(drafts, FakeGenerator(), tmp_path, NoEyes) as (stub, _):
+        stub.StartRun(request(), timeout=SECONDS)
+        level = watch(stub)[-1].levels[0]
+    assert level.status == pb.LEVEL_STATUS_REJECTED
+    pictures = drafts.rejected[f"daily-2026-12-19/{level.name}"]
+    assert len(pictures) == 2 and all(png.startswith(b"\x89PNG") for png in pictures)
+    assert drafts.levels == []  # nothing to review
 
 
 def test_levels_get_the_chosen_style_or_a_random_one_each(tmp_path: Path) -> None:

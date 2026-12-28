@@ -34,8 +34,12 @@ class Rejected:
     Expected sometimes: a result, not an exception.
     """
 
-    attempts: int
+    pictures: tuple[Path, ...]  # one per attempt
     reasons: Mapping[str, str]
+
+    @property
+    def attempts(self) -> int:
+        return len(self.pictures)
 
 
 type LevelOutcome = Built | Rejected
@@ -59,6 +63,7 @@ def build_level(
     scene_prompt = theme.scene_text(requested, difficulty.scale, style.look)
     rules = theme.rules.scaled(difficulty.scale)
     steps: list[Step] = []
+    pictures: list[Path] = []
     selection = Selection(picks=())
 
     for attempt in range(1, MAX_ATTEMPTS + 1):
@@ -67,7 +72,8 @@ def build_level(
                 store, generator, detector, scene_prompt, theme.aspect_ratio, info.level, attempt
             )
         except LevelBudgetError as error:
-            return Rejected(attempt - 1, {**selection.rejected, "budget": str(error)})
+            return Rejected(tuple(pictures), {**selection.rejected, "budget": str(error)})
+        pictures.append(folder / "steps" / scene_step.name)
         inspector = SceneInspector(store, detector, scene_png, attempt)
         selection = _find_answers(inspector, requested, rules, difficulty.to_find, info.seed)
         steps += [scene_step, *inspector.steps]
@@ -77,7 +83,7 @@ def build_level(
             write_bundle(folder / "bundle", info, inspector.scene, selection.picks, steps, run)
             return Built(folder / "bundle", attempt)
 
-    return Rejected(MAX_ATTEMPTS, selection.rejected)
+    return Rejected(tuple(pictures), selection.rejected)
 
 
 def _draw_scene(
@@ -121,7 +127,7 @@ def _find_answers(
     selection = select(passes)
     if len(selection.picks) == wanted:
         return selection
-    # Much cheaper than another picture, and often enough.
+    
     disputed = disputed_objects(requested, passes, rules.min_iou)
     return select(inspector.recheck_disputed(passes, disputed))
 
