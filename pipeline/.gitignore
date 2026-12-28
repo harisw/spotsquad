@@ -12,3 +12,6 @@ spikes/out/
 .env
 .env.*
 !.env.example
+evals/failed_levels.json
+evals/themes/
+*.csv

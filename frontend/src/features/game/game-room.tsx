@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useGameSocket } from "./connection/use-game-socket";
 import { useGameSounds } from "./audio/use-game-sounds";
 import { SceneView } from "./scene/scene-view";
-import type { Answer, ErrorCode } from "./model/messages";
+import type { Answer, ErrorCode, Region } from "./model/messages";
 import { useDailies } from "@/shared/api/dailies";
 import { nextDaily } from "./model/dailies";
 import { DEFAULT_SETTINGS, startMessage, type RoundSettings, type StartMessage } from "./model/settings";
@@ -28,6 +28,7 @@ const NOTICE_TEXT: Record<ErrorCode, string> = {
   no_level: "There are no levels of that difficulty yet. Pick another one.",
   no_daily: "That puzzle isn't available any more. Pick another one.",
   bad_click: "That click was outside the picture.",
+  no_hints_left: "No hints left for this level.",
   cooling_down: "Easy, still cooling down from the last miss.",
 };
 
@@ -67,6 +68,7 @@ export function GameRoom({ code }: { code: string }) {
     <Room
       room={state.room}
       onStart={send}
+      onHint={() => send({ type: "hint" })}
       onGiveUp={() => send({ type: "give_up" })}
       onPick={(x, y) => send({ type: "click", x, y })}
     />
@@ -75,9 +77,10 @@ export function GameRoom({ code }: { code: string }) {
 
 const NO_ANSWERS: readonly Answer[] = []; // one constant, so the scene doesn't redraw on every render
 
-function Room({ room, onStart, onGiveUp, onPick }: {
+function Room({ room, onStart, onHint, onGiveUp, onPick }: {
   room: RoomState;
   onStart: (message: StartMessage) => void;
+  onHint: () => void;
   onGiveUp: () => void;
   onPick: (x: number, y: number) => void;
 }) {
@@ -137,12 +140,12 @@ function Room({ room, onStart, onGiveUp, onPick }: {
         <button className={`btn ${styles.sound}`} onClick={toggleMuted} aria-label="Sound" aria-pressed={!muted}>
           <span aria-hidden="true">{muted ? "🔇" : "🔊"}</span>
         </button>
-        <InviteButton code={room.code} />
+        {!room.solo && <InviteButton code={room.code} />}
       </header>
 
       <div className={styles.layout}>
         <section className={styles.board} aria-label="The picture">
-          <RoundBar room={room} isHost={isHost} onGiveUp={onGiveUp} />
+          <RoundBar room={room} isHost={isHost} onHint={onHint} onGiveUp={onGiveUp} />
           {room.level ? (
             <div className={styles.scene} data-cooling={coolingDown || undefined}>
               <SceneView
@@ -186,6 +189,12 @@ function Room({ room, onStart, onGiveUp, onPick }: {
                 </span>
               )}
 
+              {room.lastHint && room.phase === "PLAYING" && (
+                <div key={`hint-${room.hintsLeft}`} className={styles.hint} style={hintPosition(room.lastHint.area)}>
+                  <p role="status">Look around here for the {objectName(room, room.lastHint.slug)}</p>
+                </div>
+              )}
+
               {latestFound && (
                 <p key={`toast-${latestFound.slug}`} className={styles.toast} role="status">
                   <strong>{nameOf(latestFound.by)}</strong> found the {objectName(room, latestFound.slug)}
@@ -225,15 +234,17 @@ function Room({ room, onStart, onGiveUp, onPick }: {
 
         <aside className={styles.side}>
           {room.result?.end !== "CLEARED" && result}
-          <section className={styles.panel} aria-labelledby="players-title">
-            <div className={styles.panelHead}>
-              <h2 id="players-title" className={styles.panelTitle}>
-                Players
-              </h2>
-              <span className={styles.tally}>{room.players.length} / 4</span>
-            </div>
-            <Players room={room} />
-          </section>
+          {!room.solo && (
+            <section className={styles.panel} aria-labelledby="players-title">
+              <div className={styles.panelHead}>
+                <h2 id="players-title" className={styles.panelTitle}>
+                  Players
+                </h2>
+                <span className={styles.tally}>{room.players.length} / 4</span>
+              </div>
+              <Players room={room} />
+            </section>
+          )}
           {room.level && <ObjectList room={room} level={room.level} />}
         </aside>
       </div>
@@ -245,6 +256,10 @@ function Room({ room, onStart, onGiveUp, onPick }: {
       )}
     </main>
   );
+}
+
+function hintPosition({ x, y, w, h }: Region): CSSProperties {
+  return { left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${h * 100}%` };
 }
 
 function objectName(room: RoomState, slug: string): string {
@@ -260,12 +275,14 @@ function WaitingRoom({ room, isHost, onStart, children }: {
   const others = room.players.length - 1;
   return (
     <div className={styles.waitingRoom}>
-      <p className={styles.resultKicker}>Room {room.code}</p>
+      <p className={styles.resultKicker}>{room.solo ? "Solo" : `Room ${room.code}`}</p>
       <h1 className={styles.waitingTitle}>
-        {others > 0 ? `${others + 1} searchers ready` : "Gather your searchers"}
+        {room.solo ? "Just you and the picture" : others > 0 ? `${others + 1} searchers ready` : "Gather your searchers"}
       </h1>
       <p className={styles.waitingLead}>
-        Copy the invite link and send it to up to three friends. Everyone shares one picture and one list.
+        {room.solo
+          ? "Nobody else can join this room. Find everything on the list by yourself."
+          : "Copy the invite link and send it to up to three friends. Everyone shares one picture and one list."}
       </p>
       {isHost ? (
         <>

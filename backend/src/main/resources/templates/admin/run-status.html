@@ -15,6 +15,13 @@
             <span th:case="'REJECTED'">Rejected by you</span>
             <span th:case="*" th:text="${level.status()}"></span>
             <br th:unless="${level.error().isEmpty()}"><small th:text="${level.error()}"></small>
+            <th:block th:if="${entry.rejectedPictures() > 0}"><br>
+                <a th:each="number : ${#numbers.sequence(1, entry.rejectedPictures())}"
+                   th:href="@{~/admin/runs/{run}/levels/{level}/rejected-{number}.png(run=${review.run().id()},level=${level.name()},number=${number})}"
+                   th:data-picture="${level.name()} + '-' + ${number}"
+                   th:data-reasons="${number == entry.rejectedPictures()} ? ${level.error()} : 'An earlier try. The reasons are only kept for the last picture.'"
+                   th:text="'Picture ' + ${number}"></a>
+            </th:block>
         </td>
         <td><small th:each="call : ${level.calls()}">
             <span th:text="${call.capability()} + ': ' + ${call.model()} + ' (' + ${call.provider()} + ', ' + ${call.duration().toSeconds()} + ' s)'"></span><br>

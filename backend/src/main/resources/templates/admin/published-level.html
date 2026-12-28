@@ -11,6 +11,16 @@
 
     <h2>Hidden objects</h2>
     <ul><li th:each="object : ${solved.placedObjects()}" th:text="${object.name()}"></li></ul>
+
+    <h2>Reports</h2>
+    <p th:if="${reports.isEmpty()}">No player has reported this level.</p>
+    <ul><li th:each="report : ${reports}" th:text="${report.reportedOn()} + ': ' + ${report.reason()}"></li></ul>
+
+    <form th:action="@{/admin/levels/delete}" method="post" data-confirm-delete>
+        <input type="hidden" name="level" th:value="${level.slug()}">
+        <button>Delete this level</button>
+    </form>
 </main>
+<script th:src="@{/admin/confirm-delete.js}" type="module"></script>
 </body>
 </html>

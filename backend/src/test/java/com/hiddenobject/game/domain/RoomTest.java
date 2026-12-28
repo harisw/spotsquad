@@ -12,13 +12,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class RoomTest {
     private final MutableClock clock = new MutableClock();
     private final Level level = new Level(1, "/levels/test.png", 800, 600, new Difficulty(2), List.of(
-            new HiddenObject("car", "car", Region.of(Region.Shape.ELLIPSE, 0.4, 0.4, 0.2, 0.2)),
-            new HiddenObject("cup", "cup", new Rect(0.0, 0.0, 0.1, 0.1))));
+            new HiddenObject("car", "car", null, Region.of(Region.Shape.ELLIPSE, 0.4, 0.4, 0.2, 0.2)),
+            new HiddenObject("cup", "cup", null, new Rect(0.0, 0.0, 0.1, 0.1))));
     private Room room;
 
     @BeforeEach
     void setUp() {
-        room = new Room("TEST", clock);
+        room = new Room("TEST", false, clock);
         room.join(new Player("ann", "Ann"));
         room.join(new Player("bob", "Bob"));
     }
@@ -118,6 +118,47 @@ class RoomTest {
         room.start("ann", level, GameMode.COZY);
         assertThat(room.view().result()).isNull(); // it holds answers
         assertThat(room.view().timeLeft()).isNull();
+    }
+
+    @Test
+    void theRoomSharesThreeHintsPerLevel() {
+        room.start("ann", level, GameMode.COZY);
+
+        assertThat(room.hint()).isInstanceOfSatisfying(HintResult.Hinted.class, hint -> {
+            assertThat(hint.object().slug()).isEqualTo("car");
+            assertThat(hint.area()).isEqualTo(new Rect(0.5, 0.5, 0.25, 0.25)); // the cell with the car's centre
+            assertThat(hint.hintsLeft()).isEqualTo(2);
+        });
+        assertThat(room.hint()).isInstanceOfSatisfying(HintResult.Hinted.class,
+                hint -> assertThat(hint.object().slug()).isEqualTo("cup")); // not the same one again
+        assertThat(room.hint()).isInstanceOf(HintResult.Hinted.class);
+        assertThat(room.hint()).isInstanceOf(HintResult.NoneLeft.class);
+        assertThat(room.view().foundBy()).isEmpty();
+
+        room.giveUp("ann");
+        assertThat(room.hint()).isInstanceOf(HintResult.NotPlaying.class);
+        room.start("ann", level, GameMode.COZY);
+        assertThat(room.view().hintsLeft()).isEqualTo(3);
+    }
+
+    @Test
+    void aHintSkipsWhatIsFound() {
+        room.start("ann", level, GameMode.COZY);
+        room.click("ann", new Point(0.5, 0.5));
+
+        assertThat(room.hint()).isInstanceOfSatisfying(HintResult.Hinted.class,
+                hint -> assertThat(hint.object().slug()).isEqualTo("cup"));
+    }
+
+    @Test
+    void aSoloRoomIsOnlyForItsFirstPlayer() {
+        Room solo = new Room("SOLO", true, clock);
+        Player ann = new Player("ann", "Ann");
+        solo.join(ann);
+        solo.disconnect("ann");
+
+        assertThat(solo.join(new Player("bob", "Bob"))).isInstanceOf(JoinResult.Full.class);
+        assertThat(solo.join(ann)).isInstanceOf(JoinResult.Joined.class);
     }
 
     @Test

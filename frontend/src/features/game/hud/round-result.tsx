@@ -50,21 +50,23 @@ export function RoundResult({
         )}
       </h2>
       {!cleared && <p>The dashed rings show what was left.</p>}
-      <ol className={styles.ranking}>
-        {ranking.map(({ player, count }) => (
-          <li key={player.id} className={styles.rank}>
-            <Avatar name={player.nickname} colour={seatColour(room, player.id)} />
-            <span className={styles.rankName}>
-              {player.nickname}
-              {count === best && best > 0 && <span className={styles.badge}>Sharpest eye</span>}
-            </span>
-            <span className={styles.rankBar} aria-hidden="true">
-              <span style={{ "--share": total ? count / total : 0, "--seat": seatColour(room, player.id) } as CSSProperties} />
-            </span>
-            <span className={styles.rankCount}>{count}</span>
-          </li>
-        ))}
-      </ol>
+      {!room.solo && (
+        <ol className={styles.ranking}>
+          {ranking.map(({ player, count }) => (
+            <li key={player.id} className={styles.rank}>
+              <Avatar name={player.nickname} colour={seatColour(room, player.id)} />
+              <span className={styles.rankName}>
+                {player.nickname}
+                {count === best && best > 0 && <span className={styles.badge}>Sharpest eye</span>}
+              </span>
+              <span className={styles.rankBar} aria-hidden="true">
+                <span style={{ "--share": total ? count / total : 0, "--seat": seatColour(room, player.id) } as CSSProperties} />
+              </span>
+              <span className={styles.rankCount}>{count}</span>
+            </li>
+          ))}
+        </ol>
+      )}
       {isHost ? (
         <>
           {children}

@@ -50,8 +50,8 @@ import static org.mockito.Mockito.when;
 @Import(TestcontainersConfiguration.class)
 class RoomSocketsTest {
     private static final Level LEVEL = new Level(1, "/levels/test.png", 800, 600, new Difficulty(2), List.of(
-            new HiddenObject("key", "Key", new Rect(0.4, 0.4, 0.2, 0.2)),
-            new HiddenObject("cup", "Cup", new Rect(0.0, 0.0, 0.1, 0.1))));
+            new HiddenObject("key", "Key", null, new Rect(0.4, 0.4, 0.2, 0.2)),
+            new HiddenObject("cup", "Cup", null, new Rect(0.0, 0.0, 0.1, 0.1))));
     private static final MutableClock CLOCK = new MutableClock();
 
     @TestBean
@@ -113,7 +113,7 @@ class RoomSocketsTest {
 
     @Test
     void everyoneIsToldWhenAReturningHostIsHostAgain() throws Exception {
-        String code = game.createRoom();
+        String code = game.createRoom(false);
         Browser ann = connect(code, "ann");
         Browser bob = connect(code, "bob");
         handler.afterConnectionClosed(ann.socket, CloseStatus.GOING_AWAY);
@@ -127,7 +127,7 @@ class RoomSocketsTest {
 
     @Test
     void oneFailingRoomDoesNotHideTheRoundOverOfAnother() throws Exception {
-        String code = game.createRoom();
+        String code = game.createRoom(false);
         Browser ann = connect(code, "ann");
         rooms.update(code, room -> room.start("ann", LEVEL, GameMode.TIME_ATTACK));
         doReturn(List.of("BROKEN", code)).when(rooms).findCodesPastDeadline(any());
@@ -141,7 +141,7 @@ class RoomSocketsTest {
 
     @Test
     void aFailedJoinKeepsThePlayersOtherTabOnline() throws Exception {
-        String code = game.createRoom();
+        String code = game.createRoom(false);
         connect(code, "ann");
         Browser secondTab = browser(code, "ann");
         doThrow(new IllegalStateException("Redis is down")).when(game).join(eq(code), any());
@@ -180,7 +180,7 @@ class RoomSocketsTest {
 
     @Test
     void aFindBetweenJoiningAndTheSnapshotArrivesAfterIt() throws Exception {
-        String code = game.createRoom();
+        String code = game.createRoom(false);
         Browser ann = connect(code, "ann");
         rooms.update(code, room -> room.start("ann", LEVEL, GameMode.COZY));
         Browser bob = browser(code, "bob");
@@ -199,7 +199,7 @@ class RoomSocketsTest {
 
     @Test
     void aReplicaWronglyTakenForDeadMakesItsPlayersJoinAgain() throws Exception {
-        String code = game.createRoom();
+        String code = game.createRoom(false);
         Browser ann = connect(code, "ann");
         presence.heartbeat();
         redis.delete("spotsquad:replica:" + connections.replicaId() + ":alive");
@@ -217,7 +217,7 @@ class RoomSocketsTest {
 
     @Test
     void anInterruptedCleanupLeavesOnlyOnceForEachSocket() throws Exception {
-        String code = game.createRoom();
+        String code = game.createRoom(false);
         for (String player : List.of("ann", "bob")) {
             rooms.update(code, room -> room.join(new Player(player, player))); // the socket on the dead replica
             connect(code, player);                                          // the new one, here
@@ -267,8 +267,24 @@ class RoomSocketsTest {
     }
 
     @Test
+    void everyoneSeesAHintButOnlyTheAskerHearsThereIsNoneLeft() throws Exception {
+        String code = game.createRoom(false);
+        Browser ann = connect(code, "ann");
+        Browser bob = connect(code, "bob");
+        rooms.update(code, room -> room.start("ann", LEVEL, GameMode.COZY));
+
+        for (int i = 0; i <= Room.HINTS_PER_LEVEL; i++) {
+            handler.handleMessage(bob.socket, new TextMessage("{\"type\":\"hint\"}"));
+        }
+
+        await().until(() -> ann.got("\"type\":\"hint\"", "\"hintsLeft\":0"));
+        assertThat(bob.got("no_hints_left")).isTrue();
+        assertThat(ann.got("no_hints_left")).isFalse();
+    }
+
+    @Test
     void aFrameThatSaysNullIsIgnored() throws Exception {
-        String code = game.createRoom();
+        String code = game.createRoom(false);
         Browser ann = connect(code, "ann");
 
         handler.handleMessage(ann.socket, new TextMessage("null"));

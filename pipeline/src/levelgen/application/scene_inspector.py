@@ -1,4 +1,4 @@
-"""Looking at a scene: twice at the whole picture, then up close where the two disagree."""
+"""Inspecting a scene: twice at the whole picture, then up close where the two disagree."""
 
 import io
 from collections.abc import Sequence
@@ -19,7 +19,7 @@ MAX_ZOOMS = 10  # per picture: zooming costs time and quota, and a few more answ
 ZOOM_PIXELS = 896  # a close-up is enlarged to this, so a small object has pixels to look at
 
 
-class SceneLook:
+class SceneInspector:
     """One picture and everything the detector is asked about it. `steps` records each question."""
 
     def __init__(
@@ -37,14 +37,14 @@ class SceneLook:
         self._attempt = attempt
         self.steps: list[Step] = []
 
-    def whole(self, labels: Sequence[str]) -> list[list[Detection]]:
+    def detect_all(self, labels: Sequence[str]) -> list[list[Detection]]:
         """Ask for every object, DETECTION_PASSES times. Returns what each pass saw."""
         passes: list[list[Detection]] = []
-        for number in range(1, DETECTION_PASSES + 1):
-            passes.append(self._ask("detect", str(number), self._scene_png, labels))
+        for pass_number in range(1, DETECTION_PASSES + 1):
+            passes.append(self._detect_cached("detect", str(pass_number), self._scene_png, labels))
         return passes
 
-    def closer(
+    def recheck_disputed(
         self, passes: list[list[Detection]], disputed: list[ObjectSpec]
     ) -> list[list[Detection]]:
         """The same passes, with new boxes for the disputed objects, as far as MAX_ZOOMS allows.
@@ -53,20 +53,36 @@ class SceneLook:
         were looking at different things, they keep disagreeing.
         """
         zoomed = disputed[: MAX_ZOOMS // len(passes)]
-        labels = {label_key(spec.label) for spec in zoomed}
-        result: list[list[Detection]] = []
-        for number, detections in enumerate(passes, start=1):
-            kept = [d for d in detections if d.label not in labels]
-            for spec in zoomed:
-                for detection in detections:
-                    if detection.label == label_key(spec.label):
-                        kept.extend(self._zoom(spec, detection.box, number))
-            result.append(kept)
+        rechecked: list[list[Detection]] = []
+        for pass_number, detections in enumerate(passes, start=1):
+            rechecked.append(self._recheck_pass(detections, zoomed, pass_number))
+        return rechecked
+
+    def _recheck_pass(
+        self, detections: list[Detection], zoomed: list[ObjectSpec], pass_number: int
+    ) -> list[Detection]:
+        spec_by_label = {label_key(spec.label): spec for spec in zoomed}
+        result: list[Detection] = []
+        for detection in detections:
+            spec = spec_by_label.get(detection.label)
+            if spec is None:
+                result.append(detection)
+            else:
+                result.extend(self._detect_in_close_up(spec, detection.box, pass_number))
         return result
 
-    def _zoom(self, spec: ObjectSpec, box: Box, pass_number: int) -> list[Detection]:
+    def _detect_in_close_up(self, spec: ObjectSpec, box: Box, pass_number: int) -> list[Detection]:
+        frame = box.surroundings(self.scene.width, self.scene.height)
+        close_up_png = self._crop_close_up(frame)
+        name = f"{spec.slug}-{pass_number}"
+        found: list[Detection] = []
+        for detection in self._detect_cached("zoom", name, close_up_png, [spec.label]):
+            if detection.label == label_key(spec.label):
+                found.append(Detection(detection.label, detection.box.placed_in(frame)))
+        return found
+
+    def _crop_close_up(self, frame: Box) -> bytes:
         width, height = self.scene.size
-        frame = box.surroundings(width, height)
         corners = (
             round(frame.left * width),
             round(frame.top * height),
@@ -76,13 +92,12 @@ class SceneLook:
         close_up = self.scene.crop(corners).resize((ZOOM_PIXELS, ZOOM_PIXELS))
         buffer = io.BytesIO()
         close_up.save(buffer, format="PNG")
-        found: list[Detection] = []
-        for d in self._ask("zoom", f"{spec.slug}-{pass_number}", buffer.getvalue(), [spec.label]):
-            if d.label == label_key(spec.label):
-                found.append(Detection(d.label, d.box.placed_in(frame)))
-        return found
+        return buffer.getvalue()
 
-    def _ask(self, step: str, name: str, png: bytes, labels: Sequence[str]) -> list[Detection]:
+    def _detect_cached(
+        self, step: str, name: str, png: bytes, labels: Sequence[str]
+    ) -> list[Detection]:
+        """Ask the detector, unless the answer is on disk. The adapter writes the prompt."""
         text, record = self._store.run(
             f"a{self._attempt}-{step}-{name}.txt",
             key=fingerprint(

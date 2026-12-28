@@ -14,7 +14,7 @@ export async function unwrap<T>(request: Promise<{ data?: T; error?: unknown; re
 }
 
 /** Reads `detail` or `title` from an RFC 9457 ProblemDetail body, if there is one. */
-function problemMessage(error: unknown): string | undefined {
+export function problemMessage(error: unknown): string | undefined {
   if (typeof error !== "object" || error === null) return undefined;
   const { detail, title } = error as { detail?: unknown; title?: unknown };
   if (typeof detail === "string") return detail;

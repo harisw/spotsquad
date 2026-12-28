@@ -21,4 +21,7 @@ public interface LevelCatalog {
 
     /** The puzzles of the {@link com.hiddenobject.game.domain.LastSevenDays} of {@code today}, newest first. */
     List<DailySummary> findDailiesOfWeek(LocalDate today);
+
+    /** A player's second report of a level replaces the first. False if there is no such level (any more). */
+    boolean report(long levelId, String playerId, String reason);
 }

@@ -62,6 +62,10 @@
   align-items: start;
 }
 
+.layout:has(.side:empty) {
+  grid-template-columns: 1fr;
+}
+
 /* ---------- The board: the picture on a navy tray ---------- */
 
 .board {
@@ -146,6 +150,28 @@
   animation: toast 2600ms var(--ease-enter) forwards;
 }
 
+/* It fades after a delay, which stays the same with reduced motion. */
+.hint {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  border: 4px dashed var(--navy);
+  border-radius: 50%;
+  outline: 4px solid var(--peach);
+  scale: 1.42; /* a circle around the whole cell, corners included */
+  pointer-events: none;
+  animation: vanish 400ms var(--ease) 6s forwards;
+}
+.hint p {
+  scale: 0.7;
+  padding: 2px 10px;
+  border-radius: var(--radius-s);
+  background: var(--peach);
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-align: center;
+}
+
 .cooldown {
   position: absolute;
   left: 50%;
@@ -203,7 +229,13 @@
   background: var(--peach);
   outline: 3px solid var(--tan);
 }
-.giveUp {
+.roundActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.roundAction {
   min-height: 40px;
   padding: 0.5em 1.1em;
   --btn-bg: var(--sand);
@@ -569,6 +601,38 @@
   animation: pop 360ms var(--ease-enter);
 }
 
+.meaning {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--navy);
+  border-radius: 50%;
+  background: var(--cream);
+  color: var(--navy);
+  font: 700 0.9rem/1 var(--font-text);
+  cursor: pointer;
+}
+.reported {
+  margin-top: 12px;
+  font-weight: 600;
+}
+.reason {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0 20px;
+  font-weight: 600;
+}
+.reason textarea {
+  padding: 10px;
+  border: 2px solid var(--navy);
+  border-radius: var(--radius-s);
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  font-weight: 400;
+  resize: vertical;
+}
+
 /* ---------- Round result ---------- */
 
 .overlay {
@@ -755,6 +819,11 @@
 }
 @keyframes fade {
   from {
+    opacity: 0;
+  }
+}
+@keyframes vanish {
+  to {
     opacity: 0;
   }
 }

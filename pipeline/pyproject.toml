@@ -47,7 +47,7 @@ type = "layers"
 layers = [
     "levelgen.cli | levelgen.grpc_server",
     "levelgen.gateway",
-    "levelgen.adapters.cloudflare | levelgen.adapters.openrouter | levelgen.adapters.fallback | levelgen.adapters.local_store | levelgen.adapters.r2_store",
+    "levelgen.adapters.openrouter | levelgen.adapters.fallback | levelgen.adapters.local_store | levelgen.adapters.r2_store",
     "levelgen.adapters.http",
     "levelgen.application",
     "levelgen.domain",

@@ -1,6 +1,8 @@
 import type { LevelInfo } from "../model/messages";
 import type { RoomState } from "../model/state";
+import { MeaningButton } from "./meaning-button";
 import { Avatar, seatColour } from "./players";
+import { ReportButton } from "./report-button";
 import styles from "./hud.module.css";
 
 export function ObjectList({ room, level }: { room: RoomState; level: LevelInfo }) {
@@ -30,6 +32,7 @@ export function ObjectList({ room, level }: { room: RoomState; level: LevelInfo 
                 {found ? "✓" : ""}
               </span>
               <span className={styles.objectName}>{o.name}</span>
+              {o.meaning && <MeaningButton name={o.name} meaning={o.meaning} />}
               {found && (
                 <span className={styles.finder}>
                   <Avatar name={finder?.nickname ?? "?"} colour={seatColour(room, found.by)} size="s" />
@@ -40,6 +43,7 @@ export function ObjectList({ room, level }: { room: RoomState; level: LevelInfo 
           );
         })}
       </ul>
+      <ReportButton key={level.id} levelId={level.id} />
     </section>
   );
 }

@@ -7,8 +7,8 @@ import pytest
 
 from levelgen.application.bundle import LevelInfo, RunInfo
 from levelgen.application.level import MAX_ATTEMPTS, Built, LevelOutcome, Rejected, build_level
-from levelgen.application.looking import MAX_ZOOMS
 from levelgen.application.ports import QuotaExhaustedError, Reply
+from levelgen.application.scene_inspector import MAX_ZOOMS
 from levelgen.contract import read_bundle
 from levelgen.domain.detection import BoxFormat
 from levelgen.domain.geometry import Box

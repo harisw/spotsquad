@@ -46,6 +46,22 @@
         "required" : [ "type" ]
       } ]
     },
+    "Hint-1" : {
+      "type" : "object"
+    },
+    "Hint-2" : {
+      "allOf" : [ {
+        "$ref" : "#/definitions/Hint-1"
+      }, {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "const" : "hint"
+          }
+        },
+        "required" : [ "type" ]
+      } ]
+    },
     "Start-1" : {
       "type" : "object",
       "properties" : {
@@ -104,6 +120,8 @@
     "$ref" : "#/definitions/StartDaily-2"
   }, {
     "$ref" : "#/definitions/Click-2"
+  }, {
+    "$ref" : "#/definitions/Hint-2"
   }, {
     "$ref" : "#/definitions/GiveUp-2"
   } ],

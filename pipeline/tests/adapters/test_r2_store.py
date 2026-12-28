@@ -64,6 +64,23 @@ def test_a_draft_goes_under_its_run_with_the_manifest_last(tmp_path: Path) -> No
         stub.assert_no_pending_responses()
 
 
+def test_rejected_pictures_are_numbered_by_attempt(tmp_path: Path) -> None:
+    pictures = [tmp_path / "a1-scene.png", tmp_path / "a2-scene.png"]
+    client = fake_client()
+    with Stubber(client) as stub:
+        for number, picture in enumerate(pictures, start=1):
+            picture.write_bytes(b"x")
+            expected = {
+                "Bucket": "drafts",
+                "Key": f"run-1/run-1-001/rejected-{number}.png",
+                "Body": b"x",
+                "ContentType": "image/png",
+            }
+            stub.add_response("put_object", {}, expected)
+        R2DraftStore(client, "drafts").save_rejected("run-1", "run-1-001", pictures)
+        stub.assert_no_pending_responses()
+
+
 def test_uploads_the_manifest_last_and_says_where() -> None:
     client = fake_client()
     with Stubber(client) as stub:

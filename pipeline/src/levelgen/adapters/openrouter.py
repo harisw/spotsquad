@@ -12,7 +12,7 @@ from PIL import Image
 
 from levelgen.adapters.http import ApiClient, ProviderError
 from levelgen.application.ports import Reply
-from levelgen.domain.detection import BoxFormat, detection_prompt
+from levelgen.domain.detection import BoxFormat, build_detection_prompt
 
 BASE_URL = "https://openrouter.ai/api/v1/"
 
@@ -91,7 +91,7 @@ class OpenRouterVision:
         self._box_format = box_format
 
     def detect(self, png: bytes, labels: Sequence[str]) -> Reply:
-        prompt = detection_prompt(labels, self._box_format)
+        prompt = build_detection_prompt(labels, self._box_format)
         image_url = "data:image/png;base64," + base64.b64encode(png).decode("ascii")
         data = self._api.post(
             "chat/completions",

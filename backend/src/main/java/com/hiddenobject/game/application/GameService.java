@@ -6,6 +6,7 @@ import com.hiddenobject.game.domain.LastSevenDays;
 import com.hiddenobject.game.domain.DisconnectResult;
 import com.hiddenobject.game.domain.GameMode;
 import com.hiddenobject.game.domain.GiveUpResult;
+import com.hiddenobject.game.domain.HintResult;
 import com.hiddenobject.game.domain.JoinResult;
 import com.hiddenobject.game.domain.Level;
 import com.hiddenobject.game.domain.LevelChoice;
@@ -48,8 +49,9 @@ public class GameService {
         this.observations = observations;
     }
 
-    public String createRoom() {
-        return rooms.create();
+    /** @param solo nobody but the first player can join */
+    public String createRoom(boolean solo) {
+        return rooms.create(solo);
     }
 
     /** Empty if there is no such room, or it expired. The same holds for every command below. */
@@ -90,6 +92,15 @@ public class GameService {
         return Observation.createNotStarted("game.room.click", observations)
                 .contextualName("room click (includes load, save and retries)")
                 .observe(() -> rooms.update(code, room -> room.click(playerId, point)));
+    }
+
+    public Optional<HintResult> hint(String code) {
+        return rooms.update(code, Room::hint);
+    }
+
+    /** False if there is no such level (any more). */
+    public boolean reportLevel(long levelId, String playerId, String reason) {
+        return levels.report(levelId, playerId, reason);
     }
 
     public Optional<GiveUpResult> giveUp(String code, String playerId) {

@@ -8,11 +8,14 @@ import java.util.*;
 /** Not thread-safe: every command works on its own copy (see RoomStore.update). */
 public final class Room {
     public static final int MAX_PLAYERS = 4;
+    public static final int HINTS_PER_LEVEL = 3;
+    private static final int HINT_GRID = 4; // a hint shows one cell of the picture cut into 4 by 4
     static final Duration WRONG_CLICK_COOLDOWN = Duration.ofSeconds(2);
     /** How long a room nobody is connected to lives on. The store enforces it, by expiring what it saved. */
     public static final Duration EMPTY_ROOM_TTL = Duration.ofMinutes(2);
 
     private final String code;
+    private final boolean solo;
     private final Clock clock;
 
     // Insertion order = join order, which decides who becomes host.
@@ -22,6 +25,7 @@ public final class Room {
     private final Map<String, Integer> connections = new HashMap<>();
 
     private final Map<String, String> foundBy = new LinkedHashMap<>(); // object slug -> player id
+    private final List<String> hinted = new ArrayList<>(); // object slugs, one per hint used
     private final Map<String, Instant> cooldownUntil = new HashMap<>();
 
     private RoomState state = RoomState.LOBBY;
@@ -31,17 +35,19 @@ public final class Room {
     private Instant deadline; // null: this round has no time limit
     private RoundResult result; // null until the round is over
 
-    public Room(String code, Clock clock) {
+    public Room(String code, boolean solo, Clock clock) {
         this.code = code;
+        this.solo = solo;
         this.clock = clock;
     }
 
     /** The room as a store saved it. Every rule works on it as if it had never left memory. */
     public static Room restore(RoomSnapshot saved, Clock clock) {
-        Room room = new Room(saved.code(), clock);
+        Room room = new Room(saved.code(), saved.solo(), clock);
         saved.players().forEach(p -> room.players.put(p.id(), p));
         room.connections.putAll(saved.connections());
         room.foundBy.putAll(saved.foundBy());
+        room.hinted.addAll(saved.hinted());
         room.cooldownUntil.putAll(saved.cooldownUntil());
         room.state = saved.state();
         room.level = saved.level();
@@ -53,7 +59,7 @@ public final class Room {
     }
 
     public RoomSnapshot snapshot() {
-        return new RoomSnapshot(code, List.copyOf(players.values()), connections, foundBy, cooldownUntil,
+        return new RoomSnapshot(code, solo, List.copyOf(players.values()), connections, foundBy, hinted, cooldownUntil,
                 state, level, mode, startedAt, deadline, result);
     }
 
@@ -63,7 +69,8 @@ public final class Room {
 
     public JoinResult join(Player player) {
         boolean known = players.containsKey(player.id());
-        if (!known && players.size() >= MAX_PLAYERS) return new JoinResult.Full();
+        int seats = solo ? 1 : MAX_PLAYERS;
+        if (!known && players.size() >= seats) return new JoinResult.Full();
         players.putIfAbsent(player.id(), player);
         int openSockets = connections.getOrDefault(player.id(), 0);
         connections.put(player.id(), openSockets + 1);
@@ -88,6 +95,7 @@ public final class Room {
         mode = nextMode;
         result = null;
         foundBy.clear();
+        hinted.clear();
         cooldownUntil.clear();
         startedAt = clock.instant();
         deadline = mode.timeLimit().map(startedAt::plus).orElse(null);
@@ -118,6 +126,30 @@ public final class Room {
         return new ClickOutcome.Miss(point, WRONG_CLICK_COOLDOWN);
     }
 
+    /** Any player may ask, and the whole room shares the hints. */
+    public HintResult hint() {
+        if (!isRunning(clock.instant())) return new HintResult.NotPlaying();
+        if (hintsLeft() == 0) return new HintResult.NoneLeft();
+
+        List<HiddenObject> unfound = unfound();
+        HiddenObject object = unfound.stream()
+                .filter(candidate -> !hinted.contains(candidate.slug()))
+                .findFirst().orElse(unfound.getFirst());
+        hinted.add(object.slug());
+        return new HintResult.Hinted(object, hintArea(object.region().center()), hintsLeft());
+    }
+
+    private static Rect hintArea(Point center) {
+        double size = 1.0 / HINT_GRID;
+        int column = Math.min((int) (center.x() * HINT_GRID), HINT_GRID - 1);
+        int row = Math.min((int) (center.y() * HINT_GRID), HINT_GRID - 1);
+        return new Rect(column * size, row * size, size, size);
+    }
+
+    private int hintsLeft() {
+        return HINTS_PER_LEVEL - hinted.size();
+    }
+
     public GiveUpResult giveUp(String playerId) {
         if (!playerId.equals(hostId())) return new GiveUpResult.NotHost();
         Instant now = clock.instant();
@@ -136,8 +168,8 @@ public final class Room {
         for (Player p : players.values()) {
             list.add(new RoomView.PlayerView(p, connections.containsKey(p.id())));
         }
-        return new RoomView(code, state, hostId(), List.copyOf(list), level, mode, timeLeft(),
-                Map.copyOf(foundBy), result);
+        return new RoomView(code, solo, state, hostId(), List.copyOf(list), level, mode, timeLeft(),
+                Map.copyOf(foundBy), hintsLeft(), result);
     }
 
     private String hostId() {
@@ -158,11 +190,12 @@ public final class Room {
 
     private RoundResult finish(RoundEnd end, Instant endedAt) {
         state = RoomState.FINISHED;
-        List<HiddenObject> unfound = level.objects().stream()
-                .filter(object -> !foundBy.containsKey(object.slug()))
-                .toList();
-        result = new RoundResult(end, Duration.between(startedAt, endedAt), countByPlayer(), unfound);
+        result = new RoundResult(end, Duration.between(startedAt, endedAt), countByPlayer(), unfound());
         return result;
+    }
+
+    private List<HiddenObject> unfound() {
+        return level.objects().stream().filter(object -> !foundBy.containsKey(object.slug())).toList();
     }
 
     private Duration timeLeft() {

@@ -131,6 +131,19 @@ class CurationServiceTest {
     }
 
     @Test
+    void aDeletedLevelCanNotBeImportedAgain() {
+        curation.approve(RUN, LEVEL);
+        jdbc.sql("insert into levels (slug, image_url, width, height) values ('other', '/x.png', 1, 1)").update();
+        jdbc.sql("insert into level_reports (level_id, player_id, reason) select id, 'ann', 'too dark' from levels").update();
+
+        assertThat(curation.deleteLevels(List.of(LEVEL, "nowhere"))).containsExactly(LEVEL);
+
+        assertThat(jdbc.sql("select slug from levels").query(String.class).list()).containsExactly("other");
+        assertThat(keys("bundles")).isEmpty();
+        assertThat(curation.findNotImported()).isEmpty();
+    }
+
+    @Test
     void aFailedImportLeavesTheDraftAlone() {
         put(draft("scene.png"), new byte[]{1, 2, 3});
         assertThat(curation.approve(RUN, LEVEL)).isInstanceOf(ApproveResult.Invalid.class);
@@ -152,6 +165,19 @@ class CurationServiceTest {
         assertThat(keys("drafts")).containsExactly(RUN + "/run.json");
         assertThat(state()).isEqualTo(State.REJECTED);
         assertThat(curation.approve(RUN, LEVEL)).isEqualTo(new ApproveResult.NotFound());
+    }
+
+    @Test
+    void findsThePicturesOfARejectedLevel() {
+        curation.reject(RUN, LEVEL); // no draft, as when the pipeline rejects it
+        put(draft("rejected-1.png"), new byte[]{1});
+        put(draft("rejected-2.png"), new byte[]{2});
+
+        var level = curation.findRun(RUN).orElseThrow().levels().getFirst();
+        assertThat(level.rejectedPictures()).isEqualTo(2);
+        assertThat(level.state()).isNotEqualTo(State.WAITING);
+        assertThat(drafts.findRejectedPicture(RUN, LEVEL, 2)).hasValue(new byte[]{2});
+        assertThat(drafts.findRejectedPicture(RUN, LEVEL, 3)).isEmpty();
     }
 
     @Test

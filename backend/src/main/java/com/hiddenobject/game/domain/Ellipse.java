@@ -11,4 +11,9 @@ public record Ellipse(double cx, double cy, double rx, double ry) implements Reg
         double dy = (p.y() - cy) / ry;
         return dx * dx + dy * dy <= 1.0;
     }
+
+    @Override
+    public Point center() {
+        return new Point(cx, cy);
+    }
 }

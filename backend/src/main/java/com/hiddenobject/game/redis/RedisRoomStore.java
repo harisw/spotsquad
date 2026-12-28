@@ -12,6 +12,7 @@ import com.hiddenobject.game.domain.RoomState;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Component;
+import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.security.SecureRandom;
@@ -55,7 +56,11 @@ class RedisRoomStore implements RoomStore {
 
     RedisRoomStore(StringRedisTemplate redis, JsonMapper json, Clock clock) {
         this.redis = redis;
-        this.json = json.rebuild().addMixIn(Region.class, RegionJson.class).build();
+        this.json = json.rebuild()
+                .addMixIn(Region.class, RegionJson.class)
+                // A deploy meets rooms the previous version saved, without the newest fields.
+                .disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
+                .build();
         this.clock = clock;
     }
 
@@ -65,9 +70,9 @@ class RedisRoomStore implements RoomStore {
     private interface RegionJson {}
 
     @Override
-    public String create() {
+    public String create(boolean solo) {
         while (true) {
-            Room room = new Room(newCode(), clock);
+            Room room = new Room(newCode(), solo, clock);
             if (save(room.code(), NEVER_SAVED, room.snapshot())) return room.code();
         }
     }

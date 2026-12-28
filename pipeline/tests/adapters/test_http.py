@@ -106,6 +106,14 @@ def test_a_dropped_connection_is_retried() -> None:
     assert client(handler).post("images", {}) == {"ok": True}
 
 
+def test_a_connection_that_stays_broken_lets_another_model_answer() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectTimeout("timed out", request=request)
+
+    with pytest.raises(ProviderDownError):
+        client(handler).post("images", {})
+
+
 def test_an_error_inside_a_200_is_still_an_error() -> None:
     api = client(lambda _: httpx.Response(200, json={"error": {"message": "overloaded"}}))
     with pytest.raises(ProviderError, match="overloaded"):

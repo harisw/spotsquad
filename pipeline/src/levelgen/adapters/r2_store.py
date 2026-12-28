@@ -4,6 +4,7 @@ R2 speaks the S3 API, so this is boto3 with R2's endpoint. The settings follow C
 example: the account's endpoint and region "auto" (boto3 requires a region; R2 ignores it).
 """
 
+from collections.abc import Sequence
 from pathlib import Path
 
 import boto3
@@ -36,7 +37,7 @@ class R2BundleStore:
 
 
 class R2DraftStore:
-    """<run_id>/run.json, and <run_id>/<level>/ with the bundle and its preview."""
+    """<run_id>/run.json, and <run_id>/<level>/ with its bundle or its rejected pictures."""
 
     def __init__(self, client: BaseClient, bucket: str) -> None:
         self._client = client
@@ -68,6 +69,11 @@ class R2DraftStore:
     def save_level(self, run_id: str, level: str, folder: Path) -> None:
         for name in ("preview.png", *BUNDLE_FILES):
             _upload(self._client, self._bucket, f"{run_id}/{level}/{name}", folder / name)
+
+    def save_rejected(self, run_id: str, level: str, pictures: Sequence[Path]) -> None:
+        for number, picture in enumerate(pictures, start=1):
+            key = f"{run_id}/{level}/rejected-{number}.png"
+            _upload(self._client, self._bucket, key, picture)
 
 
 def _upload(client: BaseClient, bucket: str, key: str, file: Path) -> None:

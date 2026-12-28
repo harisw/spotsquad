@@ -6,7 +6,7 @@ export function GiveUpButton({ onGiveUp }: { onGiveUp: () => void }) {
 
   return (
     <>
-      <button className={`btn ${styles.giveUp}`} onClick={() => dialogRef.current?.showModal()}>
+      <button className={`btn ${styles.roundAction}`} onClick={() => dialogRef.current?.showModal()}>
         Give up
       </button>
       <dialog ref={dialogRef} className={styles.confirm} aria-labelledby="give-up-title">

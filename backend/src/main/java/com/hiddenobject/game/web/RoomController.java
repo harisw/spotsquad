@@ -22,10 +22,11 @@ class RoomController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     // hidden: springdoc would otherwise publish the session attribute as a required query parameter
-    RoomCreated create(@Parameter(hidden = true) @SessionAttribute(name = SessionKeys.PLAYER_ID, required = false) String playerId) {
+    RoomCreated create(@RequestParam(defaultValue = "false") boolean solo,
+                       @Parameter(hidden = true) @SessionAttribute(name = SessionKeys.PLAYER_ID, required = false) String playerId) {
         if (playerId == null) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Choose a nickname first");
         }
-        return new RoomCreated(game.createRoom());
+        return new RoomCreated(game.createRoom(solo));
     }
 }

@@ -61,6 +61,29 @@ class JpaLevelCatalogTest {
     }
 
     @Test
+    void anObjectHasItsMeaningIfThereIsOne() {
+        jdbc.sql("delete from object_meanings where slug = 'glasses'").update();
+
+        Level level = catalog.findRandomLevel(new Difficulty(2), TODAY, "en").orElseThrow();
+
+        assertThat(level.objects()).extracting(HiddenObject::meaning)
+                .containsExactlyInAnyOrder("Two long poles joined by steps, for climbing up and down.", null);
+    }
+
+    @Test
+    void aSecondReportOfTheSamePlayerReplacesTheFirst() {
+        long levelId = jdbc.sql("select id from levels where slug = 'test-level'").query(Long.class).single();
+
+        assertThat(catalog.report(levelId, "ann", "too dark")).isTrue();
+        assertThat(catalog.report(levelId, "ann", "two ladders")).isTrue();
+        assertThat(catalog.report(levelId, "bob", "no glasses")).isTrue();
+        assertThat(catalog.report(-1, "ann", "no such level")).isFalse();
+
+        assertThat(jdbc.sql("select reason from level_reports").query(String.class).list())
+                .containsExactlyInAnyOrder("two ladders", "no glasses");
+    }
+
+    @Test
     void readsEachRegionWithItsShape() {
         Level level = catalog.findRandomLevel(new Difficulty(2), TODAY, "en").orElseThrow();
 

@@ -76,3 +76,7 @@ class DraftStore(Protocol):
     def save_level(self, run_id: str, level: str, folder: Path) -> None:
         """Store the bundle in `folder` and its preview. Here too, the manifest goes last."""
         ...
+
+    def save_rejected(self, run_id: str, level: str, pictures: Sequence[Path]) -> None:
+        """Store the pictures that left too few fair answers, for the admin to look at."""
+        ...

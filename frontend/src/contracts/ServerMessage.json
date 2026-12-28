@@ -15,7 +15,7 @@
     },
     "ErrorCode" : {
       "type" : "string",
-      "enum" : [ "bad_message", "server_error", "not_host", "already_playing", "no_level", "no_daily", "bad_click", "cooling_down" ]
+      "enum" : [ "bad_message", "server_error", "not_host", "already_playing", "no_level", "no_daily", "bad_click", "cooling_down", "no_hints_left" ]
     },
     "ErrorMessage-1" : {
       "type" : "object",
@@ -80,6 +80,34 @@
       "type" : "string",
       "enum" : [ "COZY", "TIME_ATTACK" ]
     },
+    "Hint-1" : {
+      "type" : "object",
+      "properties" : {
+        "area" : {
+          "$ref" : "#/definitions/RegionDto"
+        },
+        "hintsLeft" : {
+          "type" : "integer"
+        },
+        "slug" : {
+          "type" : "string"
+        }
+      },
+      "required" : [ "area", "hintsLeft", "slug" ]
+    },
+    "Hint-2" : {
+      "allOf" : [ {
+        "$ref" : "#/definitions/Hint-1"
+      }, {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "const" : "hint"
+          }
+        },
+        "required" : [ "type" ]
+      } ]
+    },
     "LevelDto" : {
       "type" : "object",
       "properties" : {
@@ -87,6 +115,9 @@
           "type" : "integer"
         },
         "height" : {
+          "type" : "integer"
+        },
+        "id" : {
           "type" : "integer"
         },
         "imageUrl" : {
@@ -102,7 +133,7 @@
           "type" : "integer"
         }
       },
-      "required" : [ "difficulty", "height", "imageUrl", "objects", "width" ]
+      "required" : [ "difficulty", "height", "id", "imageUrl", "objects", "width" ]
     },
     "Map(String,Integer)" : {
       "type" : "object",
@@ -141,6 +172,9 @@
     "ObjectDto" : {
       "type" : "object",
       "properties" : {
+        "meaning" : {
+          "type" : [ "string", "null" ]
+        },
         "name" : {
           "type" : "string"
         },
@@ -148,7 +182,7 @@
           "type" : "string"
         }
       },
-      "required" : [ "name", "slug" ]
+      "required" : [ "meaning", "name", "slug" ]
     },
     "Ping-1" : {
       "type" : "object"
@@ -293,6 +327,9 @@
     "RoundDto" : {
       "type" : "object",
       "properties" : {
+        "hintsLeft" : {
+          "type" : "integer"
+        },
         "level" : {
           "$ref" : "#/definitions/LevelDto"
         },
@@ -303,7 +340,7 @@
           "type" : [ "integer", "null" ]
         }
       },
-      "required" : [ "level", "mode", "timeLeftMs" ]
+      "required" : [ "hintsLeft", "level", "mode", "timeLeftMs" ]
     },
     "RoundDto-nullable" : {
       "anyOf" : [ {
@@ -387,6 +424,9 @@
         "round" : {
           "$ref" : "#/definitions/RoundDto-nullable"
         },
+        "solo" : {
+          "type" : "boolean"
+        },
         "state" : {
           "$ref" : "#/definitions/RoomState"
         },
@@ -394,7 +434,7 @@
           "type" : "string"
         }
       },
-      "required" : [ "code", "found", "hostId", "players", "result", "round", "state", "youId" ]
+      "required" : [ "code", "found", "hostId", "players", "result", "round", "solo", "state", "youId" ]
     },
     "Snapshot-2" : {
       "allOf" : [ {
@@ -422,6 +462,8 @@
     "$ref" : "#/definitions/Found-2"
   }, {
     "$ref" : "#/definitions/Miss-2"
+  }, {
+    "$ref" : "#/definitions/Hint-2"
   }, {
     "$ref" : "#/definitions/RoundOver-2"
   }, {

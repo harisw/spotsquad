@@ -23,9 +23,48 @@
         "tags" : [ "daily-controller" ]
       }
     },
+    "/api/levels/{levelId}/reports" : {
+      "post" : {
+        "operationId" : "report",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "levelId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReportRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "level-controller" ]
+      }
+    },
     "/api/rooms" : {
       "post" : {
         "operationId" : "create_1",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "solo",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        } ],
         "responses" : {
           "201" : {
             "content" : {
@@ -115,6 +154,17 @@
           }
         },
         "required" : [ "date", "difficulty", "theme" ]
+      },
+      "ReportRequest" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "reason" ]
       },
       "RoomCreated" : {
         "type" : "object",

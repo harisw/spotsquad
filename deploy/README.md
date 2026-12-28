@@ -96,10 +96,8 @@ unless a step says otherwise.
    The pipeline has its own keys ([what they are](../pipeline/.env.example)):
    ```bash
    read -rsp "OpenRouter API key: " OPENROUTER_API_KEY; echo
-   read -rsp "Cloudflare Workers AI token: " CLOUDFLARE_API_TOKEN; echo
    kubectl -n spotsquad create secret generic pipeline \
      --from-literal=OPENROUTER_API_KEY="$OPENROUTER_API_KEY" \
-     --from-literal=CLOUDFLARE_API_TOKEN="$CLOUDFLARE_API_TOKEN" \
      --from-literal=CLOUDFLARE_ACCOUNT_ID="$CLOUDFLARE_ACCOUNT_ID" \
      --from-literal=R2_ACCESS_KEY_ID="$R2_ACCESS_KEY_ID" \
      --from-literal=R2_SECRET_ACCESS_KEY="$R2_SECRET_ACCESS_KEY"

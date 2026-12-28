@@ -32,8 +32,8 @@ class RedisRoomStoreTest {
     private static StringRedisTemplate redis;
 
     private static final Level LEVEL = new Level(1, "/levels/test.png", 800, 600, new Difficulty(2), List.of(
-            new HiddenObject("key", "Key", new Rect(0.4, 0.4, 0.2, 0.2)),
-            new HiddenObject("cup", "Cup", new Ellipse(0.05, 0.05, 0.05, 0.05))));
+            new HiddenObject("key", "Key", null, new Rect(0.4, 0.4, 0.2, 0.2)),
+            new HiddenObject("cup", "Cup", null, new Ellipse(0.05, 0.05, 0.05, 0.05))));
 
     private final MutableClock clock = new MutableClock();
 
@@ -67,9 +67,10 @@ class RedisRoomStoreTest {
     @Test
     void aRoomComesBackAsItWasSaved() {
         RedisRoomStore store = replica();
-        String code = store.create();
+        String code = store.create(true);
         store.update(code, room -> room.join(new Player("ann", "Ann")));
         store.update(code, room -> room.start("ann", LEVEL, GameMode.TIME_ATTACK));
+        store.update(code, Room::hint);
         store.update(code, room -> room.click("ann", new Point(0.9, 0.9))); // a miss: a cooldown to keep
 
         RoomSnapshot saved = store.read(code, Room::snapshot).orElseThrow();
@@ -77,12 +78,30 @@ class RedisRoomStoreTest {
         assertThat(saved.level()).isEqualTo(LEVEL); // both shapes of Region survive JSON
         assertThat(saved.state()).isEqualTo(RoomState.PLAYING);
         assertThat(saved.cooldownUntil()).containsKey("ann");
+        assertThat(saved.solo()).isTrue();
+        assertThat(saved.hinted()).containsExactly("key");
         assertThat(replica().read(code, Room::snapshot)).contains(saved);
+    }
+
+    @Test
+    void aRoomSavedBeforeADeployGoesOnAfterIt() {
+        RedisRoomStore store = replica();
+        String code = store.create(false);
+        store.update(code, room -> room.join(new Player("ann", "Ann")));
+        store.update(code, room -> room.start("ann", LEVEL, GameMode.COZY));
+        String key = "spotsquad:room:" + code;
+        String saved = redis.<String, String>opsForHash().get(key, "s");
+        String fromTheOldVersion = saved.replace("\"solo\":false,", "").replace("\"hinted\":[],", "")
+                .replace("\"meaning\":null,", "");
+        assertThat(fromTheOldVersion).doesNotContain("solo", "hinted", "meaning");
+        redis.opsForHash().put(key, "s", fromTheOldVersion);
+
+        assertThat(store.update(code, Room::hint)).containsInstanceOf(HintResult.Hinted.class);
     }
 
     @RepeatedTest(20)
     void simultaneousClicksOnTwoReplicasGiveExactlyOneFind() throws Exception {
-        String code = replica().create();
+        String code = replica().create(false);
         for (int i = 0; i < Room.MAX_PLAYERS; i++) {
             Player player = new Player("p" + i, "P" + i);
             replica().update(code, room -> room.join(player));
@@ -113,7 +132,7 @@ class RedisRoomStoreTest {
     @Test
     void aRoomNobodyIsInExpiresAfterTwoMinutes() {
         RedisRoomStore store = replica();
-        String code = store.create();
+        String code = store.create(false);
         assertThat(ttlOf(code)).isBetween(Duration.ofMinutes(1), Room.EMPTY_ROOM_TTL);
 
         store.update(code, room -> room.join(new Player("ann", "Ann")));
@@ -126,7 +145,7 @@ class RedisRoomStoreTest {
     @Test
     void aTimedRoundIsListedOnceItsDeadlinePasses() {
         RedisRoomStore store = replica();
-        String code = store.create();
+        String code = store.create(false);
         store.update(code, room -> room.join(new Player("ann", "Ann")));
         store.update(code, room -> room.start("ann", LEVEL, GameMode.TIME_ATTACK));
         assertThat(store.findCodesPastDeadline(clock.instant())).isEmpty();
@@ -142,7 +161,7 @@ class RedisRoomStoreTest {
     @Test
     void anExpiredRoomAnswersNothing() {
         RedisRoomStore store = replica();
-        String code = store.create();
+        String code = store.create(false);
         redis.delete("spotsquad:room:" + code);
 
         assertThat(store.update(code, room -> room.join(new Player("ann", "Ann")))).isEmpty();
@@ -152,7 +171,7 @@ class RedisRoomStoreTest {
     @Test
     void anExpiredRoomsDeadlineIsForgotten() {
         RedisRoomStore store = replica();
-        String code = store.create();
+        String code = store.create(false);
         store.update(code, room -> room.join(new Player("ann", "Ann")));
         store.update(code, room -> room.start("ann", LEVEL, GameMode.TIME_ATTACK));
         redis.delete("spotsquad:room:" + code);
@@ -167,7 +186,7 @@ class RedisRoomStoreTest {
     @Test
     void aCommandRunsAgainWhenAnotherReplicaSavedFirst() {
         RedisRoomStore store = replica();
-        String code = store.create();
+        String code = store.create(false);
         List<Integer> playersSeen = new ArrayList<>();
 
         store.update(code, room -> {

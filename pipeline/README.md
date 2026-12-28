@@ -8,7 +8,7 @@ Turns a theme (`themes/market.yaml`) into hidden-object level bundles (`scene.pn
 ```
 src/levelgen/
 ├── cli.py            the command line
-├── grpc_server.py    the gRPC service: runs in the background, drafts to R2
+├── grpc_server.py    the gRPC service: translates between gRPC and the queue
 ├── gateway.py        models.yaml -> the two model ports. With the two above, the only code that knows the vendors
 ├── log.py            structlog setup; any layer may import `log`
 ├── tracing.py        the OpenTelemetry `tracer`; any layer may import it
@@ -19,20 +19,23 @@ src/levelgen/
 │   ├── style.py      Style, random_style, load_styles
 │   ├── theme.py      Theme, ObjectSpec, Rules, Area, label_key, load_theme
 │   ├── geometry.py   Box (iou, near, inside, surroundings)
-│   ├── detection.py  Detection, BoxFormat, detection_prompt, parse_detections
+│   ├── detection.py  Detection, BoxFormat, build_detection_prompt, parse_detections
 │   └── selection.py  select_answers, disputed_objects, Pick, Selection
 ├── application/      use cases and the ports they need
 │   ├── ports.py      ImageGenerator, Detector, BundleStore, DraftStore, Reply, QuotaExhaustedError
 │   ├── steps.py      StepStore, fingerprint
 │   ├── bundle.py     write_bundle, preview, to_region, approve
 │   ├── budget.py     CappedGenerator: what a level may cost
-│   ├── looking.py    SceneLook: two looks at the whole picture, then close-ups
+│   ├── scene_inspector.py  SceneInspector: two looks at the whole picture, then close-ups
 │   ├── level.py      build_level
-│   └── runner.py     run_level, run_levels
+│   ├── runner.py     run_level, run_levels
+│   ├── run_queue.py  RunQueue: the service's queue and its background thread
+│   ├── run_builder.py  RunBuilder: makes the levels of one run, drafts to R2
+│   ├── run_state.py  what a valid run is, how its status changes, how it is saved
+│   └── costs.py      what the service's runs cost, as CSV
 └── adapters/         the outside world
     ├── http.py       ApiClient, Throttle, ProviderError, ProviderDownError
     ├── fallback.py   FallbackImageGenerator, FallbackDetector: the next model when one is unavailable
-    ├── cloudflare.py
     ├── openrouter.py
     ├── local_store.py  LocalBundleStore: a folder
     └── r2_store.py     R2BundleStore, R2DraftStore: the private R2 buckets
@@ -80,14 +83,14 @@ uv run --env-file .env levelgen --log-json run ...        # JSON log lines, e.g.
 ### Models
 
 [`models.yaml`](models.yaml) lists the models for images and for vision, best first. When one's limit is used up (429)
-or its provider is down (5xx), it rests for as long as the provider says, or an hour, and the next one answers. The run
+or its provider is down (5xx, or no connection), it rests for as long as the provider says, or an hour, and the next one answers. The run
 stops only when all of them are resting. A bad answer never changes the model: the level is simply tried again.
 
 - `free: false` models are skipped without `--allow-paid`.
 - A level may cost $0.35 (`application/budget.py`): a picture and one redraw. The service counts what earlier tries cost
   too, and rejects a level that would go over. The price is only known afterwards, so a single dearer picture gets through.
 - Two checks look at the whole picture. If they leave too few answers, objects that both saw in different places get a
-  close-up for each check, and the two must still agree. At most 10 close-ups per picture (`application/looking.py`).
+  close-up for each check, and the two must still agree. At most 10 close-ups per picture (`application/scene_inspector.py`).
 - No picture is bought while every vision model is resting, and a failed level keeps its pictures for the next try.
 - `box_format` says how a vision model writes a box. Each model has its own, so a fallback is read correctly.
 - The manifest's provenance and the log (`step.done`, `model.cooldown`) say which model answered.
@@ -129,7 +132,7 @@ importer copies the scene to the public bucket. `preview.png` stays local.
 - **The caller picks the run id**, so asking twice is harmless. The same id continues an unfinished run: built and
   rejected levels stay as they are.
 - **Everything it keeps is in the drafts bucket** (`R2_DRAFTS_BUCKET`): `<run>/run.json` after every change, and
-  `<run>/<level>/` with the bundle and its preview. Its own disk is scratch space.
+  `<run>/<level>/` with the bundle and its preview, or `rejected-1.png` and `rejected-2.png` when no picture was good enough. Its own disk is scratch space.
 - **Levels are named `<run>-<number>`**, because the name becomes the slug in the catalog and must stay unique there.
 - **One trace per run**, when `OTEL_EXPORTER_OTLP_ENDPOINT` is set: each level, step and model asked is a span.
 - It has no login. In the cluster, a NetworkPolicy lets only the backend in.

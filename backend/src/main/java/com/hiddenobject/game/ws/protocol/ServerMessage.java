@@ -19,12 +19,13 @@ import java.util.Map;
         @JsonSubTypes.Type(value = ServerMessage.RoundStarted.class, name = "round_started"),
         @JsonSubTypes.Type(value = ServerMessage.Found.class, name = "found"),
         @JsonSubTypes.Type(value = ServerMessage.Miss.class, name = "miss"),
+        @JsonSubTypes.Type(value = ServerMessage.Hint.class, name = "hint"),
         @JsonSubTypes.Type(value = ServerMessage.RoundOver.class, name = "round_over"),
         @JsonSubTypes.Type(value = ServerMessage.ErrorMessage.class, name = "error"),
         @JsonSubTypes.Type(value = ServerMessage.Ping.class, name = "ping")
 })
 public interface ServerMessage {
-    record Snapshot(String code, String youId, RoomState state, @Nullable String hostId,
+    record Snapshot(String code, boolean solo, String youId, RoomState state, @Nullable String hostId,
                     List<PlayerDto> players, @Nullable RoundDto round, List<FoundDto> found,
                     @Nullable ResultDto result) implements ServerMessage {}
     record PlayerJoined(PlayerDto player, String hostId) implements ServerMessage {}
@@ -32,6 +33,8 @@ public interface ServerMessage {
     record RoundStarted(RoundDto round) implements ServerMessage {}
     record Found(FoundDto found) implements ServerMessage {}
     record Miss(double x, double y, long cooldownMs) implements ServerMessage {}
+    /** {@code area} is only roughly where the object is. */
+    record Hint(String slug, RegionDto area, int hintsLeft) implements ServerMessage {}
     record RoundOver(ResultDto result) implements ServerMessage {}
     record ErrorMessage(ErrorCode code) implements ServerMessage {}
     /**
@@ -42,9 +45,9 @@ public interface ServerMessage {
 
     record PlayerDto(String id, String nickname, boolean online) {}
     /** Time left, not a deadline: the browser's clock may disagree with ours. Null when no clock is running. */
-    record RoundDto(LevelDto level, GameMode mode, @Nullable Long timeLeftMs) {}
-    record LevelDto(String imageUrl, int width, int height, int difficulty, List<ObjectDto> objects) {}
-    record ObjectDto(String slug, String name) {}            // no region: the answer key stays on the server
+    record RoundDto(LevelDto level, GameMode mode, @Nullable Long timeLeftMs, int hintsLeft) {}
+    record LevelDto(long id, String imageUrl, int width, int height, int difficulty, List<ObjectDto> objects) {}
+    record ObjectDto(String slug, String name, @Nullable String meaning) {} // no region: the answer key stays on the server
     record FoundDto(String slug, String by, RegionDto region) {}
     /** Only ever sent once the round is over: {@code unfound} is the rest of the answer key. */
     record ResultDto(RoundEnd end, long elapsedMs, Map<String, Integer> foundBy, List<AnswerDto> unfound) {}
@@ -61,5 +64,6 @@ public interface ServerMessage {
         @JsonProperty("no_daily") NO_DAILY,
         @JsonProperty("bad_click") BAD_CLICK,
         @JsonProperty("cooling_down") COOLING_DOWN,
+        @JsonProperty("no_hints_left") NO_HINTS_LEFT,
     }
 }

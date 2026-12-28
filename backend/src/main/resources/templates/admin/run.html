@@ -15,7 +15,15 @@
     <div id="status" th:data-events="@{/admin/runs/{run}/events(run=${run.id()})}">
         <th:block th:insert="~{admin/run-status}"></th:block>
     </div>
+    <!-- Outside the status table: a live update must not close it. -->
+    <dialog id="picture" aria-labelledby="picture-name">
+        <h2 id="picture-name"></h2>
+        <img alt="The rejected scene">
+        <p></p>
+        <form class="actions" method="dialog"><a>Download</a><button>Close</button></form>
+    </dialog>
 </main>
+<script th:src="@{/admin/picture-popup.js}" type="module"></script>
 <script th:unless="${review.run().over}" th:src="@{/admin/run.js}" type="module"></script>
 </body>
 </html>

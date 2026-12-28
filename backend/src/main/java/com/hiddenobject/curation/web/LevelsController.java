@@ -15,6 +15,7 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.List;
+import java.util.Set;
 
 /** Every level with its answers: the drafts that wait for review, and what is in the game. */
 @Controller
@@ -48,10 +49,22 @@ class LevelsController {
         return "redirect:/admin/levels";
     }
 
+    @PostMapping("/delete")
+    String delete(@RequestParam(name = "level", defaultValue = "") List<String> levels, RedirectAttributes flash) {
+        Set<String> deleted = curation.deleteLevels(levels);
+        if (deleted.isEmpty()) {
+            flash.addFlashAttribute("problem", "Nothing deleted: select a level that is in the game.");
+        } else {
+            flash.addFlashAttribute("done", "Deleted " + String.join(", ", deleted) + ".");
+        }
+        return "redirect:/admin/levels";
+    }
+
     @GetMapping("/{slug:[a-z0-9-]+}")
     String level(@PathVariable String slug, Model model) {
         model.addAttribute("solved", published.find(slug)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)));
+        model.addAttribute("reports", published.findReports(slug));
         return "admin/published-level";
     }
 }

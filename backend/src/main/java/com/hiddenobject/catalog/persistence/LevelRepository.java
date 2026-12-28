@@ -2,6 +2,7 @@ package com.hiddenobject.catalog.persistence;
 
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
 import java.time.LocalDate;
@@ -26,6 +27,15 @@ interface LevelRepository extends JpaRepository<LevelEntity, Long> {
             order by featured_on desc
             """)
     List<DailyRow> findDailies(LocalDate from, LocalDate to);
+
+    /** Returns the number of rows written: 0 if there is no such level. */
+    @Modifying
+    @Query(nativeQuery = true, value = """
+            insert into level_reports (level_id, player_id, reason)
+            select id, :playerId, :reason from levels where id = :levelId
+            on conflict (level_id, player_id) do update set reason = excluded.reason, reported_at = now()
+            """)
+    int saveReport(long levelId, String playerId, String reason);
 
     interface DailyRow {
         LocalDate getDate();

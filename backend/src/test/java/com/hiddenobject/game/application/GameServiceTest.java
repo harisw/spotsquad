@@ -21,8 +21,8 @@ class GameServiceTest {
     private static final LevelChoice NORMAL = new LevelChoice.Random(new Difficulty(2));
     private static final LocalDate TODAY = LocalDate.of(2026, 1, 1); // where MutableClock starts
     private static final Level LEVEL = new Level(1, "/levels/test.png", 800, 600, new Difficulty(2), List.of(
-            new HiddenObject("car", "Car", new Rect(0.4, 0.4, 0.2, 0.2)),
-            new HiddenObject("cup", "Cup", new Rect(0.0, 0.0, 0.1, 0.1))));
+            new HiddenObject("car", "Car", null, new Rect(0.4, 0.4, 0.2, 0.2)),
+            new HiddenObject("cup", "Cup", null, new Rect(0.0, 0.0, 0.1, 0.1))));
 
     private final MutableClock clock = new MutableClock();
     private final FakeLevelCatalog catalog = new FakeLevelCatalog();
@@ -38,7 +38,7 @@ class GameServiceTest {
 
     @BeforeEach
     void setUp() {
-        room = game.createRoom();
+        room = game.createRoom(false);
         game.join(room, new Player("ann", "Ann")); // first to join is the host
         game.join(room, new Player("bob", "Bob"));
     }
@@ -180,6 +180,11 @@ class GameServiceTest {
         @Override
         public List<DailySummary> findDailiesOfWeek(LocalDate today) {
             return dailies.stream().map(date -> new DailySummary(date, LEVEL.difficulty(), "market")).toList();
+        }
+
+        @Override
+        public boolean report(long levelId, String playerId, String reason) {
+            throw new UnsupportedOperationException("no use case here reports a level");
         }
     }
 }
