@@ -4,10 +4,6 @@ import csv
 from collections.abc import Iterable
 from typing import TextIO
 
-from google.protobuf import json_format
-
-from levelgen.application.ports import DraftStore
-from levelgen.log import log
 from levelgen.pb import pipeline_pb2 as pb
 
 LEVEL_COLUMNS = (
@@ -36,19 +32,6 @@ DAY_COLUMNS = (
 )
 
 Row = dict[str, str | int]
-
-
-def saved_runs(store: DraftStore) -> list[pb.Run]:
-    runs: list[pb.Run] = []
-    for run_id in store.run_ids():
-        saved = store.load_run(run_id)
-        if saved is None:
-            continue
-        try:
-            runs.append(json_format.Parse(saved, pb.Run(), ignore_unknown_fields=True))
-        except json_format.ParseError:
-            log.exception("run.unreadable", run_id=run_id)
-    return runs
 
 
 def level_rows(runs: Iterable[pb.Run]) -> list[Row]:

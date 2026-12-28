@@ -7,9 +7,9 @@ from levelgen.application.costs import (
     DAY_COLUMNS,
     day_rows,
     level_rows,
-    saved_runs,
     write_csv,
 )
+from levelgen.application.run_queue import saved_runs
 from levelgen.pb import pipeline_pb2 as pb
 
 

@@ -15,9 +15,10 @@ from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
 from levelgen.application.ports import QuotaExhaustedError, Reply
+from levelgen.application.run_queue import MAX_RUNS, Runs
 from levelgen.domain.style import load_styles
 from levelgen.domain.theme import ObjectSpec, Theme
-from levelgen.grpc_server import MAX_RUNS, Runs, load_themes, make_server
+from levelgen.grpc_server import load_themes, make_server
 from levelgen.pb import pipeline_pb2 as pb
 from levelgen.pb.pipeline_pb2_grpc import LevelPipelineServiceStub
 from tests.conftest import PIPELINE, FakeGenerator, seen

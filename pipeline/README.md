@@ -8,7 +8,7 @@ Turns a theme (`themes/market.yaml`) into hidden-object level bundles (`scene.pn
 ```
 src/levelgen/
 ├── cli.py            the command line
-├── grpc_server.py    the gRPC service: runs in the background, drafts to R2
+├── grpc_server.py    the gRPC service: translates between gRPC and the queue
 ├── gateway.py        models.yaml -> the two model ports. With the two above, the only code that knows the vendors
 ├── log.py            structlog setup; any layer may import `log`
 ├── tracing.py        the OpenTelemetry `tracer`; any layer may import it
@@ -28,7 +28,9 @@ src/levelgen/
 │   ├── budget.py     CappedGenerator: what a level may cost
 │   ├── scene_inspector.py  SceneInspector: two looks at the whole picture, then close-ups
 │   ├── level.py      build_level
-│   └── runner.py     run_level, run_levels
+│   ├── runner.py     run_level, run_levels
+│   ├── run_queue.py  Runs: the service's queue, made in the background, drafts to R2
+│   └── costs.py      what the service's runs cost, as CSV
 └── adapters/         the outside world
     ├── http.py       ApiClient, Throttle, ProviderError, ProviderDownError
     ├── fallback.py   FallbackImageGenerator, FallbackDetector: the next model when one is unavailable

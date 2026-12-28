@@ -25,10 +25,10 @@ from levelgen.application.costs import (
     LEVEL_COLUMNS,
     day_rows,
     level_rows,
-    saved_runs,
     write_csv,
 )
 from levelgen.application.ports import BundleStore
+from levelgen.application.run_queue import saved_runs
 from levelgen.application.runner import RunSettings, run_levels
 from levelgen.contract import json_schemas
 from levelgen.domain.difficulty import DIFFICULTIES
