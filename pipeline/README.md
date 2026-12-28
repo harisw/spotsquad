@@ -32,7 +32,6 @@ src/levelgen/
 └── adapters/         the outside world
     ├── http.py       ApiClient, Throttle, ProviderError, ProviderDownError
     ├── fallback.py   FallbackImageGenerator, FallbackDetector: the next model when one is unavailable
-    ├── cloudflare.py
     ├── openrouter.py
     ├── local_store.py  LocalBundleStore: a folder
     └── r2_store.py     R2BundleStore, R2DraftStore: the private R2 buckets

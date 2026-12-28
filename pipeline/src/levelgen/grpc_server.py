@@ -50,7 +50,7 @@ from levelgen.application.runner import Failed, level_seed, run_level
 from levelgen.domain.difficulty import DIFFICULTIES
 from levelgen.domain.style import Style, load_styles, random_style
 from levelgen.domain.theme import Theme, load_theme
-from levelgen.gateway import Keys, load_models, open_models
+from levelgen.gateway import load_models, open_models
 from levelgen.log import configure_logging, log
 from levelgen.pb import pipeline_pb2 as pb
 from levelgen.pb import pipeline_pb2_grpc
@@ -562,9 +562,6 @@ def serve(
     cloudflare_account: Annotated[
         str, typer.Option(envvar="CLOUDFLARE_ACCOUNT_ID", show_default=False)
     ],
-    cloudflare_token: Annotated[
-        str, typer.Option(envvar="CLOUDFLARE_API_TOKEN", show_default=False)
-    ] = "",
     drafts_bucket: Annotated[str, typer.Option(envvar="R2_DRAFTS_BUCKET")] = "hidden-object-drafts",
     models: Annotated[Path, typer.Option(envvar="LEVELGEN_MODELS")] = Path("models.yaml"),
     allow_paid: Annotated[bool, typer.Option(envvar="LEVELGEN_ALLOW_PAID")] = False,
@@ -580,10 +577,7 @@ def serve(
     with ExitStack() as clients:
         try:
             generator, detector = open_models(
-                load_models(models),
-                Keys(openrouter_key, cloudflare_account, cloudflare_token),
-                clients,
-                allow_paid=allow_paid,
+                load_models(models), openrouter_key, clients, allow_paid=allow_paid
             )
             all_styles = load_styles(styles)
         except (OSError, ValueError) as error:

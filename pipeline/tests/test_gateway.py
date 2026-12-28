@@ -3,10 +3,9 @@ from contextlib import ExitStack
 import pytest
 from pydantic import ValidationError
 
-from levelgen.gateway import ConfigError, Keys, ModelList, load_models, open_models
+from levelgen.gateway import ConfigError, ModelList, load_models, open_models
 from tests.conftest import PIPELINE
 
-KEYS = Keys(openrouter="key", cloudflare_account="account", cloudflare_token="token")
 EYES = {"provider": "openrouter", "model": "a/eyes:free", "free": True, "box_format": "xyxy-1000"}
 PAID = {"provider": "openrouter", "model": "a/painter", "free": False}
 FREE = {"provider": "openrouter", "model": "a/painter:free", "free": True}
@@ -14,21 +13,21 @@ FREE = {"provider": "openrouter", "model": "a/painter:free", "free": True}
 
 def test_the_committed_list_works_with_paid_models() -> None:
     with ExitStack() as clients:
-        open_models(load_models(PIPELINE / "models.yaml"), KEYS, clients, allow_paid=True)
+        open_models(load_models(PIPELINE / "models.yaml"), "key", clients, allow_paid=True)
 
 
 def test_paid_models_are_skipped_unless_allowed() -> None:
     models = ModelList.model_validate({"image": [PAID], "vision": [EYES]})
     with ExitStack() as clients:
         with pytest.raises(ConfigError, match="--allow-paid"):
-            open_models(models, KEYS, clients, allow_paid=False)
-        open_models(models, KEYS, clients, allow_paid=True)
+            open_models(models, "key", clients, allow_paid=False)
+        open_models(models, "key", clients, allow_paid=True)
 
 
-def test_cloudflare_keys_are_only_needed_by_a_list_that_uses_cloudflare() -> None:
+def test_free_models_need_no_permission() -> None:
     models = ModelList.model_validate({"image": [FREE], "vision": [EYES]})
     with ExitStack() as clients:
-        open_models(models, Keys("key", "", ""), clients, allow_paid=False)
+        open_models(models, "key", clients, allow_paid=False)
 
 
 @pytest.mark.parametrize(

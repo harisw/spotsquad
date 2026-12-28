@@ -34,7 +34,7 @@ from levelgen.contract import json_schemas
 from levelgen.domain.difficulty import DIFFICULTIES
 from levelgen.domain.style import load_styles
 from levelgen.domain.theme import load_theme
-from levelgen.gateway import ConfigError, Keys, load_models, open_models
+from levelgen.gateway import ConfigError, load_models, open_models
 from levelgen.log import configure_logging
 
 app = typer.Typer(no_args_is_help=True, help="Generate hidden-object level bundles.")
@@ -53,7 +53,6 @@ class CostGrouping(StrEnum):
 # Secrets come from the environment (.env); the options exist so --help documents them.
 OpenRouterKey = Annotated[str, typer.Option(envvar="OPENROUTER_API_KEY", show_default=False)]
 CloudflareAccount = Annotated[str, typer.Option(envvar="CLOUDFLARE_ACCOUNT_ID", show_default=False)]
-CloudflareToken = Annotated[str, typer.Option(envvar="CLOUDFLARE_API_TOKEN", show_default=False)]
 ModelsFile = Annotated[
     Path, typer.Option(envvar="LEVELGEN_MODELS", help="Which models to use, best first.")
 ]
@@ -79,8 +78,6 @@ def _setup(
 def run(
     openrouter_key: OpenRouterKey,
     models: ModelsFile = Path("models.yaml"),
-    cloudflare_account: CloudflareAccount = "",
-    cloudflare_token: CloudflareToken = "",
     theme: Path = Path("themes/market.yaml"),
     difficulty: Annotated[
         int, typer.Option(min=min(DIFFICULTIES), max=max(DIFFICULTIES), help="1 is the easiest.")
@@ -106,8 +103,7 @@ def run(
         git_sha=_git_sha(),
         started_at=datetime.now(UTC),
     )
-    keys = Keys(openrouter_key, cloudflare_account, cloudflare_token)
-    _execute(settings, models, styles, keys, work)
+    _execute(settings, models, styles, openrouter_key, work)
 
 
 @app.command()
@@ -115,16 +111,13 @@ def resume(
     run_id: str,
     openrouter_key: OpenRouterKey,
     models: ModelsFile = Path("models.yaml"),
-    cloudflare_account: CloudflareAccount = "",
-    cloudflare_token: CloudflareToken = "",
     styles: StylesFile = Path("styles.yaml"),
     work: Work = Path("work"),
 ) -> None:
     """Finish a run with its saved settings. Built levels and finished steps are skipped."""
     settings_file = work / run_id / "run.json"
     settings = RunSettings.model_validate_json(settings_file.read_text(encoding="utf-8"))
-    keys = Keys(openrouter_key, cloudflare_account, cloudflare_token)
-    _execute(settings, models, styles, keys, work)
+    _execute(settings, models, styles, openrouter_key, work)
 
 
 @app.command()
@@ -199,13 +192,13 @@ def schemas(out: Annotated[Path, typer.Argument(file_okay=False)]) -> None:
 
 
 def _execute(
-    settings: RunSettings, models: Path, styles_file: Path, keys: Keys, work: Path
+    settings: RunSettings, models: Path, styles_file: Path, openrouter_key: str, work: Path
 ) -> None:
-    # An ExitStack closes every client opened inside it, however many and whatever goes wrong.
+    # An ExitStack closes the client opened inside it, whatever goes wrong.
     with ExitStack() as clients:
         try:
             generator, detector = open_models(
-                load_models(models), keys, clients, allow_paid=settings.allow_paid
+                load_models(models), openrouter_key, clients, allow_paid=settings.allow_paid
             )
             styles = load_styles(styles_file)
             if settings.style and settings.style not in styles:
