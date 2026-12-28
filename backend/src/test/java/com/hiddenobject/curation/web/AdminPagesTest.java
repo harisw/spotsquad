@@ -143,6 +143,42 @@ class AdminPagesTest {
     }
 
     @Test
+    void listsEveryReportWithItsLevel() throws Exception {
+        mvc.perform(get("/admin/reports").with(admin())).andExpect(content().string(containsString("No player has reported")));
+        jdbc.sql("""
+                insert into levels (slug, image_url, width, height)
+                values ('dark-park', '/dark.png', 1, 1), ('fine-park', '/fine.png', 1, 1)""").update();
+        jdbc.sql("""
+                insert into level_reports (level_id, player_id, reason)
+                select id, player, 'too <dark> for ' || player from levels, (values ('ann'), ('bob')) players (player)
+                where slug = 'dark-park'""").update();
+
+        mvc.perform(get("/admin/reports").with(admin())).andExpect(status().isOk())
+                .andExpect(content().string(containsString("href=\"/admin/levels/dark-park\"")))
+                .andExpect(content().string(containsString("too &lt;dark&gt; for ann")))
+                .andExpect(content().string(containsString("too &lt;dark&gt; for bob")))
+                .andExpect(content().string(not(containsString("fine-park"))));
+        mvc.perform(get("/admin/reports")).andExpect(status().is3xxRedirection()); // to the login
+    }
+
+    @Test
+    void addsAndChangesAMeaning() throws Exception {
+        jdbc.sql("insert into objects (slug, prompt_label) values ('rare-spoon', 'a rare spoon')").update();
+        mvc.perform(get("/admin/meanings").with(admin())).andExpect(status().isOk())
+                .andExpect(content().string(containsString("id=\"rare-spoon\"")))
+                .andExpect(content().string(containsString("used for counting before calculators"))); // no level has an abacus
+
+        for (String meaning : List.of("A spoon.", "A very rare spoon.")) {
+            mvc.perform(saveMeaning("rare-spoon", " " + meaning + " ")).andExpect(redirectedUrl("/admin/meanings#rare-spoon"));
+            assertThat(jdbc.sql("select meaning from object_meanings where slug = 'rare-spoon'").query(String.class).single())
+                    .isEqualTo(meaning);
+        }
+        mvc.perform(saveMeaning("rare-spoon", " ")).andExpect(status().isBadRequest());
+        mvc.perform(saveMeaning("rare-spoon", "x".repeat(501))).andExpect(status().isBadRequest());
+        mvc.perform(saveMeaning("nowhere", "Nothing.")).andExpect(status().isNotFound());
+    }
+
+    @Test
     void deletesTheSelectedLevels() throws Exception {
         jdbc.sql("""
                 insert into levels (slug, image_url, width, height)
@@ -258,6 +294,10 @@ class AdminPagesTest {
     private static MockHttpServletRequestBuilder start() {
         return post("/admin/runs").with(admin()).with(csrf())
                 .param("theme", "market").param("style", "animated-3d").param("levels", "3").param("difficulty", "2").param("seed", "7");
+    }
+
+    private static MockHttpServletRequestBuilder saveMeaning(String slug, String meaning) {
+        return post("/admin/meanings/" + slug).with(admin()).with(csrf()).param("meaning", meaning);
     }
 
     private static Run run(Run.Status status) {

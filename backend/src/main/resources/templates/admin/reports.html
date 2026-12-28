@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{admin/layout :: head('Reports')}"></head>
+<body>
+<th:block th:replace="~{admin/layout :: top}"></th:block>
+<main>
+    <h1>Reports</h1>
+    <p th:if="${reports.isEmpty()}">No player has reported a level.</p>
+    <table th:unless="${reports.isEmpty()}">
+        <thead><tr><th>Level</th><th>What the player says</th><th>Reported on</th></tr></thead>
+        <tbody>
+        <tr th:each="report : ${reports}">
+            <td><a th:href="@{/admin/levels/{slug}(slug=${report.slug()})}">
+                <img class="thumbnail" loading="lazy" th:src="${report.imageUrl()}" alt="">
+                <span th:text="${report.slug()}"></span></a></td>
+            <td th:text="${report.reason()}"></td>
+            <td th:text="${report.reportedOn()}"></td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+</body>
+</html>
