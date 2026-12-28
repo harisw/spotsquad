@@ -10,7 +10,7 @@ export function MeaningButton({ name, meaning }: { name: string; meaning: string
         ?
       </button>
       <dialog ref={dialogRef} className={styles.confirm} aria-label={`Meaning of ${name}`}>
-        <h2 className={styles.panelTitle}>Meaning of ({name})</h2>
+        <h2 className={styles.panelTitle}>{name}</h2>
         <p>{meaning}</p>
         <button className="btn" onClick={() => dialogRef.current?.close()}>
           Close
