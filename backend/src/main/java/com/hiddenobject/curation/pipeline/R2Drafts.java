@@ -3,6 +3,7 @@ package com.hiddenobject.curation.pipeline;
 import com.hiddenobject.catalog.importer.BundleFiles;
 import com.hiddenobject.curation.application.DraftManifest;
 import com.hiddenobject.curation.application.Drafts;
+import com.hiddenobject.curation.application.Run;
 import org.springframework.beans.factory.ObjectProvider;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
@@ -12,6 +13,7 @@ import tools.jackson.databind.json.JsonMapper;
 import java.nio.charset.StandardCharsets;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -57,8 +59,16 @@ class R2Drafts implements Drafts {
                     .map(level -> level.name())
                     .filter(level -> keys.contains(key(runId, level, MANIFEST)))
                     .collect(Collectors.toSet());
-            return new SavedRun(run, waitingLevels);
+            Map<String, Integer> rejectedPictures = run.levels().stream()
+                    .collect(Collectors.toMap(Run.Level::name, level -> countRejectedPictures(runId, level.name(), keys)));
+            return new SavedRun(run, waitingLevels, rejectedPictures);
         });
+    }
+
+    private static int countRejectedPictures(String runId, String level, Set<String> keys) {
+        int count = 0;
+        while (keys.contains(key(runId, level, rejectedPicture(count + 1)))) count++;
+        return count;
     }
 
     @Override
@@ -69,6 +79,11 @@ class R2Drafts implements Drafts {
     @Override
     public Optional<byte[]> findPreview(String runId, String level) {
         return findFile(draftsBucket, key(runId, level, "preview.png"));
+    }
+
+    @Override
+    public Optional<byte[]> findRejectedPicture(String runId, String level, int number) {
+        return findFile(draftsBucket, key(runId, level, rejectedPicture(number)));
     }
 
     @Override
@@ -130,6 +145,10 @@ class R2Drafts implements Drafts {
         } catch (NoSuchKeyException e) {
             return Optional.empty();
         }
+    }
+
+    private static String rejectedPicture(int number) {
+        return "rejected-" + number + ".png";
     }
 
     private static String key(String runId, String level, String file) {

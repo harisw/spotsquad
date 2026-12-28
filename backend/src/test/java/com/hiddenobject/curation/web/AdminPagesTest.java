@@ -66,7 +66,7 @@ class AdminPagesTest {
     @BeforeEach
     void oneRunningRunWithADraft() {
         jdbc.sql("delete from levels").update();
-        var saved = new SavedRun(run(Run.Status.RUNNING), Set.of(LEVEL));
+        var saved = new SavedRun(run(Run.Status.RUNNING), Set.of(LEVEL), Map.of());
         when(drafts.findRuns()).thenReturn(List.of(saved));
         when(drafts.findRun(ID)).thenReturn(Optional.of(saved));
         when(pipeline.getThemes()).thenReturn(List.of("market", "park"));
@@ -95,7 +95,7 @@ class AdminPagesTest {
     @Test
     void saysHowManyRunsAreInTheQueue() throws Exception {
         mvc.perform(get("/admin").with(admin())).andExpect(content().string(containsString("1 waiting or running")));
-        when(drafts.findRuns()).thenReturn(List.of(new SavedRun(run(Run.Status.SUCCEEDED), Set.of())));
+        when(drafts.findRuns()).thenReturn(List.of(new SavedRun(run(Run.Status.SUCCEEDED), Set.of(), Map.of())));
         mvc.perform(get("/admin").with(admin())).andExpect(content().string(not(containsString("waiting or running"))));
     }
 
@@ -104,7 +104,7 @@ class AdminPagesTest {
         mvc.perform(get("/admin/runs/" + ID).with(admin())).andExpect(content().string(not(containsString("/continue"))));
         var missing = new Run.Level(LEVEL, "painted-anime", Run.LevelStatus.PENDING, "", List.of());
         var stopped = new Run(ID, Run.Status.FAILED, "market", "", 2, 7, List.of(missing), "no credits", "", Instant.EPOCH);
-        when(drafts.findRun(ID)).thenReturn(Optional.of(new SavedRun(stopped, Set.of())));
+        when(drafts.findRun(ID)).thenReturn(Optional.of(new SavedRun(stopped, Set.of(), Map.of())));
         when(pipeline.start(any())).thenReturn(new StartRunResult.Started(run(Run.Status.QUEUED)));
         mvc.perform(get("/admin/runs/" + ID).with(admin())).andExpect(content().string(containsString("/continue")));
         mvc.perform(post("/admin/runs/" + ID + "/continue").with(admin()).with(csrf()))
@@ -193,8 +193,26 @@ class AdminPagesTest {
     }
 
     @Test
+    void showsThePicturesOfALevelThePipelineRejected() throws Exception {
+        var rejected = new Run.Level(LEVEL, "painted-anime", Run.LevelStatus.REJECTED, "kite: too \"big\"", List.of());
+        var run = new Run(ID, Run.Status.FAILED, "market", "", 2, 7, List.of(rejected), "", "", Instant.EPOCH);
+        when(drafts.findRun(ID)).thenReturn(Optional.of(new SavedRun(run, Set.of(), Map.of(LEVEL, 2))));
+        when(drafts.findRejectedPicture(ID, LEVEL, 2)).thenReturn(Optional.of(new byte[]{1}));
+        String picture = "/admin/runs/" + ID + "/levels/" + LEVEL + "/rejected-";
+
+        mvc.perform(get("/admin/runs/" + ID).with(admin()))
+                .andExpect(content().string(containsString("href=\"" + picture + "1.png\"")))
+                .andExpect(content().string(containsString("href=\"" + picture + "2.png\"")))
+                .andExpect(content().string(containsString("data-reasons=\"An earlier try.")))
+                .andExpect(content().string(containsString("data-reasons=\"kite: too &quot;big&quot;\"")));
+        mvc.perform(get(picture + "2.png").with(admin())).andExpect(content().bytes(new byte[]{1}));
+        mvc.perform(get(picture + "3.png").with(admin())).andExpect(status().isNotFound());
+        mvc.perform(get(picture + "2.png")).andExpect(status().is3xxRedirection()); // to the login
+    }
+
+    @Test
     void aFinishedRunIsNotWatched() throws Exception {
-        when(drafts.findRun(ID)).thenReturn(Optional.of(new SavedRun(run(Run.Status.SUCCEEDED), Set.of())));
+        when(drafts.findRun(ID)).thenReturn(Optional.of(new SavedRun(run(Run.Status.SUCCEEDED), Set.of(), Map.of())));
         mvc.perform(get("/admin/runs/" + ID).with(admin())).andExpect(content().string(not(containsString("/admin/run.js"))));
     }
 

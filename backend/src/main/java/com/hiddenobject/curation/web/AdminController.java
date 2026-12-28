@@ -140,6 +140,11 @@ class AdminController {
         return ResponseEntity.of(drafts.findPreview(run, level));
     }
 
+    @GetMapping(path = LEVEL + "/rejected-{number:[0-9]}.png", produces = MediaType.IMAGE_PNG_VALUE)
+    ResponseEntity<byte[]> rejectedPicture(@PathVariable String run, @PathVariable String level, @PathVariable int number) {
+        return ResponseEntity.of(drafts.findRejectedPicture(run, level, number));
+    }
+
     @PostMapping(LEVEL + "/approve")
     String approve(@PathVariable String run, @PathVariable String level, RedirectAttributes flash) {
         switch (curation.approve(run, level)) {

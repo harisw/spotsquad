@@ -168,6 +168,19 @@ class CurationServiceTest {
     }
 
     @Test
+    void findsThePicturesOfARejectedLevel() {
+        curation.reject(RUN, LEVEL); // no draft, as when the pipeline rejects it
+        put(draft("rejected-1.png"), new byte[]{1});
+        put(draft("rejected-2.png"), new byte[]{2});
+
+        var level = curation.findRun(RUN).orElseThrow().levels().getFirst();
+        assertThat(level.rejectedPictures()).isEqualTo(2);
+        assertThat(level.state()).isNotEqualTo(State.WAITING);
+        assertThat(drafts.findRejectedPicture(RUN, LEVEL, 2)).hasValue(new byte[]{2});
+        assertThat(drafts.findRejectedPicture(RUN, LEVEL, 3)).isEmpty();
+    }
+
+    @Test
     void theReviewPageGetsItsDetails() {
         assertThat(drafts.findManifest(RUN, LEVEL)).hasValueSatisfying(manifest -> {
             assertThat(manifest.objects()).hasSize(8);

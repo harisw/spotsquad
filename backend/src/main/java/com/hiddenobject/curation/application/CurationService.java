@@ -17,6 +17,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -44,13 +45,16 @@ public class CurationService {
 
     /** @param live from the pipeline, so it can be newer than the saved run */
     public RunReview review(Run live) {
-        return review(new SavedRun(live, drafts.findRun(live.id()).map(SavedRun::waitingLevels).orElse(Set.of())));
+        return review(drafts.findRun(live.id())
+                .map(saved -> new SavedRun(live, saved.waitingLevels(), saved.rejectedPictures()))
+                .orElse(new SavedRun(live, Set.of(), Map.of())));
     }
 
     private RunReview review(SavedRun saved) {
         Set<String> inCatalog = published.findExisting(saved.run().levels().stream().map(Run.Level::name).toList());
         List<LevelReview> levels = saved.run().levels().stream()
-                .map(level -> new LevelReview(level, state(level, saved.waitingLevels(), inCatalog)))
+                .map(level -> new LevelReview(level, state(level, saved.waitingLevels(), inCatalog),
+                        saved.rejectedPictures().getOrDefault(level.name(), 0)))
                 .toList();
         return new RunReview(saved.run(), levels);
     }
