@@ -15,7 +15,8 @@ from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
 from levelgen.application.ports import QuotaExhaustedError, Reply
-from levelgen.application.run_queue import MAX_RUNS, Runs
+from levelgen.application.run_builder import RunBuilder
+from levelgen.application.run_queue import MAX_RUNS, RunQueue
 from levelgen.domain.style import load_styles
 from levelgen.domain.theme import ObjectSpec, Theme
 from levelgen.grpc_server import load_themes, make_server
@@ -95,13 +96,21 @@ class Gate(FakeGenerator):
         return super().generate(prompt, aspect_ratio)
 
 
+def queue(
+    drafts: MemoryDrafts, generator: FakeGenerator, work: Path, eyes: type[Eyes] = Eyes
+) -> RunQueue:
+    themes = load_themes(PIPELINE / "themes")
+    styles = load_styles(PIPELINE / "styles.yaml")
+    detector = eyes(themes["market"])
+    builder = RunBuilder(drafts, themes, styles, generator, detector, work, "test", None)
+    return RunQueue(drafts, themes, styles, builder)
+
+
 @contextmanager
 def serving(
     drafts: MemoryDrafts, generator: FakeGenerator, work: Path, eyes: type[Eyes] = Eyes
 ) -> Generator[tuple[LevelPipelineServiceStub, grpc.Channel]]:
-    themes = load_themes(PIPELINE / "themes")
-    styles = load_styles(PIPELINE / "styles.yaml")
-    runs = Runs(drafts, themes, styles, generator, eyes(themes["market"]), work, "test", None)
+    runs = queue(drafts, generator, work, eyes)
     runs.restore()
     server = make_server(runs)
     port = server.add_insecure_port("localhost:0")
@@ -248,11 +257,8 @@ def test_a_failed_run_does_not_hold_up_the_next(tmp_path: Path) -> None:
 
 def test_the_queue_survives_a_restart(tmp_path: Path) -> None:
     drafts = MemoryDrafts()
-    themes = load_themes(PIPELINE / "themes")
-    styles = load_styles(PIPELINE / "styles.yaml")
     gate = Gate()
-    eyes = Eyes(themes["market"])
-    before = Runs(drafts, themes, styles, gate, eyes, tmp_path / "pod-1", "test", None)
+    before = queue(drafts, gate, tmp_path / "pod-1")
     for run_id in ("manual-2", "manual-1"):  # not in the order of their names
         before.start(request(run_id))
     assert gate.asked.wait(SECONDS)

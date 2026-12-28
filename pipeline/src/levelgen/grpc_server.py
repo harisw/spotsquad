@@ -27,7 +27,9 @@ from opentelemetry.sdk.trace.export import BatchSpanProcessor
 from pydantic import ValidationError
 
 from levelgen.adapters.r2_store import R2DraftStore, r2_client
-from levelgen.application.run_queue import InvalidRunError, QueueFullError, Runs, UnknownRunError
+from levelgen.application.run_builder import RunBuilder
+from levelgen.application.run_queue import QueueFullError, RunQueue, UnknownRunError
+from levelgen.application.run_state import InvalidRunError
 from levelgen.domain.style import load_styles
 from levelgen.domain.theme import Theme, load_theme
 from levelgen.gateway import load_models, open_models
@@ -39,9 +41,9 @@ WORKERS = 16  # each open WatchRun holds one
 
 
 class PipelineServicer(pipeline_pb2_grpc.LevelPipelineServiceServicer):
-    """Translates between gRPC and Runs. Nothing is decided here."""
+    """Translates between gRPC and the queue. Nothing is decided here."""
 
-    def __init__(self, runs: Runs) -> None:
+    def __init__(self, runs: RunQueue) -> None:
         self._runs = runs
 
     def ListThemes(  # noqa: N802 (gRPC's names)
@@ -95,7 +97,7 @@ def load_themes(folder: Path) -> dict[str, Theme]:
     return themes
 
 
-def make_server(runs: Runs) -> grpc.Server:
+def make_server(runs: RunQueue) -> grpc.Server:
     """The service plus gRPC's standard health check, which Kubernetes asks."""
     traced = server_interceptor(filter_=filters.negate(filters.health_check()))
     server = grpc.server(ThreadPoolExecutor(max_workers=WORKERS), interceptors=[traced])
@@ -151,12 +153,13 @@ def serve(
             all_styles = load_styles(styles)
         except (OSError, ValueError) as error:
             raise typer.BadParameter(str(error)) from error
-        runs = Runs(
-            R2DraftStore(
-                r2_client(cloudflare_account, r2_access_key_id, r2_secret_access_key),
-                drafts_bucket,
-            ),
-            load_themes(themes),
+        store = R2DraftStore(
+            r2_client(cloudflare_account, r2_access_key_id, r2_secret_access_key), drafts_bucket
+        )
+        all_themes = load_themes(themes)
+        builder = RunBuilder(
+            store,
+            all_themes,
             all_styles,
             generator,
             detector,
@@ -164,6 +167,7 @@ def serve(
             generator_name=f"levelgen {version('levelgen')}",
             git_sha=git_sha or None,
         )
+        runs = RunQueue(store, all_themes, all_styles, builder)
         try:
             runs.restore()
         except Exception:  # new runs still work without the old ones

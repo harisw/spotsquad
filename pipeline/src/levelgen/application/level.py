@@ -127,7 +127,7 @@ def _find_answers(
     selection = select(passes)
     if len(selection.picks) == wanted:
         return selection
-    
+
     disputed = disputed_objects(requested, passes, rules.min_iou)
     return select(inspector.recheck_disputed(passes, disputed))
 

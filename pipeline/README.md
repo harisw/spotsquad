@@ -29,7 +29,9 @@ src/levelgen/
 │   ├── scene_inspector.py  SceneInspector: two looks at the whole picture, then close-ups
 │   ├── level.py      build_level
 │   ├── runner.py     run_level, run_levels
-│   ├── run_queue.py  Runs: the service's queue, made in the background, drafts to R2
+│   ├── run_queue.py  RunQueue: the service's queue and its background thread
+│   ├── run_builder.py  RunBuilder: makes the levels of one run, drafts to R2
+│   ├── run_state.py  what a valid run is, how its status changes, how it is saved
 │   └── costs.py      what the service's runs cost, as CSV
 └── adapters/         the outside world
     ├── http.py       ApiClient, Throttle, ProviderError, ProviderDownError
