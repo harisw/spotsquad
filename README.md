@@ -84,3 +84,6 @@ The game runs on a single-node Kubernetes cluster (k3s). CI builds and scans an 
 ---
 
 Designed and reviewed by Hari Setiawan.
+
+## License
+Source-available under [PolyForm Noncommercial 1.0.0](LICENSE.md). For commercial use, contact me.
